@@ -21,8 +21,8 @@ use um_render::border::sub_item_color;
 
 use crate::state::AppState;
 
-fn seg_ctx(s: &Settings, side: BorderEdge) -> SegContext<'_> {
-    SegContext { side, ..um_core::hover::seg_ctx(s) }
+fn seg_ctx<'a>(s: &'a Settings, side: BorderEdge, ids: &'a [&'a str]) -> SegContext<'a> {
+    SegContext { side, ..um_core::hover::seg_ctx(s, ids) }
 }
 
 
@@ -108,7 +108,7 @@ fn state_value(app: AppHandle) -> Value {
         .provider_order
         .iter()
         .filter_map(|id| {
-            let sp = spec::spec(id)?;
+            let sp = spec::for_account(id)?;
             let ps = st.providers.get(id).cloned().unwrap_or_default();
             let (items, live) = ps.sub_items();
             let items_v: Vec<Value> = items
@@ -124,13 +124,16 @@ fn state_value(app: AppHandle) -> Value {
                 })
                 .collect();
             Some(json!({
-                "id": id, "name": sp.name, "loggedIn": ps.logged_in, "experimental": sp.id == "gemini",
+                "id": id, "name": st.main.account_name(id), "loggedIn": ps.logged_in,
+                "service": sp.id, "extra": um_core::accounts::is_extra(id),
+                "label": st.main.account_labels.get(id).cloned().unwrap_or_default(),
+                "experimental": matches!(sp.id, "gemini" | "grok"),
                 "color": rgba_hex(um_render::border::provider_color(&st.main, id)),
                 "items": items_v, "itemsLive": live,
                 "segOptions": seg_options(border, id, side),
                 "layout": layout_value(border, id, side),
-                "chain": chain_ends_on(&segs_for(&seg_ctx(border, side), id), border.menu_line_enabled, border.dock_line_enabled, side).is_some(),
-                "anchorSideKind": anchor_side_kind(&seg_ctx(border, side), id),
+                "chain": chain_ends_on(&segs_for(&seg_ctx(border, side, &st.main.provider_order.iter().map(String::as_str).collect::<Vec<_>>()), id), border.menu_line_enabled, border.dock_line_enabled, side).is_some(),
+                "anchorSideKind": anchor_side_kind(&seg_ctx(border, side, &st.main.provider_order.iter().map(String::as_str).collect::<Vec<_>>()), id),
                 "shapePresets": shape_presets(border, id, side),
             }))
         })
@@ -196,7 +199,8 @@ fn autostart_value(app: &AppHandle) -> Value {
 
 /// 레이아웃 탭 다이어그램용: 세그먼트마다 (쓸 수 있는지, 눌렀을 때 결과가 유효한지, 다른 AI가 쓰는지).
 fn seg_options(s: &Settings, id: &str, side: BorderEdge) -> Value {
-    let ctx = seg_ctx(s, side);
+    let ids: Vec<_> = s.provider_order.iter().map(String::as_str).collect();
+    let ctx = seg_ctx(s, side, &ids);
     let cur = segs_for(&ctx, id);
     let mut out = Map::new();
     for seg in SegPart::ALL {
@@ -207,7 +211,7 @@ fn seg_options(s: &Settings, id: &str, side: BorderEdge) -> Value {
         }
         let valid = available && is_valid_segments_on(&toggled, s.menu_line_enabled, s.dock_line_enabled, side);
         let allowed = valid && can_use_segments(&ctx, id, &toggled);
-        let used_by_other = um_core::segments::PROVIDER_IDS.iter().any(|o| *o != id && segs_for(&ctx, o).contains(&seg));
+        let used_by_other = s.provider_order.iter().any(|o| o != id && segs_for(&ctx, o).contains(&seg));
         let (a, b) = seg_ends_on(seg, s.menu_line_enabled, s.dock_line_enabled, side);
         let ends = json!([{"right": a.right, "level": a.level}, {"right": b.right, "level": b.level}]);
         out.insert(seg.raw().into(), json!({"on": cur.contains(&seg), "available": available, "toggleValid": valid, "toggleAllowed": allowed, "usedByOther": used_by_other, "ends": ends}));
@@ -217,7 +221,8 @@ fn seg_options(s: &Settings, id: &str, side: BorderEdge) -> Value {
 
 /// 이 AI의 실제 배치(저장된 값이 없으면 기본값, segments는 구버전 변환 결과). 화면이 고쳐서 `providerLayouts`에 되돌려 쓴다.
 fn layout_value(s: &Settings, id: &str, side: BorderEdge) -> Value {
-    let ctx = seg_ctx(s, side);
+    let ids: Vec<_> = s.provider_order.iter().map(String::as_str).collect();
+    let ctx = seg_ctx(s, side, &ids);
     let l = um_core::segments::positioned_layout(&ctx, id);
     serde_json::to_value(l).unwrap_or(Value::Null)
 }
@@ -271,7 +276,8 @@ fn anchor_side_kind(ctx: &SegContext, id: &str) -> &'static str {
 
 /// 모양 프리셋(전체·메뉴바·본문·Dock): 영역, 둘레 세그먼트, 지금 쓸 수 있는지. (Swift presetButton, SettingsView.swift:~770)
 fn shape_presets(s: &Settings, id: &str, side: BorderEdge) -> Value {
-    let ctx = seg_ctx(s, side);
+    let ids: Vec<_> = s.provider_order.iter().map(String::as_str).collect();
+    let ctx = seg_ctx(s, side, &ids);
     let mut out = Map::new();
     for (key, zones) in [
         ("all", vec![ScreenZone::MenuBar, ScreenZone::Main, ScreenZone::Dock]),
@@ -288,7 +294,8 @@ fn shape_presets(s: &Settings, id: &str, side: BorderEdge) -> Value {
 
 /// 영역 x 꼭짓점별 곡률 사용 여부(모서리 탭에서 안 쓰는 꼭짓점을 비활성화). (Swift cornerUsed)
 fn corner_used_value(s: &Settings, side: BorderEdge) -> Value {
-    let ctx = seg_ctx(s, side);
+    let ids: Vec<_> = s.provider_order.iter().map(String::as_str).collect();
+    let ctx = seg_ctx(s, side, &ids);
     let mut out = Map::new();
     for (name, z) in [("menuBar", ScreenZone::MenuBar), ("main", ScreenZone::Main), ("dock", ScreenZone::Dock)] {
         let mut m = Map::new();
@@ -370,6 +377,58 @@ pub fn ui_set(app: AppHandle, scope: String, patch_v: Value) -> Result<(), Strin
 pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, String> {
     let s = |k: &str| arg.get(k).and_then(Value::as_str).map(String::from);
     match action.as_str() {
+        "addAccount" => {
+            let service = s("service").ok_or("service")?;
+            let (id, lang) = {
+                let shared = crate::shared(&app);
+                let mut st = shared.lock().unwrap();
+                let id = st.main.add_account(&service);
+                st.sync_accounts();
+                st.save();
+                (id, st.main.language)
+            };
+            changed(&app);
+            if let Some(acct) = id.and_then(|id| crate::web::Acct::new(&id)) {
+                crate::invalidate_session(&app, &acct.id);
+                app.state::<crate::DirectClients>().0.lock().unwrap().entry(acct.id.clone()).or_default().removing = false;
+                std::thread::spawn(move || crate::login_and_refresh(&app, &acct, lang));
+            }
+        }
+        "removeAccount" => {
+            let id = s("id").ok_or("id")?;
+            if !um_core::accounts::is_extra(&id) { return Ok(Value::Null); }
+            let Some(acct) = crate::web::Acct::new(&id) else { return Ok(Value::Null) };
+            if !crate::shared(&app).lock().unwrap().main.extra_accounts.contains(&id) { return Ok(Value::Null); }
+            {
+                let clients = app.state::<crate::DirectClients>();
+                let mut clients = clients.0.lock().unwrap();
+                let session = clients.entry(id.clone()).or_default();
+                if session.removing { return Ok(Value::Null); }
+                session.removing = true;
+                session.generation += 1;
+                session.client = None;
+            }
+            // 저장소 정리 중에는 같은 ID가 다시 할당되지 않게 목록을 유지한다.
+            std::thread::spawn(move || {
+                crate::web::close_account_windows(&app, &id);
+                crate::web::logout(&app, &acct);
+                crate::web::remove_store(&app, &id);
+                crate::invalidate_session(&app, &id);
+                with_state(&app, |st| {
+                    st.main.remove_account(&id);
+                    for settings in st.displays.values_mut() { settings.remove_account(&id); }
+                    st.providers.remove(&id);
+                    st.seeds.remove(&id);
+                    st.snapshots.remove(&id);
+                });
+            });
+        }
+
+        "renameAccount" => {
+            let id = s("id").ok_or("id")?;
+            let label = s("label").unwrap_or_default();
+            with_state(&app, |st| st.main.rename_account(&id, &label));
+        }
         "login" | "logout" => {
             let id = s("id").ok_or("id")?;
             let want_in = action == "login";
@@ -438,11 +497,11 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
                     // 다른 화면 편집 중이면 그 화면 테두리에만 적용.
                     Some(d) => {
                         let mut tmp = st.main.clone();
-                        tmp.apply_snapshot(&p.snapshot);
+                        tmp.apply_preset(&p.snapshot);
                         let base = st.main.clone();
                         st.displays.entry(d.clone()).or_insert(base).copy_border_from(&tmp);
                     }
-                    None => st.main.apply_snapshot(&p.snapshot),
+                    None => st.main.apply_preset(&p.snapshot),
                 }
                 st.main.apply_platform_rules(cfg!(windows));
             });
@@ -454,7 +513,7 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
         "defaultSave" => with_state(&app, |st| st.default_snapshot = Some(st.main.to_snapshot())),
         "defaultReset" => with_state(&app, |st| {
             if let Some(d) = st.default_snapshot.clone() {
-                st.main.apply_snapshot(&d);
+                st.main.apply_preset(&d);
                 st.main.apply_platform_rules(cfg!(windows));
             }
         }),
@@ -481,7 +540,7 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
                     }
                     None => &mut st.main,
                 };
-                let fixed = enforce_no_overlap(&seg_ctx(s, side));
+                let fixed = enforce_no_overlap(&seg_ctx(s, side, &s.provider_order.iter().map(String::as_str).collect::<Vec<_>>()));
                 s.provider_layouts.extend(fixed);
             });
         }
@@ -559,7 +618,7 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
         "openAnalytics" => crate::windows::open(&app, "analytics"),
         #[cfg(target_os = "macos")]
         "pickColor" => {
-            let id = s("id").filter(|id| spec::spec(id).is_some()).ok_or("id")?;
+            let id = s("id").filter(|id| spec::for_account(id).is_some()).ok_or("id")?;
             let item = s("item");
             let color = {
                 let st = crate::shared(&app);

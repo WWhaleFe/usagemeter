@@ -10,9 +10,9 @@ pub fn usage(app: &AppHandle, id: &str, snap: &UsageSnapshot) {
     if !st.main.notify_enabled || snap.status != UsageStatus::Ok { return; }
     let thresholds = st.main.notify_thresholds.iter().map(|t| *t as i32).collect();
     for (threshold, key) in um_core::notify_rules::due_alerts(id, snap.remaining_ratio, snap.reset_at, &thresholds, &st.sent_notifications) {
-        let name = um_providers::spec::spec(id).map(|s| s.name).unwrap_or(id);
+        let name = st.main.account_name(id);
         let title = tr("notify.title", st.main.language);
-        let body = tf("notify.body", st.main.language, name).replace("%d", &threshold.to_string());
+        let body = tf("notify.body", st.main.language, &name).replace("%d", &threshold.to_string());
         if fire(app, &key, &title, &body) { st.sent_notifications.insert(key); }
     }
     st.save();

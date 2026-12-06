@@ -11,7 +11,9 @@ use crate::types::{
     AnchorSide, AppLanguage, BorderCorner, BorderEdge, NotchCorner, ProviderLayout, Rgba, ScreenZone, SegCap, SegPart,
 };
 
-use super::defaults::{PROVIDER_IDS, default_layouts, default_segment_for, fallback_layout};
+use crate::accounts::{SERVICE_IDS, service_of, is_extra, next_extra_id, default_account_name};
+
+use super::defaults::{default_layouts, default_segment_for, fallback_layout};
 use super::migrate::{is_valid_segments, is_valid_zones, migrate_to_segments};
 use super::snapshot::SettingsSnapshot;
 
@@ -178,6 +180,8 @@ pub struct Settings {
     pub hover_edges: BTreeSet<BorderEdge>,
     pub hover_corners: BTreeSet<BorderCorner>,
     pub hover_corner_size: f64,
+    pub extra_accounts: Vec<String>,
+    pub account_labels: BTreeMap<String, String>,
     pub provider_order: Vec<String>,
     pub notify_enabled: bool,
     pub notify_thresholds: BTreeSet<u32>,
@@ -238,10 +242,74 @@ fn clamp_f(v: f64, lo: f64, hi: f64, fallback: f64) -> f64 {
 }
 
 impl Settings {
+    /// 알려진 계정만 남기고 누락된 계정을 붙인다.
+    pub fn normalize_provider_order(&mut self) {
+        let mut extras = BTreeSet::new();
+        self.extra_accounts.retain(|id| is_extra(id) && extras.insert(id.clone()));
+        let known: Vec<String> = SERVICE_IDS.iter().map(|s| s.to_string()).chain(self.extra_accounts.iter().cloned()).collect();
+        let mut seen = BTreeSet::new();
+        self.provider_order.retain(|id| known.contains(id) && seen.insert(id.clone()));
+        for id in known { if seen.insert(id.clone()) { self.provider_order.push(id); } }
+    }
+
+    pub fn account_name(&self, id: &str) -> String {
+        self.account_labels.get(id).filter(|s| !s.trim().is_empty()).cloned().unwrap_or_else(|| default_account_name(id))
+    }
+
+    pub fn accounts_of(&self, service: &str) -> Vec<String> {
+        self.provider_order.iter().filter(|id| service_of(id) == Some(service)).cloned().collect()
+    }
+
+    pub fn add_account(&mut self, service: &str) -> Option<String> {
+        let id = next_extra_id(service, &self.extra_accounts)?;
+        let index = (0..4).find(|i| {
+            let seg = [SegPart::HTop, SegPart::HBottom, SegPart::LMain, SegPart::RMain][*i];
+            !self.provider_order.iter().any(|id| self.segs_for(id).contains(&seg))
+        }).unwrap_or_else(|| SERVICE_IDS.iter().position(|s| *s == service).unwrap_or(0));
+        self.provider_layouts.insert(id.clone(), super::defaults::default_layout_at(index));
+        self.provider_colors.insert(id.clone(), super::defaults::default_provider_color(&id)?);
+        self.extra_accounts.push(id.clone());
+        self.normalize_provider_order();
+        Some(id)
+    }
+
+    pub fn remove_account(&mut self, id: &str) -> bool {
+        if !is_extra(id) || !self.extra_accounts.iter().any(|s| s == id) { return false; }
+        self.extra_accounts.retain(|s| s != id);
+        self.account_labels.remove(id);
+        self.provider_layouts.remove(id);
+        self.provider_colors.remove(id);
+        self.border_hidden_ids.remove(id);
+        self.menu_bar_percent_ids.remove(id);
+        let prefix = format!("{id}/");
+        for set in [&mut self.sub_item_split_ids, &mut self.sub_item_bar_hidden, &mut self.sub_item_menu_hidden, &mut self.sub_item_chart_shown, &mut self.sub_item_analytics_hidden] {
+            set.retain(|key| key != id && !key.starts_with(&prefix));
+        }
+        self.sub_item_colors.retain(|key, _| key != id && !key.starts_with(&prefix));
+        self.normalize_provider_order();
+        if self.menu_bar_icon_id == id { self.menu_bar_icon_id = self.provider_order[0].clone(); }
+        if self.menu_bar_percent_first_id == id { self.menu_bar_percent_first_id = self.provider_order[0].clone(); }
+        true
+    }
+
+    pub fn rename_account(&mut self, id: &str, label: &str) {
+        if !self.provider_order.iter().any(|s| s == id) { return; }
+        let label: String = label.trim().chars().take(40).collect();
+        if label.is_empty() { self.account_labels.remove(id); } else { self.account_labels.insert(id.into(), label); }
+    }
+
+    /// 프리셋은 계정 목록과 이름을 유지한다.
+    pub fn apply_preset(&mut self, snapshot: &SettingsSnapshot) {
+        let mut snapshot = snapshot.clone();
+        snapshot.extra_accounts = Some(self.extra_accounts.clone());
+        snapshot.account_labels = Some(self.account_labels.clone());
+        self.apply_snapshot(&snapshot);
+    }
+
     /// 이 AI의 배치(없으면 기본 배치). (Swift `layout(for:)` :823)
     pub fn layout_for(&self, id: &str) -> ProviderLayout {
         self.provider_layouts.get(id).cloned().unwrap_or_else(|| {
-            default_layouts().remove(id).unwrap_or_else(fallback_layout)
+            default_layouts().remove(crate::accounts::service_of(id).unwrap_or(id)).unwrap_or_else(fallback_layout)
         })
     }
 
@@ -285,6 +353,10 @@ impl Settings {
     /// 스냅샷을 현재 설정에 적용. 값이 없거나 잘못된 항목은 기본값 또는 기존 값을 유지한다.
     /// (Swift `apply` :1198-1310, 레거시 변환 포함)
     pub fn apply_snapshot(&mut self, s: &SettingsSnapshot) {
+        self.extra_accounts = s.extra_accounts.clone().unwrap_or_default();
+        self.account_labels = s.account_labels.clone().unwrap_or_default();
+        self.provider_order = s.provider_order.clone().unwrap_or_else(|| self.provider_order.clone());
+        self.normalize_provider_order();
         self.thickness = s.thickness;
         if let Some(c) = rgba(&s.color_rgba) {
             self.color = c;
@@ -327,7 +399,7 @@ impl Settings {
             self.menu_bar_percent_ids = ids.iter().cloned().collect();
         } else if s.show_percent_in_menu_bar == Some(true) {
             // 구버전: 전부 표시로 이전.
-            self.menu_bar_percent_ids = PROVIDER_IDS.iter().map(|s| (*s).to_string()).collect();
+            self.menu_bar_percent_ids = self.provider_order.iter().cloned().collect();
         }
         if let Some(v) = &s.menu_bar_icon_id {
             self.menu_bar_icon_id = v.clone();
@@ -416,14 +488,10 @@ impl Settings {
         self.sub_item_menu_hidden = s.sub_item_menu_hidden.iter().flatten().cloned().collect();
         self.sub_item_chart_shown = s.sub_item_chart_shown.iter().flatten().cloned().collect();
         self.sub_item_analytics_hidden = s.sub_item_analytics_hidden.iter().flatten().cloned().collect();
-        if let Some(po) = &s.provider_order {
-            self.provider_order = normalize_provider_order(po);
-        }
         // 스키마 일원화: 구버전(변+영역) 저장분은 세그먼트로 1회 변환해 고정한다. (:1301-1309)
         let (menu_on, dock_on) = (self.menu_line_enabled, self.dock_line_enabled);
-        for id in PROVIDER_IDS {
-            if let Some(l) = self.provider_layouts.get_mut(id)
-                && l.segments.is_none()
+        for l in self.provider_layouts.values_mut() {
+            if l.segments.is_none()
             {
                 let edges = l.edges.clone().unwrap_or_else(|| BorderEdge::ALL.into_iter().collect());
                 l.segments = Some(migrate_to_segments(&edges, &l.zone_set(), menu_on, dock_on));
@@ -496,6 +564,8 @@ impl Settings {
             link_menu_main_radii: Some(self.link_menu_main_radii),
             link_main_dock_radii: Some(self.link_main_dock_radii),
             appearance: Some(raw(&self.appearance)),
+            extra_accounts: Some(self.extra_accounts.clone()),
+            account_labels: Some(self.account_labels.clone()),
             provider_order: Some(self.provider_order.clone()),
             hover_info_enabled: Some(self.hover_info_enabled),
             hover_emphasis_enabled: Some(self.hover_emphasis_enabled),
@@ -571,8 +641,9 @@ impl Settings {
         };
 
         // 구버전 레이아웃(segments 없음)은 먼저 세그먼트로 풀어 둔다.
-        for id in PROVIDER_IDS {
-            if self.provider_layouts.contains_key(id) && self.provider_layouts[id].segments.is_none() {
+        for id in self.provider_layouts.keys().cloned().collect::<Vec<_>>() {
+            let id = id.as_str();
+            if self.provider_layouts[id].segments.is_none() {
                 let segs = self.segs_for(id);
                 if let Some(l) = self.provider_layouts.get_mut(id) {
                     l.segments = Some(segs);
@@ -606,23 +677,84 @@ fn to_u32(v: Option<i64>, default: u32) -> u32 {
     v.map_or(default, |v| u32::try_from(v).unwrap_or(default))
 }
 
-/// providerOrder가 모든 AI를 정확히 한 번씩 담도록 보정. (Swift :1295-1300)
-fn normalize_provider_order(po: &[String]) -> Vec<String> {
-    let mut seen = BTreeSet::new();
-    let mut out: Vec<String> =
-        po.iter().filter(|id| PROVIDER_IDS.contains(&id.as_str()) && seen.insert((*id).clone())).cloned().collect();
-    for id in PROVIDER_IDS {
-        if !seen.contains(id) {
-            out.push(id.to_string());
-        }
-    }
-    out
-}
-
 #[cfg(test)]
 #[allow(clippy::field_reassign_with_default)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 추가_계정은_비어_있는_기본_구간을_쓴다() {
+        let mut s = Settings::default();
+        for layout in s.provider_layouts.values_mut() { layout.segments = Some([SegPart::HTop].into()); }
+        let id = s.add_account("grok").unwrap();
+        assert_eq!(s.segs_for(&id), [SegPart::HBottom].into());
+        assert_eq!(Settings::default().segs_for("grok"), [SegPart::RMain].into());
+    }
+
+    #[test]
+    fn 계정_정규화와_스냅샷() {
+        let mut s = Settings::default();
+        s.extra_accounts = vec!["claude-2".into(), "unknown-2".into(), "claude-2".into(), "grok-3".into()];
+        s.provider_order = vec!["claude-2".into(), "codex".into(), "codex".into(), "claude-9".into()];
+        s.normalize_provider_order();
+        assert_eq!(s.provider_order, ["claude-2", "codex", "claude", "gemini", "grok", "grok-3"]);
+        assert_eq!(s.extra_accounts, ["claude-2", "grok-3"]);
+        s.rename_account("claude-2", "  회사  ");
+        let json = serde_json::to_string(&s.to_snapshot()).unwrap();
+        assert_eq!(Settings::from_snapshot(&serde_json::from_str(&json).unwrap()), s);
+        assert_eq!(s.accounts_of("claude"), ["claude-2", "claude"]);
+    }
+
+    #[test]
+    fn 계정_추가_삭제_이름과_프리셋() {
+        let mut s = Settings::default();
+        let id = s.add_account("claude").unwrap();
+        assert_eq!(id, "claude-2");
+        assert_eq!(s.segs_for(&id), [SegPart::HTop].into());
+        assert_eq!(s.account_name(&id), "Claude 2");
+        s.rename_account(&id, &"가".repeat(50));
+        assert_eq!(s.account_name(&id).chars().count(), 40);
+        s.rename_account(&id, "   ");
+        assert!(!s.account_labels.contains_key(&id));
+        s.rename_account(&id, "회사");
+        let mut preset = Settings::default();
+        preset.add_account("codex");
+        preset.rename_account("claude", "다른 이름");
+        s.apply_preset(&preset.to_snapshot());
+        assert_eq!(s.extra_accounts, ["claude-2"]);
+        assert_eq!(s.account_name(&id), "회사");
+        assert_eq!(s.account_name("claude"), "Claude");
+        assert!(!s.remove_account("claude"));
+        for set in [&mut s.sub_item_split_ids, &mut s.sub_item_bar_hidden, &mut s.sub_item_menu_hidden, &mut s.sub_item_chart_shown, &mut s.sub_item_analytics_hidden] { set.insert(format!("{id}/5h")); }
+        s.sub_item_colors.insert(format!("{id}/5h"), [1.0; 4]);
+        s.menu_bar_icon_id = id.clone();
+        s.menu_bar_percent_first_id = id.clone();
+        s.border_hidden_ids.insert(id.clone());
+        s.menu_bar_percent_ids.insert(id.clone());
+        assert!(s.remove_account(&id));
+        assert!(!s.provider_order.contains(&id));
+        assert!(!s.provider_colors.contains_key(&id));
+        assert!(!s.provider_layouts.contains_key(&id));
+        assert!(!s.account_labels.contains_key(&id));
+        assert!(s.sub_item_colors.is_empty() && s.sub_item_split_ids.is_empty() && s.sub_item_bar_hidden.is_empty() && s.sub_item_menu_hidden.is_empty() && s.sub_item_chart_shown.is_empty() && s.sub_item_analytics_hidden.is_empty());
+        assert_eq!(s.menu_bar_icon_id, s.provider_order[0]);
+        assert_eq!(s.menu_bar_percent_first_id, s.provider_order[0]);
+        for n in 2..=5 { assert_eq!(s.add_account("grok").unwrap(), format!("grok-{n}")); }
+        assert!(s.add_account("grok").is_none());
+        s.remove_account("grok-3");
+        assert_eq!(s.add_account("grok").unwrap(), "grok-3");
+    }
+
+    #[test]
+    fn 추가_계정의_기본색() {
+        use super::super::default_provider_color;
+        let base = default_provider_color("grok").unwrap();
+        for (n, target, mix) in [(2, 1.0, 0.35), (3, 0.0, 0.30), (4, 1.0, 0.60), (5, 0.0, 0.50)] {
+            let color = default_provider_color(&format!("grok-{n}")).unwrap();
+            for i in 0..3 { assert!((color[i] - (base[i] * (1.0 - mix) + target * mix)).abs() < 1e-9); }
+            assert_eq!(color[3], 1.0);
+        }
+    }
 
     #[test]
     fn 기본값은_스냅샷_왕복에서_안정() {
@@ -722,9 +854,9 @@ mod tests {
         assert_eq!(s.segs_for("claude"), [SegPart::HBottom].into());
         assert_eq!(s.provider_layouts["claude"].segments, Some([SegPart::HBottom].into()));
         // 전부 표시로 이전
-        assert_eq!(s.menu_bar_percent_ids.len(), 3);
+        assert_eq!(s.menu_bar_percent_ids.len(), 4);
         // providerOrder 정규화
-        assert_eq!(s.provider_order, vec!["codex", "claude", "gemini"]);
+        assert_eq!(s.provider_order, vec!["codex", "claude", "gemini", "grok"]);
         // 모르는 키는 버리고, 잘못된 anchorCorner는 기본값
         assert_eq!(s.corner_radii.len(), 1);
         assert_eq!(s.anchor_corner, BorderCorner::TopLeft);

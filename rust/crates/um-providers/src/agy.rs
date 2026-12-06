@@ -139,6 +139,15 @@ pub struct AgyParser {
 /// 대표 잔여율 후보(잔여율, 리셋 시각).
 type Cand = (f64, Option<DateTime<Utc>>);
 
+/// 서버 그룹 이름을 표시 이름으로. "Claude and GPT models" -> "Claude and GPT".
+fn group_label(name: &str) -> String {
+    let t = name.trim();
+    let cut = t.len().checked_sub(" models".len())
+        .filter(|&i| t.is_char_boundary(i) && t[i..].eq_ignore_ascii_case(" models"))
+        .map_or(t, |i| t[..i].trim_end());
+    if cut.is_empty() { t.to_string() } else { cut.to_string() }
+}
+
 impl AgyParser {
     pub fn new() -> Self {
         Self::default()
@@ -170,7 +179,8 @@ impl AgyParser {
                 let bid = b.get("id").and_then(Value::as_str).unwrap_or("");
                 let window = b.get("window").and_then(Value::as_str).unwrap_or("").to_lowercase();
                 let reset_str = b.get("reset_time").and_then(Value::as_str).unwrap_or("");
-                let reset = if reset_str.is_empty() { None } else { parse_iso(reset_str) };
+                // 아직 시작되지 않은 창은 리셋 시각이 1970-01-01로 온다. 시각 없음으로 본다.
+                let reset = if reset_str.is_empty() { None } else { parse_iso(reset_str).filter(|t| t.timestamp() > 0) };
                 let is_5h = window == "5h" || bid.ends_with("-5h");
 
                 let ratio = match self.monotonic.get(bid) {
@@ -195,11 +205,10 @@ impl AgyParser {
                     gemini_weekly = Some((ratio, reset));
                     urgent.push((ratio, reset));
                 } else {
-                    // 별도 모델 그룹(예: "Gemini 4 Argon", "Claude and GPT models")
-                    let label = if group_lc.contains("claude") {
-                        "Claude·GPT (agy)".to_string()
-                    } else if !group_name.is_empty() {
-                        group_name.to_string()
+                    // 별도 모델 그룹(예: "Gemini 4 Argon", "Claude and GPT models"). 모델 구성이 자주 바뀌므로
+                    // 고정 이름을 붙이지 않고 서버가 준 그룹 이름을 그대로 쓴다(끝의 " models"만 뗀다).
+                    let label = if !group_name.is_empty() {
+                        group_label(group_name)
                     } else {
                         b.get("name").and_then(Value::as_str).unwrap_or(bid).to_string()
                     };

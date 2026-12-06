@@ -17,6 +17,82 @@ use tauri::webview::PageLoadEvent;
 use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WebviewWindowBuilder};
 use um_providers::spec::ProviderSpec;
 
+/// 계정 ID와 서비스 명세를 함께 전달한다.
+#[derive(Clone, Debug)]
+pub struct Acct {
+    pub id: String,
+    pub spec: &'static ProviderSpec,
+}
+impl Acct {
+    pub fn new(id: &str) -> Option<Self> {
+        Some(Self { id: id.into(), spec: um_providers::spec::for_account(id)? })
+    }
+}
+
+#[cfg(target_os = "macos")]
+const FNV_SEED: u64 = 0xcbf29ce484222325;
+#[cfg(target_os = "macos")]
+fn fnv(bytes: &[u8], seed: u64) -> u64 {
+    bytes.iter().fold(seed, |h, b| (h ^ u64::from(*b)).wrapping_mul(0x100000001b3))
+}
+/// 계정 ID에 대응하는 결정적 저장소 ID.
+#[cfg(target_os = "macos")]
+fn store_id(key: &str) -> [u8; 16] {
+    let mut id = [0; 16];
+    id[..8].copy_from_slice(&fnv(key.as_bytes(), FNV_SEED).to_be_bytes());
+    id[8..].copy_from_slice(&fnv(key.as_bytes(), FNV_SEED ^ 0x9e3779b97f4a7c15).to_be_bytes());
+    id
+}
+
+fn storage<'a>(builder: WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, app: &AppHandle, key: &str)
+    -> Result<WebviewWindowBuilder<'a, tauri::Wry, AppHandle>, String> {
+    if !um_core::accounts::is_extra(key) { return Ok(builder); }
+    #[cfg(target_os = "macos")]
+    { let _ = app; Ok(builder.data_store_identifier(store_id(key))) }
+    #[cfg(windows)]
+    {
+        let path = app.path().app_local_data_dir().map_err(|e| e.to_string())?.join("accounts").join(key);
+        std::fs::create_dir_all(&path).map_err(|e| e.to_string())?;
+        Ok(builder.data_directory(path))
+    }
+    #[cfg(not(any(target_os = "macos", windows)))]
+    { let _ = (builder, app, key); Err("macOS와 Windows만 지원합니다".into()) }
+}
+
+pub fn close_account_windows(app: &AppHandle, id: &str) {
+    for (label, w) in app.webview_windows() {
+        if label == format!("login-{id}") || label == format!("cookies-store-{id}")
+            || ["probe", "logout", "cookies", "popup"].iter().any(|kind| label.starts_with(&format!("{kind}-{id}-"))) {
+            let _ = w.destroy();
+        }
+    }
+}
+
+pub fn remove_store(app: &AppHandle, id: &str) {
+    if !um_core::accounts::is_extra(id) { return; }
+    close_account_windows(app, id);
+    // OS가 닫힌 웹뷰의 저장소 참조를 늦게 놓아 바로 지우면 실패할 수 있다(S9 스파이크).
+    std::thread::sleep(std::time::Duration::from_millis(800));
+    #[cfg(target_os = "macos")]
+    { let _ = tauri::async_runtime::block_on(app.remove_data_store(store_id(id))); }
+    #[cfg(windows)]
+    if let Ok(path) = app.path().app_local_data_dir() { let _ = std::fs::remove_dir_all(path.join("accounts").join(id)); }
+}
+
+pub fn cleanup_stores(app: &AppHandle, extras: &[String]) {
+    #[cfg(windows)]
+    if let Ok(path) = app.path().app_local_data_dir()
+        && let Ok(entries) = std::fs::read_dir(path.join("accounts")) {
+        for entry in entries.flatten() {
+            if entry.file_type().is_ok_and(|t| t.is_dir()) && !extras.iter().any(|id| entry.file_name() == id.as_str()) {
+                let _ = std::fs::remove_dir_all(entry.path());
+            }
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = (app, extras);
+}
+
 /// Swift WebSession.swift:37-38과 같은 데스크톱 Safari UA.
 #[cfg(not(windows))]
 pub const USER_AGENT: &str = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4.1 Safari/605.1.15";
@@ -103,9 +179,11 @@ fn load_stub(win: &WebviewWindow, spec: &'static ProviderSpec) {
 fn load_stub(_: &WebviewWindow, _: &'static ProviderSpec) {}
 
 /// 숨은 임시 웹뷰로 사용량을 한 번 읽는다. 반환 = JS 결과(`{ok, …}`). 시간 초과면 `{ok:false, reason:"timeout"}`.
-pub fn probe(app: &AppHandle, spec: &'static ProviderSpec, timeout: Duration) -> Value {
+pub fn probe(app: &AppHandle, acct: &Acct, timeout: Duration) -> Value {
+    let _span = tracing::info_span!("웹뷰 조회", account = %acct.id).entered();
+    let spec = acct.spec;
     let token = next_token();
-    let label = format!("probe-{}-{}", spec.id, token.replace('x', "-"));
+    let label = format!("probe-{}-{}", acct.id, token.replace('x', "-"));
     let (tx, rx) = mpsc::channel::<String>();
     // 회차마다 토큰 끝에 번호를 붙여 같은 결과 문자열이어도 제목 변경 이벤트가 다시 온다.
     let prefix = format!("UMRESULT:{token}-");
@@ -140,6 +218,12 @@ pub fn probe(app: &AppHandle, spec: &'static ProviderSpec, timeout: Duration) ->
     if !opt("noua") { builder = builder.user_agent(USER_AGENT); }
     if !opt("noscript") { builder = builder.initialization_script_for_all_frames(PASSKEY_OFF); }
     if !opts.is_empty() { tracing::info!("조회 창 진단 옵션: {opts}"); }
+    let builder = match storage(builder, app, &acct.id) {
+        Ok(b) => b,
+        Err(_) => return json!({"ok": false, "reason": "store"}),
+    };
+    let load_account = acct.id.clone();
+    let title_account = acct.id.clone();
     let built = builder
         .on_page_load(move |w, p| {
             if p.event() == PageLoadEvent::Started { started_load.store(true, Ordering::SeqCst); }
@@ -152,10 +236,10 @@ pub fn probe(app: &AppHandle, spec: &'static ProviderSpec, timeout: Duration) ->
                 && host_matches(p.url(), spec)
                 && !fired.swap(true, Ordering::SeqCst)
             {
-                let (token, attempt) = (token_load.clone(), attempt_load.clone());
+                let (token, attempt, account) = (token_load.clone(), attempt_load.clone(), load_account.clone());
                 std::thread::spawn(move || {
                     std::thread::sleep(delay);
-                    eval_attempt(&w, spec, &token, &attempt);
+                    eval_attempt(&w, spec, &token, &attempt, &account);
                 });
             }
         })
@@ -163,7 +247,7 @@ pub fn probe(app: &AppHandle, spec: &'static ProviderSpec, timeout: Duration) ->
             if let Some((n, raw)) = t.strip_prefix(&prefix).and_then(|rest| rest.split_once(':')) {
                 if spec.needs_rendered_dom {
                     let reason = serde_json::from_str::<Value>(raw).ok().and_then(|v| v["reason"].as_str().map(String::from)).unwrap_or_default();
-                    tracing::info!("조회 결과 {n}회차 받음 {reason}");
+                    tracing::info!(account = %title_account, "조회 결과 {n}회차 받음 {reason}");
                 }
                 let _ = tx.send(raw.to_string());
             }
@@ -205,7 +289,9 @@ pub fn probe(app: &AppHandle, spec: &'static ProviderSpec, timeout: Duration) ->
         // Gemini는 리소스가 많아 로드 완료(Finished)가 15~25초 뒤에 오거나 안 와서 25초 제한을 넘겼다.
         // 주소가 서비스에 닿고 4초 뒤부터 직접 읽고, 화면을 못 읽었으면 8초마다 다시 읽는다.
         let (w, done, token, attempt) = (win.clone(), done.clone(), token.clone(), attempt.clone());
+        let account = acct.id.clone();
         std::thread::spawn(move || {
+            let _span = tracing::info_span!("웹뷰 조회 대기", account = %account).entered();
             let mut on_host = 0u32;
             let mut last = String::new();
             let mut waited = 0u32;
@@ -223,7 +309,7 @@ pub fn probe(app: &AppHandle, spec: &'static ProviderSpec, timeout: Duration) ->
                 on_host = if host_matches(&url, spec) { on_host + 1 } else { 0 };
                 if on_host >= 4 && (on_host - 4).is_multiple_of(8) && !done.load(Ordering::SeqCst) {
                     fired_watch.store(true, Ordering::SeqCst);
-                    eval_attempt(&w, spec, &token, &attempt);
+                    eval_attempt(&w, spec, &token, &attempt, &account);
                 }
             }
         });
@@ -250,10 +336,10 @@ pub fn probe(app: &AppHandle, spec: &'static ProviderSpec, timeout: Duration) ->
 }
 
 /// 사용량 JS를 새 회차 번호로 실행한다(결과 제목: `UMRESULT:<토큰>-<회차>:<JSON>`).
-fn eval_attempt(w: &WebviewWindow, spec: &ProviderSpec, token: &str, attempt: &AtomicU64) {
+fn eval_attempt(w: &WebviewWindow, spec: &ProviderSpec, token: &str, attempt: &AtomicU64, account: &str) {
     let n = attempt.fetch_add(1, Ordering::SeqCst);
     let ok = w.eval(wrap(spec.usage_js, &format!("{token}-{n}"))).is_ok();
-    if spec.needs_rendered_dom { tracing::info!("조회 JS {n}회차 실행 ok={ok}"); }
+    if spec.needs_rendered_dom { tracing::info!(account, "조회 JS {n}회차 실행 ok={ok}"); }
 }
 
 #[derive(Default)]
@@ -272,8 +358,10 @@ fn close_popups(app: &AppHandle, popups: &LoginPopups) {
 
 /// 로그인 창을 띄우고 로그인이 끝날 때까지 기다린다(창을 닫으면 None, 끝나면 그 창에서 읽은 사용량). 로그인 판정(Swift LoginWindowController.swift):
 /// Gemini는 서비스 호스트에 있고 인증 쿠키가 있으면, 나머지는 서비스 호스트에서 사용량 JS가 ok를 주면.
-pub fn login(app: &AppHandle, spec: &'static ProviderSpec, title: &str) -> Option<Option<Value>> {
-    let label = format!("login-{}", spec.id);
+pub fn login(app: &AppHandle, acct: &Acct, title: &str) -> Option<Option<Value>> {
+    let _span = tracing::info_span!("웹뷰 로그인", account = %acct.id).entered();
+    let spec = acct.spec;
+    let label = format!("login-{}", acct.id);
     if let Some(w) = app.get_webview_window(&label) {
         activate(&w);
         return None;
@@ -284,7 +372,8 @@ pub fn login(app: &AppHandle, spec: &'static ProviderSpec, title: &str) -> Optio
     let popups = Arc::new(LoginPopups::default());
     let children = popups.clone();
     tracing::info!("로그인 창 생성 시작");
-    let built = WebviewWindowBuilder::new(
+    let popup_acct = acct.clone();
+    let builder = WebviewWindowBuilder::new(
         app,
         &label,
         WebviewUrl::External(spec.effective_login_url().parse().expect("login url")),
@@ -300,8 +389,12 @@ pub fn login(app: &AppHandle, spec: &'static ProviderSpec, title: &str) -> Optio
         }
     })
     // 중첩 팝업도 같은 로그인에 묶어 닫는다(Swift PopupWebView.swift:18-52).
-    .on_new_window(move |url, features| popup(&app2, url, features, children.clone()))
-    .build();
+    .on_new_window(move |url, features| popup(&app2, url, features, children.clone(), popup_acct.clone()));
+    let builder = match storage(builder, app, &acct.id) {
+        Ok(b) => b,
+        Err(_) => return Some(Some(json!({"ok": false, "reason": "store"}))),
+    };
+    let built = builder.build();
     let Ok(win) = built else { tracing::warn!("로그인 창 생성 실패"); return None };
     tracing::info!("로그인 창 생성 완료");
     let h = app.clone();
@@ -393,21 +486,23 @@ fn popup(
     url: Url,
     features: tauri::webview::NewWindowFeatures,
     popups: Arc<LoginPopups>,
+    acct: Acct,
 ) -> tauri::webview::NewWindowResponse<tauri::Wry> {
     if popups.closed.load(Ordering::SeqCst) { return tauri::webview::NewWindowResponse::Deny; }
-    let label = format!("popup-{}", next_token());
+    let label = format!("popup-{}-{}", acct.id, next_token());
     let h = app.clone();
     let children = popups.clone();
-    match WebviewWindowBuilder::new(app, &label, WebviewUrl::External("about:blank".parse().expect("blank")))
+    let popup_acct = acct.clone();
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External("about:blank".parse().expect("blank")))
         .window_features(features)
         .user_agent(USER_AGENT)
         .initialization_script_for_all_frames(PASSKEY_OFF)
         .inner_size(480.0, 680.0)
         .center()
         .title(url.host_str().unwrap_or("UsageMeter"))
-        .on_new_window(move |url, features| popup(&h, url, features, children.clone()))
-        .build()
-    {
+        .on_new_window(move |url, features| popup(&h, url, features, children.clone(), popup_acct.clone()));
+    let Ok(builder) = storage(builder, app, &acct.id) else { return tauri::webview::NewWindowResponse::Deny };
+    match builder.build() {
         Ok(window) => {
             let mut labels = popups.labels.lock().unwrap();
             if popups.closed.load(Ordering::SeqCst) {
@@ -431,8 +526,9 @@ fn popup(
     _: Url,
     _: tauri::webview::NewWindowFeatures,
     _: Arc<LoginPopups>,
+    acct: Acct,
 ) -> tauri::webview::NewWindowResponse<tauri::Wry> {
-    tracing::info!("로그인 팝업은 WebView2 기본 창으로 연다");
+    tracing::info!(account = %acct.id, "로그인 팝업은 WebView2 기본 창으로 연다");
     tauri::webview::NewWindowResponse::Allow
 }
 
@@ -449,10 +545,12 @@ fn has_auth_cookie(w: &WebviewWindow, spec: &ProviderSpec) -> bool {
 }
 
 /// 로그아웃: 도메인 조각에 해당하는 쿠키를 지운다(Swift WebSession.swift:380). 쿠키 저장소에 닿으려고 임시 웹뷰를 만든다.
-pub fn logout(app: &AppHandle, spec: &'static ProviderSpec) {
-    let label = format!("logout-{}-{}", spec.id, next_token().replace('x', "-"));
+pub fn logout(app: &AppHandle, acct: &Acct) {
+    let _span = tracing::info_span!("웹뷰 로그아웃", account = %acct.id).entered();
+    let spec = acct.spec;
+    let label = format!("logout-{}-{}", acct.id, next_token().replace('x', "-"));
     tracing::info!("쿠키 저장소 창 생성 시작");
-    let Ok(w) = WebviewWindowBuilder::new(
+    let builder = WebviewWindowBuilder::new(
         app,
         &label,
         WebviewUrl::External("about:blank".parse().expect("blank")),
@@ -460,8 +558,9 @@ pub fn logout(app: &AppHandle, spec: &'static ProviderSpec) {
     .visible(false)
     .focused(false)
     .user_agent(USER_AGENT)
-    .skip_taskbar(true)
-    .build() else {
+    .skip_taskbar(true);
+    let Ok(builder) = storage(builder, app, &acct.id) else { return };
+    let Ok(w) = builder.build() else {
         tracing::warn!("쿠키 저장소 창 생성 실패");
         return;
     };
@@ -484,19 +583,21 @@ pub type Cookies = Vec<(String, String, String, String)>;
 /// 값은 메모리에서만 쓰고 기록하지 않는다. 저장소 오류는 빈 쿠키와 구분한다.
 pub fn read_cookies(
     app: &AppHandle,
-    spec: &'static ProviderSpec,
+    acct: &Acct,
 ) -> Result<Cookies, ()> {
+    let _span = tracing::info_span!("웹뷰 쿠키 읽기", account = %acct.id).entered();
+    let spec = acct.spec;
     // Windows: 숨은 웹뷰 하나를 계속 살려 두고 쓴다. 매번 만들고 닫으면 마지막 웹뷰가 닫힐 때 WebView2 브라우저
     // 프로세스까지 내려가, 다음 조회·로그인·설정 창이 매번 콜드 스타트를 겪었다(Microsoft WebView2 성능 권장: 재사용).
     const STORE: &str = "cookies-store";
     let keep = cfg!(windows);
-    let label = if keep { STORE.to_string() } else { format!("cookies-{}-{}", spec.id, next_token().replace('x', "-")) };
+    let label = if keep { if um_core::accounts::is_extra(&acct.id) { format!("{STORE}-{}", acct.id) } else { STORE.to_string() } } else { format!("cookies-{}-{}", acct.id, next_token().replace('x', "-")) };
     let existing = if keep { app.get_webview_window(&label) } else { None };
     let w = match existing {
         Some(w) => w,
         None => {
             tracing::info!("쿠키 저장소 창 생성 시작");
-            let built = WebviewWindowBuilder::new(
+            let builder = WebviewWindowBuilder::new(
                 app,
                 &label,
                 WebviewUrl::External("about:blank".parse().expect("blank")),
@@ -504,8 +605,9 @@ pub fn read_cookies(
             .visible(false)
             .focused(false)
             .user_agent(USER_AGENT)
-            .skip_taskbar(true)
-            .build();
+            .skip_taskbar(true);
+            let builder = storage(builder, app, &acct.id).map_err(|_| ())?;
+            let built = builder.build();
             // 동시에 두 조회가 같은 창을 만들려 하면 늦은 쪽은 먼저 만든 창을 쓴다.
             match built.ok().or_else(|| keep.then(|| app.get_webview_window(&label)).flatten()) {
                 Some(w) => { tracing::info!("쿠키 저장소 창 생성 완료"); low_memory(&w); w }
@@ -565,6 +667,22 @@ fn cookies_for(w: &WebviewWindow, spec: &ProviderSpec) -> Result<Cookies, ()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 계정은_서비스_명세와_별도_id를_갖는다() {
+        let acct = Acct::new("grok-2").unwrap();
+        assert_eq!(acct.id, "grok-2");
+        assert_eq!(acct.spec.id, "grok");
+        assert!(Acct::new("grok-1").is_none());
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn 저장소_id는_결정적이고_계정마다_다르다() {
+        let ids: Vec<_> = um_core::accounts::SERVICE_IDS.iter().flat_map(|service| (2..=5).map(move |n| store_id(&format!("{service}-{n}")))).collect();
+        assert_eq!(ids.iter().collect::<std::collections::BTreeSet<_>>().len(), 16);
+        assert_eq!(store_id("grok-2"), store_id("grok-2"));
+    }
 
     #[test]
     fn 구글_인증_리다이렉트는_로그인_필요() {

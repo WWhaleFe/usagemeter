@@ -8,22 +8,25 @@ use crate::types::{
 
 use super::live::{AppAppearance, Settings};
 
-/// `ProviderSpec.all` 순서(Providers.swift:38). 실제 AI 목록은 um-providers가 갖게 되면 거기서 가져온다.
-pub const PROVIDER_IDS: [&str; 3] = ["claude", "gemini", "codex"];
+use crate::accounts::{SERVICE_IDS, service_of, slot_of};
 
 /// AI 기본 띠 색. (Providers.swift:79, 196, 296)
 pub fn default_provider_color(id: &str) -> Option<Rgba> {
-    match id {
-        "claude" => Some([0.85, 0.47, 0.34, 1.0]),
-        "gemini" => Some([0.26, 0.52, 0.96, 1.0]),
-        "codex" => Some([0.06, 0.64, 0.50, 1.0]),
-        _ => None,
-    }
+    let mut color = match service_of(id)? {
+        "claude" => [0.85, 0.47, 0.34, 1.0],
+        "gemini" => [0.26, 0.52, 0.96, 1.0],
+        "codex" => [0.06, 0.64, 0.50, 1.0],
+        "grok" => [0.62, 0.64, 0.70, 1.0],
+        _ => return None,
+    };
+    let (target, mix) = match slot_of(id) { 2 => (1.0, 0.35), 3 => (0.0, 0.30), 4 => (1.0, 0.60), 5 => (0.0, 0.50), _ => (0.0, 0.0) };
+    for c in &mut color[..3] { *c = *c * (1.0 - mix) + target * mix; }
+    Some(color)
 }
 
 /// 기본 AI별 배치: 첫 AI=상단, 둘째=하단, 셋째=좌·본문, 넷째=우·본문. (Swift `defaultLayouts` :809)
 pub fn default_layouts() -> BTreeMap<String, ProviderLayout> {
-    PROVIDER_IDS
+    SERVICE_IDS
         .iter()
         .enumerate()
         .map(|(i, id)| ((*id).to_string(), default_layout_at(i)))
@@ -66,7 +69,7 @@ fn layout_with(anchor_corner: BorderCorner, seg: SegPart) -> ProviderLayout {
 
 /// 이 AI의 기본 세그먼트(목록 위치 기준). 알 수 없는 id는 `hTop`.
 pub(crate) fn default_segment_for(id: &str) -> SegPart {
-    match PROVIDER_IDS.iter().position(|p| *p == id) {
+    match SERVICE_IDS.iter().position(|p| Some(*p) == service_of(id)) {
         Some(i) => [SegPart::HTop, SegPart::HBottom, SegPart::LMain, SegPart::RMain][i % 4],
         None => SegPart::HTop,
     }
@@ -88,7 +91,7 @@ pub(crate) const DOCK_RADIUS: f64 = if cfg!(windows) { 0.0 } else { 12.0 };
 
 impl Default for Settings {
     fn default() -> Self {
-        let first = PROVIDER_IDS[0].to_string();
+        let first = SERVICE_IDS[0].to_string();
         Self {
             thickness: 2.0,
             color: [0.30, 0.82, 0.45, 1.0],
@@ -120,7 +123,7 @@ impl Default for Settings {
                 (NotchCorner::InnerLeft, 12.0),
                 (NotchCorner::InnerRight, 12.0),
             ]),
-            provider_colors: PROVIDER_IDS
+            provider_colors: SERVICE_IDS
                 .iter()
                 .filter_map(|id| default_provider_color(id).map(|c| ((*id).to_string(), c)))
                 .collect(),
@@ -156,7 +159,9 @@ impl Default for Settings {
             hover_edges: BorderEdge::ALL.into_iter().collect(),
             hover_corners: BTreeSet::new(),
             hover_corner_size: 80.0,
-            provider_order: PROVIDER_IDS.iter().map(|s| (*s).to_string()).collect(),
+            extra_accounts: Vec::new(),
+            account_labels: BTreeMap::new(),
+            provider_order: SERVICE_IDS.iter().map(|s| (*s).to_string()).collect(),
             notify_enabled: false,
             notify_thresholds: [75, 90, 95].into(),
             auto_check_update: true,

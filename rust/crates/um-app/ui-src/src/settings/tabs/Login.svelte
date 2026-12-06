@@ -1,27 +1,67 @@
 <script lang="ts">
-  // 로그인 탭(Swift SettingsView.swift:213-256): AI별 상태·로그인/로그아웃, 로그인 유지, 로그인 시 자동 실행.
-  import { ui, settingsProviders, t, act, set } from '../../lib/api.svelte';
+  // 서비스별 계정 상태와 로그인·이름·삭제 동작.
+  import { ui, settingsProviders, serviceIds, t, act, set } from '../../lib/api.svelte';
   import Section from '../../components/Section.svelte';
   import Toggle from '../../components/Toggle.svelte';
   const s = $derived(ui.s!);
   const providers = $derived(settingsProviders(s));
+  let editing = $state<string | null>(null);
+  let label = $state('');
+  let deleting = $state<string | null>(null);
+  let adding = $state<string | null>(null);
+
+  const serviceNames: Record<string, string> = { claude: 'Claude', gemini: 'Gemini', codex: 'Codex', grok: 'Grok' };
+  function focus(input: HTMLInputElement) { input.focus(); }
+
+  async function save(id: string) {
+    await act('renameAccount', { id, label });
+    editing = null;
+  }
+  async function remove(id: string) {
+    if (deleting !== id) { deleting = id; return; }
+    await act('removeAccount', { id });
+    deleting = null;
+  }
+  async function add(service: string) {
+    adding = service;
+    try { await act('addAccount', { service }); } finally { adding = null; }
+  }
 </script>
 
 <Section title={t('sec.accounts')} help={t('help.accounts')}>
-  {#each providers as p, i (p.id)}
-    <div class="row">
-      <span class="dot" class:on={p.loggedIn} aria-hidden="true"></span>
-      <span class="name">{p.name}</span>
-      <span class="caption">{p.loggedIn ? t('acct.loggedIn') : t('acct.loggedOut')}</span>
-      {#if p.experimental}<span class="caption warn">{t('acct.geminiExperimental')}</span>{/if}
-      <span class="grow"></span>
-      {#if p.loggedIn}
-        <button onclick={() => act('logout', { id: p.id })}>{t('acct.logout')}</button>
-      {:else}
-        <button onclick={() => act('login', { id: p.id })}>{t('acct.login')}</button>
+  {#each serviceIds as service (service)}
+    {@const accounts = providers.filter((p) => p.service === service)}
+    <div class="service">
+      <div class="service-name">{serviceNames[service]}</div>
+      {#each accounts as p (p.id)}
+        <div class="account">
+          <div class="row account-row">
+            <span class="dot" class:on={p.loggedIn} aria-hidden="true"></span>
+            {#if editing === p.id}
+              <input use:focus aria-label={t('acct.rename')} bind:value={label} maxlength={40}
+                onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) save(p.id); if (e.key === 'Escape') editing = null; }} />
+              <button onclick={() => save(p.id)}>{t('acct.save')}</button>
+              <button onclick={() => editing = null}>{t('acct.cancel')}</button>
+            {:else}
+              <span class="name">{p.name}</span>
+              <span class="caption">{p.loggedIn ? t('acct.loggedIn') : t('acct.loggedOut')}</span>
+              {#if p.experimental}<span class="caption warn">{t('acct.experimental')}</span>{/if}
+              <span class="grow"></span>
+              <button onclick={() => act(p.loggedIn ? 'logout' : 'login', { id: p.id })}>{t(p.loggedIn ? 'acct.logout' : 'acct.login')}</button>
+              <button onclick={() => { editing = p.id; label = p.label; deleting = null; }}>{t('acct.rename')}</button>
+              {#if p.extra}
+                <button class:warn={deleting === p.id} onclick={() => remove(p.id)}>{t(deleting === p.id ? 'acct.confirmRemove' : 'acct.remove')}</button>
+                {#if deleting === p.id}<button onclick={() => deleting = null}>{t('acct.cancel')}</button>{/if}
+              {/if}
+            {/if}
+          </div>
+        </div>
+      {/each}
+      {#if accounts.some((p) => p.experimental)}
+        <p class="caption experimental">{t(service === 'grok' ? 'acct.grokExperimental' : 'acct.geminiExperimental')}</p>
       {/if}
+      <button class="add" disabled={accounts.length >= 5 || adding === service} onclick={() => add(service)}>+ {t('acct.add')}</button>
     </div>
-    {#if i < providers.length - 1}<hr />{/if}
   {/each}
 </Section>
 
@@ -32,10 +72,16 @@
 </Section>
 
 <style>
-  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg3); }
+  .service + .service { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--surface-stroke); }
+  .service-name { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
+  .account-row { gap: 8px; flex-wrap: wrap; min-height: 36px; }
+  .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--fg3); }
   .dot.on { background: var(--ok); }
-  .name { font-weight: 600; min-width: 60px; }
-  :global(:root[data-skin="macos"]) .dot { width: 9px; height: 9px; flex: none; }
-  :global(:root[data-skin="macos"]) .name { min-width: 0; font-size: 12px; }
-  :global(:root[data-skin="macos"]) .row { gap: 10px; }
+  .name { font-weight: 600; overflow-wrap: anywhere; }
+  .caption { font-size: 12px; }
+  .experimental { margin: 8px 0; line-height: 1.5; }
+  .add { margin-top: 8px; }
+  input { flex: 1; min-width: 120px; font: inherit; }
+  :global(:root[data-skin="macos"]) .dot { width: 9px; height: 9px; }
+  :global(:root[data-skin="macos"]) .name { font-size: 12px; }
 </style>

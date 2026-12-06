@@ -39,7 +39,6 @@ use tauri::{AppHandle, Manager};
 use um_core::i18n::tr;
 use um_core::model::UsageSnapshot;
 use um_providers::agy::AgyParser;
-use um_providers::spec;
 
 use overlay::Overlay;
 use state::AppState;
@@ -78,10 +77,15 @@ struct DirectSession {
     generation: u64,
     client: Option<reqwest::blocking::Client>,
     no_cookies: bool,
+    removing: bool,
 }
 
 fn session_generation(app: &AppHandle, id: &str) -> u64 {
     app.state::<DirectClients>().0.lock().unwrap().get(id).map_or(0, |s| s.generation)
+}
+
+fn account_removing(app: &AppHandle, id: &str) -> bool {
+    app.state::<DirectClients>().0.lock().unwrap().get(id).is_some_and(|s| s.removing)
 }
 
 /// 쿠키 캐시와 진행 중인 옛 조회를 함께 무효화한다(Swift WebSession.swift:380-389).
@@ -95,10 +99,17 @@ fn invalidate_session(app: &AppHandle, id: &str) {
 }
 
 fn apply_current(app: &AppHandle, id: &str, generation: u64, snap: UsageSnapshot) {
+    apply_checked(app, id, generation, snap, false);
+}
+
+/// `from_login`: 로그인 창이 직접 읽은 결과. 창 파기(destroy)는 메인 스레드에서 늦게 처리돼
+/// 이 시점에도 창이 남아 있을 수 있으므로 "로그인 창이 열려 있으면 버림" 검사를 건너뛴다.
+fn apply_checked(app: &AppHandle, id: &str, generation: u64, snap: UsageSnapshot, from_login: bool) {
     let cache = app.state::<DirectClients>();
     let cache = cache.0.lock().unwrap();
-    if cache.get(id).map_or(0, |s| s.generation) != generation
-        || app.get_webview_window(&format!("login-{id}")).is_some() { return; }
+    if cache.get(id).is_some_and(|s| s.removing) || cache.get(id).map_or(0, |s| s.generation) != generation
+        || (!from_login && app.get_webview_window(&format!("login-{id}")).is_some()) { return; }
+    if !shared(app).lock().unwrap().main.provider_order.iter().any(|p| p == id) { return; }
     apply(app, id, snap);
     drop(cache);
     record_history(&mut shared(app).lock().unwrap());
@@ -111,35 +122,35 @@ fn direct_enabled() -> bool {
 }
 
 /// 직접 호출: 만들어 둔 클라이언트 → 실패하면 쿠키를 새로 읽어 한 번 더. 둘 다 실패하면 None(웹뷰로 넘어감).
-fn fetch_direct(app: &AppHandle, sp: &'static spec::ProviderSpec) -> Option<serde_json::Value> {
+fn fetch_direct(app: &AppHandle, acct: &web::Acct) -> Option<serde_json::Value> {
     let cache = app.state::<DirectClients>();
-    let generation = session_generation(app, sp.id);
+    let generation = session_generation(app, &acct.id);
     for attempt in 0..2 {
-        let cached = cache.0.lock().unwrap().get(sp.id).and_then(|s| s.client.clone());
+        let cached = cache.0.lock().unwrap().get(&acct.id).and_then(|s| s.client.clone());
         let c = match cached {
             Some(c) if attempt == 0 => c,
             _ => {
-                let c = match direct::client(app, sp) {
+                let c = match direct::client(app, acct) {
                     Ok(c) => c,
                     Err(direct::ClientError::NoCookies) => {
-                        mark_no_cookies(app, sp.id, generation);
+                        mark_no_cookies(app, &acct.id, generation);
                         return Some(serde_json::json!({"ok": false, "reason": "not_logged_in"}));
                     }
                     Err(direct::ClientError::Build) => return None,
                 };
                 let mut sessions = cache.0.lock().unwrap();
-                let session = sessions.entry(sp.id.to_string()).or_default();
+                let session = sessions.entry(acct.id.clone()).or_default();
                 if session.generation != generation { return None; }
                 session.client = Some(c.clone());
                 c
             }
         };
-        let raw = direct::probe_with(&c, sp);
+        let raw = direct::probe_with(&c, acct.spec);
         if raw["ok"] == true {
             return Some(raw);
         }
         let mut sessions = cache.0.lock().unwrap();
-        let session = sessions.entry(sp.id.to_string()).or_default();
+        let session = sessions.entry(acct.id.clone()).or_default();
         if session.generation != generation { return None; }
         session.client = None;
     }
@@ -253,7 +264,7 @@ fn update_tray(app: &AppHandle, st: &AppState) {
         .snapshots
         .iter()
         .map(|(id, s)| {
-            let name = spec::spec(id).map(|s| s.name).unwrap_or(id);
+            let name = st.main.account_name(id);
             let mark = if st.seeds.contains_key(id) { " *" } else { "" };
             format!("{name} {}%{mark}", (st.main.bar_fill_mode.display_ratio(s.remaining_ratio) * 100.0).round())
         })
@@ -267,7 +278,10 @@ fn update_tray(app: &AppHandle, st: &AppState) {
 
 /// AI 하나 조회. Gemini는 agy를 먼저, 없으면 웹. (Swift WebSession.fetchUsage)
 fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
-    let sp = spec::spec(id)?;
+    let acct = web::Acct::new(id)?;
+    let sp = acct.spec;
+    if account_removing(app, id) { return None; }
+    if !shared(app).lock().unwrap().main.provider_order.iter().any(|p| p == id) { return None; }
     if app.get_webview_window(&format!("login-{id}")).is_some() {
         return None;
     }
@@ -282,10 +296,10 @@ fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
     if no_cookies {
         return Some(um_providers::parse::snapshot_from_probe(id, &serde_json::json!({"ok": false, "reason": "not_logged_in"}), chrono::Utc::now()));
     }
-    if direct_enabled() && !sp.needs_rendered_dom && !std::env::var("UM_S3").is_ok_and(|v| v == "1")
+    if direct_enabled() && sp.direct_fetch && !std::env::var("UM_S3").is_ok_and(|v| v == "1")
     {
         let t = std::time::Instant::now();
-        if let Some(raw) = fetch_direct(app, sp) {
+        if let Some(raw) = fetch_direct(app, &acct) {
             tracing::info!("{id} 직접 조회 {:.1}초 ok={}", t.elapsed().as_secs_f64(), raw["ok"] == true);
             return Some(um_providers::parse::snapshot_from_probe(
                 id,
@@ -297,7 +311,7 @@ fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
     }
     let t0 = std::time::Instant::now();
     let generation = session_generation(app, id);
-    let raw = web::probe(app, sp, PROBE_TIMEOUT);
+    let raw = web::probe(app, &acct, PROBE_TIMEOUT);
     if raw["no_cookies"] == true { mark_no_cookies(app, id, generation); }
     tracing::info!(
         "{id} 웹 조회 {:.1}초 ok={}",
@@ -305,9 +319,9 @@ fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
         raw["ok"]
     );
     // 0단계 S3: UM_S3=1이면 직접 호출도 해서 결과를 비교한다(상태·잔여율만 기록, 쿠키·토큰은 기록 안 함).
-    if std::env::var("UM_S3").is_ok_and(|v| v == "1") && !sp.needs_rendered_dom {
+    if std::env::var("UM_S3").is_ok_and(|v| v == "1") && sp.direct_fetch {
         let t1 = std::time::Instant::now();
-        let dr = direct::probe(app, sp);
+        let dr = direct::probe(app, &acct);
         let now = chrono::Utc::now();
         let (a, b) = (
             um_providers::parse::snapshot_from_probe(id, &raw, now),
@@ -325,7 +339,7 @@ fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
         );
     }
     if raw["ok"] != true {
-        tracing::info!("조회 실패: 인증 만료={}", raw["reason"] == "not_logged_in");
+        tracing::info!("{id} 조회 실패: 인증 만료={}", raw["reason"] == "not_logged_in");
     }
     Some(um_providers::parse::snapshot_from_probe(
         id,
@@ -415,7 +429,8 @@ fn record_history(st: &mut AppState) {
 /// 로그인/로그아웃 메뉴 클릭.
 /// `ask`: 트레이 메뉴에서 눌렀을 때 Windows는 로그아웃 전에 묻는다(메뉴는 눌렀는지 알기 어렵고 되돌리려면 다시 로그인해야 한다).
 fn toggle_account(app: &AppHandle, id: String, ask: bool) {
-    let Some(sp) = spec::spec(&id) else { return };
+    let Some(acct) = web::Acct::new(&id) else { return };
+    if account_removing(app, &id) { return; }
     let app = app.clone();
     std::thread::spawn(move || {
         let (logged_in, lang) = {
@@ -424,14 +439,15 @@ fn toggle_account(app: &AppHandle, id: String, ask: bool) {
             (st.is_logged_in(&id), st.main.language)
         };
         #[cfg(windows)]
-        if logged_in && ask && !um_platform::dialog::confirm("UsageMeter", &um_core::i18n::tf("acct.logoutConfirm", lang, sp.name)) {
-            return;
+        if logged_in && ask {
+            let name = shared(&app).lock().unwrap().main.account_name(&id);
+            if !um_platform::dialog::confirm("UsageMeter", &um_core::i18n::tf("acct.logoutConfirm", lang, &name)) { return; }
         }
         #[cfg(not(windows))]
         let _ = ask;
         if logged_in {
             invalidate_session(&app, &id);
-            web::logout(&app, sp);
+            web::logout(&app, &acct);
             // 쿠키 삭제 중에 시작된 직접 호출도 다시 무효화한다.
             invalidate_session(&app, &id);
             let st = shared(&app);
@@ -447,7 +463,7 @@ fn toggle_account(app: &AppHandle, id: String, ask: bool) {
             // 사전 확인 없이 바로 창을 띄운다. 쿠키만 보고 건너뛰면 Gemini처럼 쿠키는 남았는데 조회가 실패할 때
             // 창이 끝내 안 뜨고, 확인용 숨은 웹뷰 때문에 창도 최대 2초 늦게 떴다.
             // 이미 로그인돼 있으면 로그인 창이 첫 판정에서 스스로 닫히고 조회한다.
-            login_and_refresh(&app, sp, lang);
+            login_and_refresh(&app, &acct, lang);
         }
     });
 }
@@ -455,29 +471,40 @@ fn toggle_account(app: &AppHandle, id: String, ask: bool) {
 /// 로그인 창을 띄우고, 로그인이 확인되면(창은 자동으로 닫힘) 그 AI를 바로 조회한다.
 fn login_and_refresh(
     app: &AppHandle,
-    sp: &'static spec::ProviderSpec,
+    acct: &web::Acct,
     lang: um_core::types::AppLanguage,
 ) -> bool {
+    if account_removing(app, &acct.id) || !shared(app).lock().unwrap().main.provider_order.contains(&acct.id) { return false; }
+    let generation = session_generation(app, &acct.id);
     let t = std::time::Instant::now();
-    let result = web::login(app, sp, &format!("{}  {}", sp.name, tr("acct.login", lang)));
+    let name = shared(app).lock().unwrap().main.account_name(&acct.id);
+    let result = web::login(app, acct, &format!("{}  {}", name, tr("acct.login", lang)));
     tracing::info!(
         "{} 로그인 창 결과 ok={} 사용량={} {:.1}초",
-        sp.id,
+        &acct.id,
         result.is_some(),
         result.as_ref().is_some_and(Option::is_some),
         t.elapsed().as_secs_f64()
     );
     let Some(raw) = result else { return false };
+    if session_generation(app, &acct.id) != generation { return false; }
     // 쿠키가 바뀌었으니 직접 호출 클라이언트를 버린다.
-    invalidate_session(app, sp.id);
+    invalidate_session(app, &acct.id);
     match raw {
         // 로그인 창에서 이미 읽은 사용량을 바로 쓴다(숨은 조회 창을 다시 띄우지 않음).
         Some(raw) => {
-            apply(app, sp.id, um_providers::parse::snapshot_from_probe(sp.id, &raw, chrono::Utc::now()));
-            record_history(&mut shared(app).lock().unwrap());
-            ipc::changed(app);
+            let generation = session_generation(app, &acct.id);
+            apply_checked(app, &acct.id, generation, um_providers::parse::snapshot_from_probe(&acct.id, &raw, chrono::Utc::now()), true);
         }
-        None => refresh_ids(app, &[sp.id.to_string()]),
+        None => {
+            // 로그인 창 파기가 끝나야 fetch_one이 조회를 건너뛰지 않는다(최대 3초 기다림).
+            let label = format!("login-{}", acct.id);
+            for _ in 0..30 {
+                if app.get_webview_window(&label).is_none() { break; }
+                std::thread::sleep(Duration::from_millis(100));
+            }
+            refresh_ids(app, std::slice::from_ref(&acct.id));
+        }
     }
     true
 }
@@ -613,6 +640,7 @@ fn main() {
             #[cfg(windows)]
             um_platform::keep_strips_on_top();
             shared_state.lock().unwrap().sync_displays(&um_platform::display::displays());
+            web::cleanup_stores(app.handle(), &shared_state.lock().unwrap().main.extra_accounts);
             agy_activity::start(app.handle());
             redraw(app.handle());
             // 개발용: UM_OPEN_WINDOW=settings[#탭] 또는 analytics로 시작하면 그 창을 바로 연다.
@@ -624,9 +652,12 @@ fn main() {
             let h = app.handle().clone();
             std::thread::spawn(move || {
                 if !shared(&h).lock().unwrap().main.keep_logged_in {
-                    for sp in spec::ALL {
-                        invalidate_session(&h, sp.id);
-                        web::logout(&h, sp);
+                    let ids = shared(&h).lock().unwrap().main.provider_order.clone();
+                    for id in ids {
+                        if let Some(acct) = web::Acct::new(&id) {
+                            invalidate_session(&h, &id);
+                            web::logout(&h, &acct);
+                        }
                     }
                     let st = shared(&h);
                     let mut st = st.lock().unwrap();
@@ -645,12 +676,12 @@ fn main() {
                     if needs_login { windows::open(&h, "settings#login"); }
                 }
                 // 개발용: UM_TEST_LOGIN=<id>면 로그인 창을 강제로 띄워 자동 판정·닫힘을 확인한다.
-                if let Some(sp) = std::env::var("UM_TEST_LOGIN")
+                if let Some(acct) = std::env::var("UM_TEST_LOGIN")
                     .ok()
-                    .and_then(|id| spec::spec(&id))
+                    .and_then(|id| web::Acct::new(&id))
                 {
                     let lang = shared(&h).lock().unwrap().main.language;
-                    login_and_refresh(&h, sp, lang);
+                    login_and_refresh(&h, &acct, lang);
                 }
                 loop {
                     let mins = shared(&h).lock().unwrap().main.effective_refresh_minutes();

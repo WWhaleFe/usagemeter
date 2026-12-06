@@ -22,6 +22,7 @@ pub struct ProviderSpec {
     /// 렌더된 DOM이 필요한지(Gemini). false면 빈 오리진 문서로 충분.
     pub needs_rendered_dom: bool,
     /// 사용량을 읽는 async JS 본문(웹뷰 `callAsyncJavaScript`용).
+    pub direct_fetch: bool,
     pub usage_js: &'static str,
     /// 기본 색(브랜드 색) RGB, 0.0~1.0.
     pub default_color: (f64, f64, f64),
@@ -35,12 +36,24 @@ impl ProviderSpec {
 }
 
 /// 표시 순서(스펙 순서). (Swift `ProviderSpec.all`)
-pub static ALL: [&ProviderSpec; 3] = [&CLAUDE, &GEMINI, &CODEX];
+pub static ALL: [&ProviderSpec; 4] = [&CLAUDE, &GEMINI, &CODEX, &GROK];
 
 /// id로 명세를 찾는다. (Swift `ProviderSpec.spec(_:)`)
 pub fn spec(id: &str) -> Option<&'static ProviderSpec> {
     ALL.iter().copied().find(|s| s.id == id)
 }
+
+/// 계정이 속한 서비스 명세.
+pub fn for_account(id: &str) -> Option<&'static ProviderSpec> {
+    spec(um_core::accounts::service_of(id)?)
+}
+
+pub static GROK: ProviderSpec = ProviderSpec {
+    id: "grok", name: "Grok", home_url: "https://grok.com/", match_host: "grok.com",
+    cookie_domains: &["grok.com", "x.ai"], login_url: None, auth_cookie_names: &[],
+    reload_before_fetch: false, needs_rendered_dom: false, direct_fetch: false,
+    default_color: (0.62, 0.64, 0.70), usage_js: GROK_USAGE_JS,
+};
 
 /// Anthropic 코랄.
 pub static CLAUDE: ProviderSpec = ProviderSpec {
@@ -53,6 +66,7 @@ pub static CLAUDE: ProviderSpec = ProviderSpec {
     auth_cookie_names: &[],
     reload_before_fetch: false,
     needs_rendered_dom: false,
+    direct_fetch: true,
     usage_js: CLAUDE_USAGE_JS,
     default_color: (0.85, 0.47, 0.34),
 };
@@ -70,6 +84,7 @@ pub static GEMINI: ProviderSpec = ProviderSpec {
     auth_cookie_names: &["__Secure-1PSID", "__Secure-3PSID", "SID"],
     reload_before_fetch: true,
     needs_rendered_dom: true,
+    direct_fetch: false,
     usage_js: GEMINI_USAGE_JS,
     default_color: (0.26, 0.52, 0.96),
 };
@@ -85,6 +100,7 @@ pub static CODEX: ProviderSpec = ProviderSpec {
     auth_cookie_names: &[],
     reload_before_fetch: false,
     needs_rendered_dom: false,
+    direct_fetch: true,
     usage_js: CODEX_USAGE_JS,
     default_color: (0.06, 0.64, 0.50),
 };
@@ -297,14 +313,82 @@ const CODEX_USAGE_JS: &str = r####"try {
           keys: Object.keys(u)};
 } catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
 
+
+const GROK_USAGE_JS: &str = r####"try {
+  // Grok 소비자 웹(grok.com)의 질의 한도. 공식 문서가 없어 커뮤니티에서 확인된 엔드포인트만 쓴다.
+  // 응답 예: {windowSizeSeconds:7200, remainingQueries:24, totalQueries:25, waitTimeSeconds?:..., remainingTokens?, totalTokens?}
+  const num = (v) => (typeof v === 'number' && isFinite(v)) ? v : null;
+  const rid = () => (self.crypto && crypto.randomUUID) ? crypto.randomUUID() : (Date.now() + '-' + Math.random());
+  const ask = async (model) => {
+    const r = await fetch('https://grok.com/rest/rate-limits', {method:'POST', credentials:'include',
+      headers:{'Content-Type':'application/json', 'Accept':'application/json', 'x-xai-request-id': rid()},
+      body: JSON.stringify({requestKind:'DEFAULT', modelName: model})});
+    let body = null;
+    try { body = await r.json(); } catch (e) {}
+    return {status: r.status, body: body};
+  };
+  // 남은/전체 쌍을 사용률(%)로. 질의·토큰이 다 있으면 더 많이 쓴 쪽.
+  const util = (o) => {
+    if (!o || typeof o !== 'object') return null;
+    let best = null;
+    for (const [rem, tot] of [['remainingQueries', 'totalQueries'], ['remainingTokens', 'totalTokens']]) {
+      const a = num(o[rem]), b = num(o[tot]);
+      if (a != null && b != null && b > 0) {
+        const u = Math.min(100, Math.max(0, (1 - a / b) * 100));
+        if (best == null || u > best) best = u;
+      }
+    }
+    return best;
+  };
+  const MODELS = ['grok-4', 'grok-3'];
+  const wins = [];
+  let keys = null, lastStatus = 0;
+  for (const m of MODELS) {
+    let res;
+    try { res = await ask(m); } catch (e) { continue; }
+    lastStatus = res.status;
+    if (res.status === 401 || res.status === 403) return {ok:false, reason:'not_logged_in', status: res.status};
+    if (res.status !== 200 || !res.body || typeof res.body !== 'object') continue;
+    const b = res.body;
+    if (!keys) keys = Object.keys(b);
+    let u = util(b);
+    // 하위 객체(노력 단계별 한도 등)가 있으면 가장 많이 쓴 값을 쓴다.
+    for (const v of Object.values(b)) { const x = util(v); if (x != null && (u == null || x > u)) u = x; }
+    if (u == null) continue;
+    const wait = num(b.waitTimeSeconds);
+    wins.push({model: m, utilization: u,
+               resets_at: (wait != null && wait > 0) ? new Date(Date.now() + wait * 1000).toISOString() : null,
+               secs: num(b.windowSizeSeconds)});
+  }
+  if (!wins.length) return {ok:false, reason: lastStatus === 200 ? 'no_data' : 'usage_failed', status: lastStatus};
+  const head = wins[0];
+  const buckets = wins.slice(1).map(w => ({label: w.model, utilization: w.utilization, resets_at: w.resets_at,
+                                           five_hour: !(w.secs != null && w.secs > 6 * 3600)}));
+  return {ok:true, five_hour: {utilization: head.utilization, resets_at: head.resets_at}, seven_day: null,
+          model_buckets: buckets, keys: keys};
+} catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn 계정_조회와_grok_스크립트() {
+        assert_eq!(for_account("grok-2"), Some(&GROK));
+        assert_eq!(for_account("claude-3"), Some(&CLAUDE));
+        assert!(spec("claude-2").is_none());
+        assert!(for_account("grok-1").is_none());
+        assert!(GROK.usage_js.contains("rest/rate-limits"));
+        assert!(GROK.usage_js.contains("requestKind"));
+        assert!(!GROK.usage_js.contains(r"\\"));
+        assert!(CLAUDE.direct_fetch && CODEX.direct_fetch);
+        assert!(!GEMINI.direct_fetch && !GROK.direct_fetch);
+    }
+
+    #[test]
     fn order_and_lookup() {
         let ids: Vec<_> = ALL.iter().map(|s| s.id).collect();
-        assert_eq!(ids, ["claude", "gemini", "codex"]);
+        assert_eq!(ids, ["claude", "gemini", "codex", "grok"]);
         assert_eq!(spec("codex").unwrap().name, "Codex");
         assert!(spec("nope").is_none());
     }

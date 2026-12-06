@@ -18,7 +18,7 @@ mod migrate;
 mod presets;
 mod snapshot;
 
-pub use defaults::{PROVIDER_IDS, default_layouts, default_provider_color};
+pub use defaults::{default_layouts, default_provider_color};
 pub use device_fit::{NotchInfo, ScreenInfo, adapt_to_screen_change, device_fit};
 pub use import_swift::{
     ImportError, KnownItem, SwiftImport, default_swift_plist_path, import_from_plist, keys,

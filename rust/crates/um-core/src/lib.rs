@@ -23,3 +23,5 @@ pub mod segments;
 pub mod settings;
 pub mod types;
 pub mod update;
+
+pub mod accounts;

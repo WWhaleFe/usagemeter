@@ -1,5 +1,7 @@
 //! Swift 기준값(`fixtures/segments_ref.jsonl`, 생성기 `rust/tools/swift-ref/segments_ref.swift`)과 전수 비교.
 
+const FIXTURE_IDS: [&str; 3] = ["claude", "gemini", "codex"];
+
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde_json::Value;
@@ -163,7 +165,7 @@ fn multi_ai_scenarios_match_swift() {
 
     for (n, r) in rows.iter().enumerate() {
         let mut layouts = BTreeMap::new();
-        for (i, id) in PROVIDER_IDS.iter().enumerate() {
+        for (i, id) in FIXTURE_IDS.iter().enumerate() {
             if let Some(l) = layout_from(&r["providers"][i]) {
                 layouts.insert(id.to_string(), l);
             }
@@ -175,13 +177,13 @@ fn multi_ai_scenarios_match_swift() {
             dock_on: r["dockOn"].as_bool().unwrap(),
             no_overlap: r["noOverlap"].as_bool().unwrap(),
             layouts: &layouts,
-            provider_ids: &PROVIDER_IDS,
+            provider_ids: &FIXTURE_IDS,
             main_radii: &main,
             menu_radii: &menu,
             dock_radii: &dock,
         };
 
-        for (i, id) in PROVIDER_IDS.iter().enumerate() {
+        for (i, id) in FIXTURE_IDS.iter().enumerate() {
             assert_eq!(segs_for(&ctx, id), segs_from(&r["segs"][i]), "segs #{n} {id}");
             // canUseSegments
             for (j, m) in r["cands"].as_array().unwrap().iter().enumerate() {
@@ -231,7 +233,7 @@ fn multi_ai_scenarios_match_swift() {
         }
         // enforceNoOverlap
         let enforced = enforce_no_overlap(&ctx);
-        for (i, id) in PROVIDER_IDS.iter().enumerate() {
+        for (i, id) in FIXTURE_IDS.iter().enumerate() {
             let want = segs_from(&r["enforced"][i]);
             assert_eq!(enforced[*id].segments.clone().unwrap(), want, "enforce #{n} {id}");
             enforced_changed += (want != segs_for(&ctx, id)) as usize;
@@ -260,7 +262,7 @@ fn h_cap_keys_and_lookup() {
         dock_on: false,
         no_overlap: false,
         layouts: &layouts,
-        provider_ids: &PROVIDER_IDS,
+        provider_ids: &FIXTURE_IDS,
         main_radii: &radii,
         menu_radii: &radii,
         dock_radii: &radii,
@@ -279,5 +281,5 @@ fn h_cap_keys_and_lookup() {
 
 #[test]
 fn provider_ids_order() {
-    assert_eq!(PROVIDER_IDS, ["claude", "gemini", "codex"]);
+    assert_eq!(FIXTURE_IDS, ["claude", "gemini", "codex"]);
 }

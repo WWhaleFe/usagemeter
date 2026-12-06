@@ -113,6 +113,7 @@ impl AppState {
         if first_run {
             st.import_swift_history();
         }
+        st.sync_accounts();
         st.save();
         st
     }
@@ -306,8 +307,18 @@ impl AppState {
         self.rebuild_snapshots();
     }
 
+    /// 디스플레이별 테두리에서도 계정 목록과 순서는 주 설정을 따른다.
+    pub fn sync_accounts(&mut self) {
+        for settings in self.displays.values_mut() {
+            settings.extra_accounts.clone_from(&self.main.extra_accounts);
+            settings.account_labels.clone_from(&self.main.account_labels);
+            settings.provider_order.clone_from(&self.main.provider_order);
+        }
+    }
+
     /// 그릴 스냅샷 = 로그인돼 정상 조회된 AI + 아직 실시간 결과가 없는 AI의 이력 값.
     pub fn rebuild_snapshots(&mut self) {
+        self.sync_accounts();
         let mut out = BTreeMap::new();
         for id in &self.main.provider_order {
             if let Some(s) = self.providers.get(id).and_then(|p| p.active_snapshot()) {
@@ -350,6 +361,19 @@ mod tests {
     use super::*;
     use um_core::model::UsageStatus;
     use um_providers::state::KnownItem;
+
+    #[test]
+    fn 계정_목록과_표시_순서는_모든_화면에서_같다() {
+        let mut st = AppState::new(PathBuf::new());
+        st.displays.insert("화면".into(), Settings::default());
+        let id = st.main.add_account("grok").unwrap();
+        st.main.rename_account(&id, "업무");
+        st.main.provider_order.rotate_right(1);
+        st.rebuild_snapshots();
+        assert_eq!(st.displays["화면"].provider_order, st.main.provider_order);
+        assert_eq!(st.displays["화면"].account_name(&id), "업무");
+        assert_eq!(st.settings_for_display("화면").extra_accounts, [id]);
+    }
 
     #[test]
     fn 프리셋과_기억_항목과_알림키_재시작_복원() {

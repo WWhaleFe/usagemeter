@@ -2,10 +2,10 @@
 
 **English** → [README.en.md](README.en.md)
 
-화면 **테두리에 색 띠**로 Claude · Gemini · Codex(ChatGPT 플랜)의 남은 사용량을 보여주는 macOS 메뉴바 오버레이 위젯.
+화면 **테두리에 색 띠**로 Claude · Gemini · Codex(ChatGPT 플랜) · Grok의 남은 사용량을 보여주는 macOS 메뉴바 오버레이 위젯.
 사용량을 쓸수록 띠가 짧아져서, 창을 열지 않고도 곁눈질로 잔여량을 파악할 수 있다.
 
-> A macOS menu-bar overlay that shows your remaining Claude / Gemini / Codex usage as colored bands along the screen edges.
+> A macOS menu-bar overlay that shows your remaining Claude / Gemini / Codex / Grok usage as colored bands along the screen edges.
 
 > 🦀 **v2.0.0부터 Rust로 새로 만들었습니다.** 기능과 화면은 1.5.0과 같게 옮겼고, 평상시 메모리가 약 100 MB에서 13~36 MB로 줄었습니다. 1.5.0에서 그대로 업데이트하면 설정·로그인·이력이 이어집니다.
 
@@ -51,7 +51,8 @@ brew update && brew upgrade --cask usagemeter
 ## ✨ 주요 기능
 
 - **화면 테두리 오버레이** — 잔여율만큼 색 띠가 채워지고, 쓸수록 앵커에서부터 깎인다.
-- **멀티 AI** — Claude(코랄) · Gemini(블루) · Codex(틸). 기본은 같은 레일에 **겹쳐서** 표시(급한 띠가 위), 옵션을 켜면 AI별로 선을 나눠 표시.
+- **멀티 AI** — Claude(코랄) · Gemini(블루) · Codex(틸) · Grok(회색). 기본은 같은 레일에 **겹쳐서** 표시(급한 띠가 위), 옵션을 켜면 AI별로 선을 나눠 표시.
+- **AI별 여러 계정(v2.3.0)** - 설정의 **로그인** 탭에서 서비스마다 계정을 최대 5개까지 추가한다(예: 개인·회사 Claude). 계정마다 로그인 정보가 따로 저장되고, 테두리 선·색·배치·이름도 따로 정한다.
 - **화면 분할** — 메뉴바선/Dock선으로 화면을 나누고 원하는 영역(메뉴바만, Dock만 등)의 둘레를 감싼다. 경계선은 화면 위에서 직접 드래그로 조정.
 - **세그먼트 배치** — 가로 4개(상단/메뉴바선/Dock선/하단) + 세로 좌우 각 3구간을 인터랙티브 다이어그램에서 클릭해 선택. 한 줄로 이어진 조합만 허용, 모양 프리셋 원클릭.
 - **모서리 표현** — 영역별 모서리 곡률(경계 연결 토글), 가로선 끝 위/아래 둥글게, 스쿱(오목 감싸기) 모서리, 노치 감싸기(자동 감지).
@@ -67,7 +68,7 @@ brew update && brew upgrade --cask usagemeter
 - **가벼운 메모리 사용(v1.2.6)** — 메뉴바에 상주하며 사용량만 갱신하는 평상시에는 **약 100MB**를 쓴다(이전 버전은 1.5GB 이상). 설정·분석 창을 열어 쓰고 나면 **150~200MB대**가 된다(SwiftUI 창 메모리가 바로 반환되지 않는다). 유휴 CPU는 사실상 0%. 자세한 내용은 [MEMORY-REPORT.md](MEMORY-REPORT.md) 참고.
 - **테두리 임시 숨기기** — 메뉴바에서 "테두리 숨기기" 토글로 오버레이(사용량 표시)를 잠시 껐다 켤 수 있다(저장 안 됨). 설정의 **"앱 시작 시 테두리 숨기기"**를 켜면 실행할 때마다 숨긴 상태로 시작한다(v1.2.7).
 - **호버 정보(v1.2.7)** — 테두리 색 띠나 메뉴바 아이콘·% 근처에 커서를 올리면 사용량 패널을 띄운다. 둘 다 설정에서 각각 끌 수 있다. 테두리 호버는 반응할 영역을 **변(상·하·좌·우) 전체** 또는 **꼭짓점 구간만**(길이 조절)으로 고를 수 있고, 메뉴바 호버 영역은 아이콘이 있는 디스플레이의 실제 메뉴바 높이·화면 폭에 맞춰 잡는다.
-- **세부 항목별 색상·차감 표시(v1.4.1)** — 설정의 **세부 항목** 탭에서 AI별 5시간·주간·모델별 한도(예: `Gemini 4 Argon`, `Claude·GPT (agy)`, Claude `Fable`)의 잔여·차감 %를 항목별로 본다. 색상 겹침을 켜면 테두리 바 한 줄에 항목별 색이 겹쳐 그려져 **색마다 자기 한도만큼 따로 차감**되고(잔여량이 적은 색이 위), 항목별 색과 바·메뉴 표시 여부를 고를 수 있다. 드롭다운·호버에도 같은 색 점이 붙는다. Codex(ChatGPT)는 5시간·주간에 더해 서버가 주는 경우 코드 리뷰·모델별 추가 한도도 세부 항목이 된다. 로그아웃·조회 실패 중에도 마지막으로 읽은 항목으로 설정을 고칠 수 있다(v1.5.0).
+- **세부 항목별 색상·차감 표시(v1.4.1)** — 설정의 **세부 항목** 탭에서 AI별 5시간·주간·모델별 한도(예: `Gemini 4 Argon`, `Claude and GPT`, Claude `Fable`)의 잔여·차감 %를 항목별로 본다. 색상 겹침을 켜면 테두리 바 한 줄에 항목별 색이 겹쳐 그려져 **색마다 자기 한도만큼 따로 차감**되고(잔여량이 적은 색이 위), 항목별 색과 바·메뉴 표시 여부를 고를 수 있다. 드롭다운·호버에도 같은 색 점이 붙는다. Codex(ChatGPT)는 5시간·주간에 더해 서버가 주는 경우 코드 리뷰·모델별 추가 한도도 세부 항목이 된다. 로그아웃·조회 실패 중에도 마지막으로 읽은 항목으로 설정을 고칠 수 있다(v1.5.0).
 - **멀티 모니터 — 디스플레이별 테두리(v1.2.8)** — 연결된 모든 화면에 테두리가 그려지고, 화면마다 선·화면 분할·배치·모서리·노치를 따로 설정한다. 설정 창 상단에서 편집할 화면을 고르고, 화면별로 테두리를 끄거나 한 화면의 설정을 다른 화면에 복사할 수 있다. 새로 연결한 화면은 주 화면 설정을 복사해 그 화면에 맞게(노치·곡률) 조정한 값으로 시작하고, 이후 설정은 모니터별로 기억된다. 언어·메뉴바·AI 색 등은 모든 화면 공통.
 - **편의** — 로그인 탭(AI별 로그인/로그아웃), 자동 갱신 주기(1분~2시간+직접 입력), 프리셋 10개 + 기본 상태 저장, Mac 로그인 시 자동 실행, 한국어/English/日本語. 설정·분석 창이 열려 있는 동안엔 Dock 아이콘으로 다시 불러올 수 있다.
 - 모든 설정은 저장되어 재시작해도 유지된다.
@@ -75,7 +76,7 @@ brew update && brew upgrade --cask usagemeter
 ## 🧩 동작 원리
 
 - 로그인 세션이 살아있는 **WKWebView 안에서 in-page `fetch`** 로 사용량을 읽어 Cloudflare를 통과한다(curl/URLSession은 403).
-- Claude: `GET /api/organizations/{uuid}/usage` (5시간·주간 + `limits`의 모델별 `weekly_scoped` 버킷) + `rate_limit_tier`로 플랜 판별. Gemini: Google Antigravity CLI(`agy`)가 설치·로그인돼 있으면 `agy -p /usage --output-format json`으로 실시간 쿼터(5시간·주간 + `Gemini 4 Argon`·`Claude·GPT (agy)` 버킷)를 직접 조회하고 `~/.gemini/antigravity-cli` 대화 DB 변경(FSEvents) 감지 시 즉시 갱신하며, `agy`가 없으면 `gemini.google.com/usage` DOM(사용률 % + 리셋 시각, v1.2.9)으로 폴백(v1.3.0). Codex: chatgpt.com 세션으로 공식 대시보드가 쓰는 내부 API(`backend-api/wham/usage`) 호출.
+- Claude: `GET /api/organizations/{uuid}/usage` (5시간·주간 + `limits`의 모델별 `weekly_scoped` 버킷) + `rate_limit_tier`로 플랜 판별. Gemini: Google Antigravity CLI(`agy`)가 설치·로그인돼 있으면 `agy -p /usage --output-format json`으로 실시간 쿼터(5시간·주간 + `Gemini 4 Argon`·`Claude and GPT` 버킷)를 직접 조회하고 `~/.gemini/antigravity-cli` 대화 DB 변경(FSEvents) 감지 시 즉시 갱신하며, `agy`가 없으면 `gemini.google.com/usage` DOM(사용률 % + 리셋 시각, v1.2.9)으로 폴백(v1.3.0). Codex: chatgpt.com 세션으로 공식 대시보드가 쓰는 내부 API(`backend-api/wham/usage`) 호출.
 - **웹뷰는 최소한만 띄운다(v1.2.6)** — Claude·Codex는 `fetch`만 쓰므로 서비스 페이지를 로드하지 않고 **해당 오리진에 속한 빈 문서**만 띄운다(쿠키·Cloudflare 통과는 그대로). DOM을 읽어야 하는 Gemini는 **조회할 때만 웹뷰를 만들었다가 곧바로 파기**한다(5분 주기에서 4~6초만 존재). 그 결과 웹뷰가 쓰던 약 1.1GB가 **약 26MB**로 줄었고, 아래 오버레이 개선과 합쳐 상주 시 앱 전체가 **약 1.5GB → 약 100MB**가 됐다.
 - 오버레이는 borderless 투명 창(클릭 통과, 메뉴바·일반 앱 위 레벨)에 SwiftUI **Canvas** 로 그린다. **화면 중앙을 덮지 않도록 가장자리·선만 감싸는 얇은 스트립 창들(오목 프레임)로 구성**되어, App Store·Music·TV·Books·System Settings·웹 Apple Pay 등 화면 중앙에 뜨는 결제·설치·인증 버튼(Touch ID 포함)을 가리지 않는다(v1.2.2 — macOS의 오버레이 방지 동작 회피). 각 스트립은 **자기 크기만큼의 Canvas**에 그리기 원점만 옮겨 화면 전체 좌표로 그린다(v1.2.6 — 화면 한 장짜리 레이어 백스토어를 스트립마다 잡던 문제 해결). 테두리는 세그먼트 그래프로 모델링되고, 겹침 구간은 경로 트림 스팬으로 계산해 가우시안 평활로 굵기를 섞는다.
 - 쿠키는 `WKWebsiteDataStore.default()`(로컬)에만 저장되고 **외부로 전송하지 않는다**.

@@ -143,6 +143,8 @@ const INTENTIONAL_DIFF: [&str; 1] = ["subitems_two_ais"];
 fn render_case(case: &Value) -> Pixmap {
     let snap: SettingsSnapshot = serde_json::from_value(case["settings"].clone()).expect("settings 디코딩");
     let mut settings = Settings::from_snapshot(&snap);
+    // 기준 이미지는 Grok 추가 전 세 서비스의 배치로 만들었다.
+    settings.provider_order = ["claude", "gemini", "codex"].map(String::from).into();
     for ai in case["ais"].as_array().unwrap() {
         let id = ai["id"].as_str().unwrap();
         for (i, it) in snapshot_of(ai).sub_items().iter().enumerate().skip(1) {

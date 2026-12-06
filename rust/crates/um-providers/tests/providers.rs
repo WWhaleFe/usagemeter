@@ -343,7 +343,7 @@ fn agy_classification() {
     let mb: Vec<_> = s.model_buckets.as_ref().unwrap().iter().map(|b| (b.label.as_str(), b.is_five_hour, b.remaining_ratio)).collect();
     assert_eq!(
         mb,
-        [("Gemini 4 Argon", true, 0.30), ("Gemini 4 Argon", false, 0.90), ("Claude·GPT (agy)", false, 0.10)]
+        [("Gemini 4 Argon", true, 0.30), ("Gemini 4 Argon", false, 0.90), ("Claude and GPT", false, 0.10)]
     );
     let raw = s.raw_buckets.unwrap();
     assert_eq!(raw.len(), 5);
@@ -409,7 +409,7 @@ fn agy_no_gemini_candidates_falls_back_to_most_urgent_bucket() {
     // gemini-5h가 없으면 대표 5시간은 가장 급한 값
     assert!(close(s.five_hour_ratio.unwrap(), 0.2));
     let labels: Vec<_> = s.model_buckets.unwrap().into_iter().map(|b| (b.label, b.is_five_hour)).collect();
-    assert_eq!(labels, [("Claude·GPT (agy)".to_string(), true), ("Claude·GPT (agy)".to_string(), false), ("Zed".to_string(), false)]);
+    assert_eq!(labels, [("Claude and GPT".to_string(), true), ("Claude and GPT".to_string(), false), ("Zed".to_string(), false)]);
 }
 
 #[test]
@@ -541,4 +541,16 @@ fn agy_출력_앞의_bom과_안내_줄을_건너뛴다() {
         let s = p.parse(format!("{prefix}{body}").as_bytes(), "gemini", chrono::Utc::now()).unwrap();
         assert_eq!(s.sub_items().len(), plain.sub_items().len());
     }
+}
+
+#[test]
+fn agy_그룹_이름은_서버_값을_따르고_시작_전_창은_리셋_없음() {
+    let json = r#"{"status":"SUCCESS","command":{"data":{"groups":[
+        {"name":"Gemini Models","buckets":[{"id":"gemini-5h","window":"5h","reset_time":"2026-12-06T15:52:48Z","remaining_fraction":0.9}]},
+        {"name":"Claude and GPT models","description":"Models within this group: Claude Opus 5.5","buckets":[
+          {"id":"3p-5h","window":"5h","reset_time":"1970-01-01T00:00:00Z","remaining_fraction":1}]}]}}}"#;
+    let s = agy_snap(&mut AgyParser::new(), json).unwrap();
+    let b = &s.model_buckets.unwrap()[0];
+    assert_eq!(b.label, "Claude and GPT");
+    assert!(b.reset_at.is_none());
 }

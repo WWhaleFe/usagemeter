@@ -610,9 +610,9 @@
     "リセットまでの時間"
   ],
   "info.opus": [
-    "모델별 주간 잔여 (예: Fable)",
-    "Per-model weekly (e.g. Fable)",
-    "モデル別の週間残量（例: Fable）"
+    "모델별 주간 잔여",
+    "Per-model weekly",
+    "モデル別の週間残量"
   ],
   "info.pace": [
     "소진 예측",

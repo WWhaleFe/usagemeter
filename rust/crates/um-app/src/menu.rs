@@ -96,10 +96,10 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
 
     // AI 로그인 / 로그아웃: "● 이름"(로그인) / "○ 이름" 머리말 + 동작 항목. (Swift :813-842)
     let acct = Submenu::with_id(app, "acct", tr("menu.aiLoginout", lang), true)?;
-    for sp in spec::ALL {
-        let id = sp.id;
+    for id in &s.provider_order {
+        let id = id.as_str();
         let on = st.is_logged_in(id);
-        acct.append(&item(app, &format!("acct-h:{id}"), format!("{} {}", if on { "●" } else { "○" }, sp.name), false, None)?)?;
+        acct.append(&item(app, &format!("acct-h:{id}"), format!("{} {}", if on { "●" } else { "○" }, s.account_name(id)), false, None)?)?;
         acct.append(&item(app, &format!("acct:{id}"), tr(if on { "menu.logout" } else { "menu.login" }, lang), true, None)?)?;
     }
     menu.append(&acct)?;
@@ -127,8 +127,8 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
 
     let borders = Submenu::with_id(app, "borders", tr("menu.borderLines", lang), true)?;
     for id in &s.provider_order {
-        if let Some(sp) = spec::spec(id) {
-            borders.append(&check(app, &format!("border:{id}"), sp.name, !s.border_hidden_ids.contains(id))?)?;
+        if spec::for_account(id).is_some() {
+            borders.append(&check(app, &format!("border:{id}"), s.account_name(id), !s.border_hidden_ids.contains(id))?)?;
         }
     }
     menu.append(&borders)?;
@@ -265,7 +265,7 @@ pub fn on_event(app: &AppHandle, id: &str) {
         }
         "preset:save" => crate::windows::open(app, "settings#presets"),
         _ => {
-            if let Some(pid) = id.strip_prefix("border:").filter(|id| spec::spec(id).is_some()) {
+            if let Some(pid) = id.strip_prefix("border:").filter(|id| spec::for_account(id).is_some()) {
                 change(app, |st| {
                     if !st.main.border_hidden_ids.remove(pid) { st.main.border_hidden_ids.insert(pid.to_string()); }
                 });
@@ -293,7 +293,7 @@ pub fn on_event(app: &AppHandle, id: &str) {
             } else if let Some(pid) = id.strip_prefix("preset:load:") {
                 change(app, |st| {
                     if let Some(p) = st.presets.iter().find(|p| p.id == pid).cloned() {
-                        st.main.apply_snapshot(&p.snapshot);
+                        st.main.apply_preset(&p.snapshot);
                         st.main.apply_platform_rules(cfg!(windows));
                     }
                 });

@@ -13,7 +13,6 @@ use serde_json::{Value, json};
 use tauri::{AppHandle, Emitter};
 use um_core::analytics::{self as a, Point};
 use um_core::i18n::{tf, tr};
-use um_providers::spec;
 
 use crate::analytics_ui::{Eta, S, ai_series, eta, item_series};
 
@@ -192,7 +191,7 @@ fn collect(app: &AppHandle, since: f64) -> Vec<Row> {
     let ai = ai_series(&st, since);
     let mut out = vec![];
     for id in &st.main.provider_order {
-        let name = spec::spec(id).map(|s| s.name).unwrap_or("AI").to_string();
+        let name = st.main.account_name(id);
         let items = item_series(&st, id, since);
         if let Some(s) = ai.iter().find(|s| &s.provider == id) {
             out.push(Row { provider: id.clone(), provider_name: name.clone(), s: S { provider: s.provider.clone(), item: None, name: s.name.clone(), color: s.color.clone(), rgba: s.rgba, series: s.series.clone(), reset_at: s.reset_at, window_rate: s.window_rate } });

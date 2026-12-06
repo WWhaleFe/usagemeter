@@ -1,19 +1,19 @@
 //! 테두리 호버 판정(Swift HoverInfoController.swift:91-116 `handleMove`의 테두리 부분).
 //! 좌표: 화면 안, 왼쪽 위 원점, pt. 메뉴바(트레이) 아이콘 호버는 앱이 트레이 이벤트로 따로 처리한다.
 
-use crate::segments::{PROVIDER_IDS, SegContext, edge_active, segs_for};
+use crate::segments::{SegContext, edge_active, segs_for};
 use crate::settings::Settings;
 use crate::types::{BorderCorner, BorderEdge, SegPart};
 
 /// 테두리 판정용 세그먼트 문맥(그 화면의 테두리 설정 기준).
-pub fn seg_ctx(s: &Settings) -> SegContext<'_> {
+pub fn seg_ctx<'a>(s: &'a Settings, ids: &'a [&'a str]) -> SegContext<'a> {
     SegContext {
         side: crate::types::BorderEdge::Bottom,
         menu_on: s.menu_line_enabled,
         dock_on: s.dock_line_enabled,
         no_overlap: s.no_overlap_lines,
         layouts: &s.provider_layouts,
-        provider_ids: &PROVIDER_IDS,
+        provider_ids: ids,
         main_radii: &s.corner_radii,
         menu_radii: &s.menu_zone_radii,
         dock_radii: &s.dock_zone_radii,
@@ -38,9 +38,8 @@ pub fn border_hover_hit(display: &Settings, main: &Settings, w: f64, h: f64, x: 
         (BorderEdge::Left, x.abs() <= th && inside_y, BorderCorner::BottomLeft, BorderCorner::TopLeft, h - y, y),
         (BorderEdge::Right, (x - w).abs() <= th && inside_y, BorderCorner::BottomRight, BorderCorner::TopRight, h - y, y),
     ];
-    let ids: Vec<&str> = PROVIDER_IDS.iter().copied().filter(|id| !main.border_hidden_ids.contains(*id)).collect();
-    let mut ctx = seg_ctx(display);
-    ctx.provider_ids = &ids;
+    let ids: Vec<&str> = main.provider_order.iter().map(String::as_str).filter(|id| !main.border_hidden_ids.contains(*id)).collect();
+    let ctx = seg_ctx(display, &ids);
     let on_edge = checks.iter().any(|&(edge, on, c1, c2, d1, d2)| {
         if !on || !edge_active(&ctx, edge) {
             return false;
@@ -74,9 +73,10 @@ pub fn border_hover_hit_positioned(display: &Settings, main: &Settings, w: f64, 
     let allowed = |edge, a, b, da, db| main.hover_edges.contains(&edge)
         || (main.hover_corners.contains(&a) && da <= main.hover_corner_size)
         || (main.hover_corners.contains(&b) && db <= main.hover_corner_size);
-    let mut ctx = seg_ctx(display);
+    let ids: Vec<&str> = main.provider_order.iter().map(String::as_str).collect();
+    let mut ctx = seg_ctx(display, &ids);
     ctx.side = side;
-    PROVIDER_IDS.iter().filter(|id| !main.border_hidden_ids.contains(**id)).any(|id| {
+    main.provider_order.iter().filter(|id| !main.border_hidden_ids.contains(*id)).any(|id| {
         crate::dock::positioned_lines(display, &segs_for(&ctx, id), w, h, side).iter().any(|line| {
             if !near(line.a, line.b) { return false; }
             let (a, b) = (line.a, line.b);
@@ -103,9 +103,10 @@ pub fn layout_hover_hit(display: &Settings, main: &Settings, w: f64, h: f64, x: 
         let t = if len2 > 0.0 { (((x - a.0) * dx + (y - a.1) * dy) / len2).clamp(0.0, 1.0) } else { 0.0 };
         (x - a.0 - t * dx).hypot(y - a.1 - t * dy) <= th
     };
-    let mut ctx = seg_ctx(display);
+    let ids: Vec<&str> = main.provider_order.iter().map(String::as_str).collect();
+    let mut ctx = seg_ctx(display, &ids);
     ctx.side = side;
-    PROVIDER_IDS.iter().filter(|id| !main.border_hidden_ids.contains(**id)).any(|id| {
+    main.provider_order.iter().filter(|id| !main.border_hidden_ids.contains(*id)).any(|id| {
         crate::dock::positioned_lines(display, &segs_for(&ctx, id), w, h, side).iter().any(|l| near(l.a, l.b))
     })
 }
@@ -164,7 +165,7 @@ mod tests {
         s.border_hidden_ids.insert("claude".into());
         assert!(!border_hover_hit(&s, &s, 1000.0, 800.0, 500.0, 3.0));
         assert!(border_hover_hit(&s, &s, 1000.0, 800.0, 500.0, 797.0));
-        s.border_hidden_ids = PROVIDER_IDS.iter().map(|id| id.to_string()).collect();
+        s.border_hidden_ids = s.provider_order.iter().map(|id| id.to_string()).collect();
         assert!(!border_hover_hit(&s, &s, 1000.0, 800.0, 500.0, 797.0));
         assert!(!border_hover_hit(&s, &s, 1000.0, 800.0, 2.0, 400.0));
     }
@@ -184,7 +185,7 @@ mod tests {
         assert!(hit(&s, 2.0, 400.0), "왼쪽 본문 구간");
         assert!(!hit(&s, 2.0, 16.0), "왼쪽 메뉴바 구간(위 변 선에서도 멂)");
         assert!(!hit(&s, 2.0, 760.0), "왼쪽 독 구간");
-        assert!(!hit(&s, 998.0, 400.0), "오른쪽 변은 배치 없음");
+        assert!(hit(&s, 998.0, 400.0), "Grok 오른쪽 본문 구간");
         // 표시 탭의 변 설정을 꺼도 배치된 선은 반응한다.
         s.hover_edges.clear();
         assert!(hit(&s, 500.0, 3.0));
@@ -201,13 +202,13 @@ mod tests {
 
     #[test]
     fn 기본값은_선이_있는_변_전체() {
-        // 기본 레이아웃: claude=hTop, gemini=hBottom, codex=lMain → 오른쪽 변은 선이 없다.
+        // 기본 레이아웃: claude=hTop, gemini=hBottom, codex=lMain, grok=rMain.
         let s = Settings::default();
         let (w, h) = (1000.0, 800.0);
         assert!(border_hover_hit(&s, &s, w, h, 500.0, 3.0), "위");
         assert!(border_hover_hit(&s, &s, w, h, 500.0, 797.0), "아래");
         assert!(border_hover_hit(&s, &s, w, h, 2.0, 400.0), "왼쪽");
-        assert!(!border_hover_hit(&s, &s, w, h, 998.0, 400.0), "오른쪽은 선 없음");
+        assert!(border_hover_hit(&s, &s, w, h, 998.0, 400.0), "오른쪽");
         assert!(!border_hover_hit(&s, &s, w, h, 500.0, 400.0), "가운데");
     }
 

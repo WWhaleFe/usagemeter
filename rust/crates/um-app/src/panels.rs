@@ -141,9 +141,9 @@ fn theme(s: &Settings) -> Theme {
 }
 
 fn sections(st: &AppState) -> Vec<InfoSection> {
-    let names: Vec<(String, &'static str)> =
-        st.snapshots.keys().map(|id| (id.clone(), um_providers::spec::spec(id).map(|s| s.name).unwrap_or("AI"))).collect();
-    let active: Vec<ActiveAi> = names.iter().filter_map(|(id, name)| st.snapshots.get(id).map(|s| (id.as_str(), *name, s))).collect();
+    let names: Vec<(String, String)> =
+        st.snapshots.keys().map(|id| (id.clone(), st.main.account_name(id))).collect();
+    let active: Vec<ActiveAi> = names.iter().filter_map(|(id, name)| st.snapshots.get(id).map(|s| (id.as_str(), name.as_str(), s))).collect();
     let now = Utc::now();
     let ts = now.timestamp_millis() as f64 / 1000.0;
     menu_text::info_sections(&st.main, &active, |id| st.history.as_ref().and_then(|db| db.pace(id, ts).ok().flatten()), now, &Local)
@@ -200,11 +200,11 @@ fn card_image(st: &AppState, scale: f32, hover_x: Option<f32>) -> (panel::Render
     let line = |name: String, color, pts: &[um_core::analytics::Point]| {
         ChartSeries { name, color, points: pts.iter().map(|p| (p.t, p.r)).collect() }.displayed(st.main.bar_fill_mode)
     };
-    let series: Vec<ChartSeries> = um_providers::spec::ALL.iter()
-        .map(|sp| sp.id)
+    let series: Vec<ChartSeries> = st.main.provider_order.iter()
+        .map(String::as_str)
         .filter(|id| st.snapshots.contains_key(*id))
         .flat_map(|id| {
-            let ai_name = um_providers::spec::spec(id).map(|s| s.name).unwrap_or("AI");
+            let ai_name = st.main.account_name(id);
             // AI 기본 선(AI 선 색)은 언제나 그린다.
             let base = st.history.as_ref().and_then(|db| db.series(id, since).ok()).filter(|pts| pts.len() >= 2).unwrap_or_default();
             let mut out: Vec<ChartSeries> = if base.is_empty() { vec![] } else { vec![line(ai_name.to_string(), provider_color(&st.main, id), &base)] };
@@ -458,7 +458,7 @@ fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) {
         let enabled = !st.disabled_displays.contains(&d.id);
         let mut ds = st.settings_for_display(&d.id);
         // 실제 띠가 없는 AI는 로그아웃·숨김 모두 호버 영역에서 제외한다.
-        ds.border_hidden_ids.extend(um_core::settings::PROVIDER_IDS.iter().filter(|id| !st.snapshots.contains_key(**id)).map(|id| id.to_string()));
+        ds.border_hidden_ids.extend(st.main.provider_order.iter().filter(|id| !st.snapshots.contains_key(*id)).map(|id| id.to_string()));
         let side = crate::overlay::taskbar_settings(&mut ds, d.taskbar, cfg!(windows));
         if enabled && um_core::hover::border_hover_hit_positioned(&ds, &ds, d.width_pt, d.height_pt, lx, ly, side.edge()) {
             let d = d.clone();

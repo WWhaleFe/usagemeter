@@ -150,19 +150,20 @@ mod tests {
             let old = [SegPart::HMenu,SegPart::LMain,SegPart::RMain].into();
             s.provider_layouts.get_mut("claude").unwrap().segments=Some(old);
             s.provider_layouts.get_mut("claude").unwrap().segment_geometry=None;
-            let ctx = crate::segments::SegContext { side,..seg_ctx(&s) };
+            let ids: Vec<_> = s.provider_order.iter().map(String::as_str).collect();
+            let ctx = crate::segments::SegContext { side,..seg_ctx(&s, &ids) };
             let converted = segs_for(&ctx,"claude");
             assert_eq!(converted,[SegPart::HMenu,SegPart::LMain,SegPart::RMain].into());
             let l=s.provider_layouts.get_mut("claude").unwrap();
             let end=side==BorderEdge::Right;
             l.h_caps=Some([(crate::segments::h_cap_key(SegPart::HMenu,end),crate::types::SegCap::Up)].into());
-            let migrated=crate::segments::positioned_layout(&crate::segments::SegContext { side,..seg_ctx(&s) },"claude");
+            let migrated=crate::segments::positioned_layout(&crate::segments::SegContext { side,..seg_ctx(&s, &s.provider_order.iter().map(String::as_str).collect::<Vec<_>>()) },"claude");
             assert_eq!(migrated.h_caps.unwrap()[&crate::segments::h_cap_key(SegPart::LDock,end)],crate::types::SegCap::Up);
             let l=s.provider_layouts.get_mut("claude").unwrap();
             l.segments=Some([SegPart::LMain].into()); l.segment_geometry=Some(1);
             let saved=serde_json::to_value(s.to_snapshot()).unwrap();
             let mut loaded=Settings::default(); loaded.apply_snapshot(&serde_json::from_value(saved).unwrap());
-            assert_eq!(segs_for(&crate::segments::SegContext { side,..seg_ctx(&loaded) },"claude"),[SegPart::LMain].into());
+            assert_eq!(segs_for(&crate::segments::SegContext { side,..seg_ctx(&loaded, &loaded.provider_order.iter().map(String::as_str).collect::<Vec<_>>()) },"claude"),[SegPart::LMain].into());
         }
     }
 

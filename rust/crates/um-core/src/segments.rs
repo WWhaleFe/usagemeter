@@ -8,8 +8,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::types::{AnchorSide, BorderCorner, BorderEdge, ProviderLayout, ScreenZone, SegCap, SegNode, SegPart};
 
-/// `ProviderSpec.all` 순서. (Swift Providers.swift:38)
-pub const PROVIDER_IDS: [&str; 3] = ["claude", "gemini", "codex"];
+use crate::accounts::{SERVICE_IDS, service_of};
 
 /// 세그먼트 조합. Swift `Set<SegPart>`.
 pub type SegSet = BTreeSet<SegPart>;
@@ -27,7 +26,7 @@ pub struct SegContext<'a> {
     pub no_overlap: bool,
     /// AI id -> 레이아웃 (`providerLayouts`)
     pub layouts: &'a BTreeMap<String, ProviderLayout>,
-    /// AI 순서 (`ProviderSpec.all`), 보통 `PROVIDER_IDS`
+    /// 설정의 provider_order에서 만든 계정 순서.
     pub provider_ids: &'a [&'a str],
     /// 본문 영역 곡률 (`cornerRadii`)
     pub main_radii: &'a BTreeMap<BorderCorner, f64>,
@@ -123,9 +122,9 @@ pub fn default_layout(provider_index: usize) -> ProviderLayout {
     }
 }
 
-/// `PROVIDER_IDS` 전체의 기본 레이아웃. (Swift `defaultLayouts()`)
+/// `SERVICE_IDS` 전체의 기본 레이아웃. (Swift `defaultLayouts()`)
 pub fn default_layouts() -> BTreeMap<String, ProviderLayout> {
-    PROVIDER_IDS.iter().enumerate().map(|(i, id)| (id.to_string(), default_layout(i))).collect()
+    SERVICE_IDS.iter().enumerate().map(|(i, id)| (id.to_string(), default_layout(i))).collect()
 }
 
 /// 저장된 레이아웃이 없으면 기본값, 기본값에도 없으면 상단 한 줄. (Swift `layout(for:)`)
@@ -133,7 +132,7 @@ pub fn layout_for(ctx: &SegContext, id: &str) -> ProviderLayout {
     if let Some(l) = ctx.layouts.get(id) {
         return l.clone();
     }
-    if let Some(i) = PROVIDER_IDS.iter().position(|p| *p == id) {
+    if let Some(i) = SERVICE_IDS.iter().position(|p| Some(*p) == service_of(id)) {
         return default_layout(i);
     }
     ProviderLayout { segments: Some([SegPart::HTop].into_iter().collect()), ..default_layout(0) }

@@ -20,10 +20,10 @@ pub enum ClientError {
     Build,
 }
 
-pub fn client(app: &AppHandle, spec: &'static ProviderSpec) -> Result<Client, ClientError> {
-    let cookies = web::read_cookies(app, spec).map_err(|()| ClientError::Build)?;
+pub fn client(app: &AppHandle, acct: &web::Acct) -> Result<Client, ClientError> {
+    let cookies = web::read_cookies(app, acct).map_err(|()| ClientError::Build)?;
     if cookies.is_empty() { return Err(ClientError::NoCookies); }
-    client_with_cookies(spec, cookies, Duration::from_secs(15)).ok_or(ClientError::Build)
+    client_with_cookies(acct.spec, cookies, Duration::from_secs(15)).ok_or(ClientError::Build)
 }
 
 pub fn client_with_cookies(
@@ -68,9 +68,9 @@ fn send(c: &Client, r: &HttpRequest) -> (u16, Option<Value>) {
 }
 
 /// 웹뷰 없이 사용량을 읽는다(쿠키를 새로 읽음). S3 비교용.
-pub fn probe(app: &AppHandle, spec: &'static ProviderSpec) -> Value {
-    match client(app, spec) {
-        Ok(c) => probe_with(&c, spec),
+pub fn probe(app: &AppHandle, acct: &web::Acct) -> Value {
+    match client(app, acct) {
+        Ok(c) => probe_with(&c, acct.spec),
         Err(ClientError::NoCookies) => json!({"ok": false, "reason": "not_logged_in"}),
         Err(ClientError::Build) => json!({"ok": false, "reason": "no_client"}),
     }

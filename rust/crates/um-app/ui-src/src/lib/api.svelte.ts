@@ -5,6 +5,7 @@ import { listen } from '@tauri-apps/api/event';
 // Rust `ipc::ui_state`가 돌려주는 값(필드는 그쪽 주석 참고). 설정 스냅샷 키는 Swift 저장 형식(camelCase) 그대로.
 export type Snapshot = Record<string, any>;
 export interface Provider {
+  service: string; extra: boolean; label: string;
   id: string; name: string; loggedIn: boolean; experimental: boolean; color: string;
   items: { id: string; name: string; ratio: number; color: string; key: string }[];
   itemsLive: boolean;
@@ -60,7 +61,8 @@ export function fromHex(h: string, a = 1): number[] {
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, a];
 }
 
-/** 설정 행은 두 플랫폼 모두 Swift ProviderSpec.all 순서를 따른다. */
+/** 서비스 안에서는 저장된 계정 순서를 유지한다. */
+export const serviceIds = ['claude', 'gemini', 'codex', 'grok'];
 export function settingsProviders(s: UiState): Provider[] {
-  return ['claude', 'gemini', 'codex'].flatMap((id) => s.providers.filter((p) => p.id === id));
+  return serviceIds.flatMap((id) => s.providers.filter((p) => p.service === id));
 }

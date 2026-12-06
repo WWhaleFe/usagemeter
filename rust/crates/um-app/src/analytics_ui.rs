@@ -114,7 +114,7 @@ pub(crate) fn ai_series(st: &AppState, since: f64) -> Vec<S> {
             Some(S {
                 provider: id.clone(),
                 item: None,
-                name: spec::spec(id).map(|s| s.name).unwrap_or("AI").to_string(),
+                name: st.main.account_name(id),
                 color: hex(provider_color(&st.main, id)),
                 rgba: provider_color(&st.main, id),
                 series: Series { points: pts, events: db.consumption_events(id, since).unwrap_or_default() },
@@ -178,7 +178,7 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
         .map(|id| (id.clone(), item_series(&st, id, since).into_iter().filter(|s| !s.item.as_ref().is_some_and(|i| hidden.contains(&format!("{id}/{i}")))).collect()))
         .collect();
     let picked_groups: Groups;
-    if let Some(id) = scope.as_ref().filter(|id| spec::spec(id).is_some()) {
+    if let Some(id) = scope.as_ref().filter(|id| spec::for_account(id).is_some()) {
         let mut g = all_groups.into_iter().find(|(gid, _)| gid == id).map(|(_, v)| v).unwrap_or_default();
         scoped_items = g.iter().map(|s| json!({"id": s.item, "name": s.name, "color": s.color})).collect();
         if !items.is_empty() {
@@ -238,7 +238,7 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
                     })
                 })
                 .collect();
-            json!({"id": id, "name": spec::spec(id).map(|s| s.name).unwrap_or("AI"), "color": hex(provider_color(&st.main, id)), "rows": rows})
+            json!({"id": id, "name": st.main.account_name(id), "color": hex(provider_color(&st.main, id)), "rows": rows})
         })
         .collect();
 
@@ -246,7 +246,7 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
         "now": now, "since": since, "bucketSeconds": r.bucket_seconds(),
         "earliest": st.history.as_ref().and_then(|db| db.earliest().ok().flatten()),
         "hasData": has_data,
-        "providers": st.main.provider_order.iter().map(|id| json!({"id": id, "name": spec::spec(id).map(|s| s.name).unwrap_or("AI"), "color": hex(provider_color(&st.main, id))})).collect::<Vec<_>>(),
+        "providers": st.main.provider_order.iter().map(|id| json!({"id": id, "name": st.main.account_name(id), "color": hex(provider_color(&st.main, id))})).collect::<Vec<_>>(),
         "scopedItems": scoped_items,
         "itemMode": shown_is_items,
         "kpi": {

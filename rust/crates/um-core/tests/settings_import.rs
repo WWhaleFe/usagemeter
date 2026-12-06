@@ -79,7 +79,7 @@ fn 현재_설정_값() {
     assert_eq!(s.sub_item_split_ids.len(), 3);
     assert_eq!(s.seg_parts, [SegPart::HTop, SegPart::HBottom, SegPart::LMain, SegPart::RMain].into());
     assert_eq!(s.seg_cap_start, SegCap::None);
-    assert_eq!(s.provider_order, vec!["claude", "gemini", "codex"]);
+    assert_eq!(s.provider_order, vec!["claude", "gemini", "codex", "grok"]);
     assert!(!s.provider_layouts["claude"].clockwise);
     assert_eq!(s.provider_layouts["claude"].zones.as_ref().map(|z| z.len()), Some(3));
     assert_eq!(s.provider_layouts["claude"].h_caps.as_ref().map(|m| m.len()), Some(0));
@@ -94,7 +94,7 @@ fn 디스플레이_4개_모두_해석() {
         assert!(uuid.starts_with("00000000-0000-0000-0000-00000000000"), "{uuid}");
         let s = Settings::from_snapshot(snap);
         assert!(s.thickness > 0.0);
-        assert_eq!(s.provider_order.len(), 3);
+        assert_eq!(s.provider_order.len(), 4);
         assert!(!s.seg_parts.is_empty());
     }
 }
