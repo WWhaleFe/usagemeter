@@ -75,6 +75,8 @@
   .service + .service { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--surface-stroke); }
   .service-name { font-size: 12px; font-weight: 600; margin-bottom: 8px; }
   .account-row { gap: 8px; flex-wrap: wrap; min-height: 36px; }
+  /* macOS 스킨의 .row 최소 높이(20px)가 위 36px를 덮어 줄끼리 붙으므로 줄 사이를 따로 띄운다. */
+  .account + .account { margin-top: 8px; }
   .dot { width: 8px; height: 8px; flex: none; border-radius: 50%; background: var(--fg3); }
   .dot.on { background: var(--ok); }
   .name { font-weight: 600; overflow-wrap: anywhere; }
