@@ -5,6 +5,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
@@ -66,6 +67,44 @@ pub fn candidates(os: Os, home: &str, path_env: Option<&str>, pathext: Option<&s
         }
     }
     out.into_iter().map(PathBuf::from).collect()
+}
+
+/// 조회가 끝난 뒤 이 시간 안에 온 파일 변화는 조회가 남긴 것으로 본다(감시 이벤트가 늦게 도착한다).
+const OWN_ACTIVITY_TAIL: Duration = Duration::from_secs(2);
+
+/// 언제 `agy`를 다시 불러도 되는지.
+///
+/// - `agy -p /usage`는 끝날 때마다 마지막 대화의 `.db-wal`을 만들었다 지운다. 이것을 사용자의 활동으로 보면
+///   조회가 다음 조회를 불러 끝없이 돈다.
+/// - 로그인이 풀렸을 때 부르면 `agy`가 매번 브라우저 로그인 탭을 연다. 실패하면 정기 주기까지 쉰다.
+#[derive(Debug, Default)]
+pub struct Gate {
+    running: bool,
+    finished: Option<Instant>,
+    retry_at: Option<Instant>,
+}
+
+impl Gate {
+    pub fn begin(&mut self) {
+        self.running = true;
+    }
+
+    /// `pause`: 실패했을 때 쉴 시간. 성공이면 None.
+    pub fn finish(&mut self, now: Instant, pause: Option<Duration>) {
+        self.running = false;
+        self.finished = Some(now);
+        self.retry_at = pause.map(|p| now + p);
+    }
+
+    /// 실패한 뒤 쉬는 중인가.
+    pub fn paused(&self, now: Instant) -> bool {
+        self.retry_at.is_some_and(|t| now < t)
+    }
+
+    /// 지금 온 파일 변화가 우리 조회 때문인가.
+    pub fn own_activity(&self, now: Instant) -> bool {
+        self.running || self.finished.is_some_and(|t| now.saturating_duration_since(t) < OWN_ACTIVITY_TAIL)
+    }
 }
 
 /// 실행 가능한 파일인가(Unix는 실행 비트, Windows는 일반 파일).

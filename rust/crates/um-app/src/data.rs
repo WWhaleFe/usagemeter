@@ -78,6 +78,14 @@ fn cached_agy(find: impl FnOnce() -> Option<std::path::PathBuf>) -> Option<std::
     path
 }
 
+/// agy가 로그인을 갱신하는 서버에 닿는가(3초 제한).
+pub fn google_reachable() -> bool {
+    use std::net::{TcpStream, ToSocketAddrs};
+    ("oauth2.googleapis.com", 443).to_socket_addrs().is_ok_and(|mut addrs| {
+        addrs.any(|a| TcpStream::connect_timeout(&a, Duration::from_secs(3)).is_ok())
+    })
+}
+
 /// agy를 한 번 실행해 Gemini 스냅샷을 얻는다(12초 제한). agy가 없거나 실패하면 None.
 pub fn fetch_agy(parser: &std::sync::Mutex<AgyParser>) -> Option<UsageSnapshot> {
     let os = Os::current();

@@ -2,7 +2,7 @@
 
 use std::time::{Duration, Instant};
 use notify::{RecursiveMode, Watcher};
-use tauri::AppHandle;
+use tauri::{AppHandle, Manager};
 
 fn activity(path: &std::path::Path) -> bool {
     let p = path.to_string_lossy();
@@ -30,6 +30,7 @@ pub fn start(app: &AppHandle) {
             if let Ok(Ok(event)) = rx.recv_timeout(Duration::from_millis(100))
                 && !matches!(event.kind, notify::EventKind::Access(_))
                 && event.paths.iter().any(|p| activity(p))
+                && !h.state::<crate::Agy>().gate.lock().unwrap().own_activity(Instant::now())
             {
                 let now = Instant::now();
                 last_activity = Some(now);
@@ -51,7 +52,7 @@ pub fn start(app: &AppHandle) {
                 last_fast = now;
                 refresh = true;
             }
-            if refresh {
+            if refresh && !h.state::<crate::Agy>().gate.lock().unwrap().paused(Instant::now()) {
                 last_trigger = Some(now);
                 let h = h.clone();
                 std::thread::spawn(move || crate::refresh_ids(&h, &["gemini".into()]));

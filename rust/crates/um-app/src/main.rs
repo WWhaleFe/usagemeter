@@ -30,7 +30,7 @@ mod windows;
 use std::cell::RefCell;
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use tauri::image::Image;
 use tauri::tray::TrayIconBuilder;
@@ -50,11 +50,14 @@ struct Agy {
     parser: Mutex<AgyParser>,
     flight: Mutex<(bool, Option<UsageSnapshot>)>,
     ready: std::sync::Condvar,
+    gate: Mutex<um_providers::agy::Gate>,
 }
 
 impl Agy {
     /// 실행 중인 agy 요청은 결과를 함께 쓴다. 파서 잠금은 해석할 때만 잡는다.
-    fn fetch(&self) -> Option<UsageSnapshot> {
+    /// `period`: 정기 새로고침 주기. 실패하면 그때까지 다시 부르지 않는다.
+    fn fetch(&self, period: Duration) -> Option<UsageSnapshot> {
+        if self.gate.lock().unwrap().paused(Instant::now()) { return None; }
         let mut flight = self.flight.lock().unwrap();
         if flight.0 {
             while flight.0 { flight = self.ready.wait(flight).unwrap(); }
@@ -62,7 +65,18 @@ impl Agy {
         }
         flight.0 = true;
         drop(flight);
-        let result = data::fetch_agy(&self.parser);
+        // 오프라인이면 부르지 않는다. 로그인 갱신에 실패한 agy가 브라우저 로그인 탭을 연다.
+        let result = if data::google_reachable() {
+            self.gate.lock().unwrap().begin();
+            let result = data::fetch_agy(&self.parser);
+            // 정기 주기 직전에 풀어 다음 정기 조회는 막지 않는다.
+            let pause = result.is_none().then(|| period.saturating_sub(Duration::from_secs(10)));
+            self.gate.lock().unwrap().finish(Instant::now(), pause);
+            result
+        } else {
+            tracing::info!("인터넷 연결 없음: agy 조회 건너뜀");
+            None
+        };
         let mut flight = self.flight.lock().unwrap();
         *flight = (false, result.clone());
         self.ready.notify_all();
@@ -285,10 +299,11 @@ fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
     if app.get_webview_window(&format!("login-{id}")).is_some() {
         return None;
     }
+    let period = Duration::from_secs(shared(app).lock().unwrap().main.effective_refresh_minutes() as u64 * 60);
     // 진단: UM_NO_AGY=1이면 agy를 건너뛰고 웹 조회만 쓴다.
     if id == "gemini"
         && !std::env::var("UM_NO_AGY").is_ok_and(|v| v == "1")
-        && let Some(s) = app.state::<Agy>().fetch()
+        && let Some(s) = app.state::<Agy>().fetch(period)
     {
         return Some(s);
     }

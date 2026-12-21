@@ -554,3 +554,27 @@ fn agy_그룹_이름은_서버_값을_따르고_시작_전_창은_리셋_없음(
     assert_eq!(b.label, "Claude and GPT");
     assert!(b.reset_at.is_none());
 }
+
+/// 2026-12-21: 조회가 만든 파일 변화가 다음 조회를 불러 8초마다 돌았고, 인터넷이 끊기자 로그인 탭이 253개 열렸다.
+#[test]
+fn agy_gate_ignores_own_activity_and_rests_after_failure() {
+    use std::time::{Duration, Instant};
+    let t = Instant::now();
+    let s = Duration::from_secs;
+    let mut g = agy::Gate::default();
+    assert!(!g.own_activity(t) && !g.paused(t));
+    g.begin();
+    assert!(g.own_activity(t + s(5)));
+    g.finish(t + s(5), None);
+    assert!(g.own_activity(t + s(6)), "끝난 직후 늦게 온 이벤트도 우리 것");
+    assert!(!g.own_activity(t + s(8)), "그 뒤의 변화는 사용자 활동");
+    assert!(!g.paused(t + s(6)), "성공하면 쉬지 않는다");
+
+    g.begin();
+    g.finish(t + s(10), Some(s(290)));
+    assert!(g.paused(t + s(35)), "실패하면 25초 뒤에 다시 부르지 않는다");
+    assert!(!g.paused(t + s(300)), "다음 정기 주기에는 다시 부른다");
+    g.begin();
+    g.finish(t + s(303), None);
+    assert!(!g.paused(t + s(304)));
+}
