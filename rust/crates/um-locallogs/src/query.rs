@@ -33,7 +33,7 @@ impl Totals {
     /// 캐시 적중률 = cache_read / (input + cache_read). 분모가 0이면 `None`.
     pub fn cache_hit_ratio(&self) -> Option<f64> {
         let d = self.input + self.cache_read;
-        (d > 0).then(|| self.cache_read as f64 / d as f64)
+        (d > 0).then_some(self.cache_read as f64 / d as f64)
     }
 
     /// 턴당 평균 토큰. 턴이 없으면 `None`.

@@ -111,7 +111,7 @@ fn slope_from(pts: &[Point], from: f64) -> Option<f64> {
     let a = pts.iter().find(|p| p.t >= from)?;
     let b = pts.last()?;
     let dt = (b.t - a.t) / 3600.0;
-    (dt > 0.05 && a.r - b.r > MIN_DROP).then(|| (a.r - b.r) / dt)
+    (dt > 0.05 && a.r - b.r > MIN_DROP).then_some((a.r - b.r) / dt)
 }
 
 /// 최근 소진 속도: 최근 3시간 중 마지막 리셋 이후 구간의 기울기. 5시간 창처럼 짧은 창에 쓴다.

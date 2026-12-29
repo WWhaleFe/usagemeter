@@ -270,14 +270,12 @@ impl Ctx<'_> {
             })
     }
     pub fn island(&self) -> Option<Rect> {
-        self.env.island.then(|| {
-            [
-                self.env.w / 2. - self.cfg.isl_w / 2.,
-                5.,
-                self.env.w / 2. + self.cfg.isl_w / 2.,
-                5. + self.cfg.isl_h,
-            ]
-        })
+        self.env.island.then_some([
+            self.env.w / 2. - self.cfg.isl_w / 2.,
+            5.,
+            self.env.w / 2. + self.cfg.isl_w / 2.,
+            5. + self.cfg.isl_h,
+        ])
     }
     pub fn detail_size(&self, k: Kind) -> (f64, f64) {
         let hh = |n: usize| 28. + n as f64 * 34.;

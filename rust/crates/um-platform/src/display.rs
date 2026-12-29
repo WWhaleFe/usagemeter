@@ -217,7 +217,7 @@ mod imp {
                 width_pt: f.size.width,
                 height_pt: f.size.height,
                 scale: sc.backingScaleFactor(),
-                is_builtin: num.is_some_and(|n| objc2_core_graphics::CGDisplayIsBuiltin(n)),
+                is_builtin: matches!(num, Some(n) if objc2_core_graphics::CGDisplayIsBuiltin(n)),
                 is_primary: i == 0,
                 notch,
                 menu_h: (f.origin.y + f.size.height - v.origin.y - v.size.height).max(0.0),
