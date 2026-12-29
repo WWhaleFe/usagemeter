@@ -55,46 +55,40 @@ fn sep(app: &AppHandle) -> R<PredefinedMenuItem<Wry>> {
     PredefinedMenuItem::separator(app)
 }
 
-/// 메뉴 전체를 만든다.
-pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
-    let s = &st.main;
-    let lang = s.language;
-    let menu = Menu::new(app)?;
-
-    #[cfg(target_os = "macos")]
-    if s.tray_click_mode == um_core::settings::TrayClickMode::Together {
-        menu.append(&item(app, "card", crate::panels::MENU_CARD_TITLE, false, None)?)?;
-        menu.append(&sep(app)?)?;
-    }
-    menu.append(&item(app, "analytics", tr("menu.analytics", lang), true, None)?)?;
-
-    // 표시 정보(체크해도 메뉴가 닫히는 것은 네이티브 메뉴의 한계, Swift는 열린 채 유지).
-    let info = Submenu::with_id(app, "info", tr("menu.showInfo", lang), true)?;
+/// 표시 정보(체크해도 메뉴가 닫히는 것은 네이티브 메뉴의 한계, Swift는 열린 채 유지).
+fn info_menu(app: &AppHandle, s: &Settings) -> R<Submenu<Wry>> {
+    let info = Submenu::with_id(app, "info", tr("menu.showInfo", s.language), true)?;
     for (id, key) in INFO_ITEMS {
         let mut tmp = s.clone();
         let on = info_flag(&mut tmp, id).map(|b| *b).unwrap_or(false);
-        info.append(&check(app, id, tr(s.bar_fill_mode.text_key(key), lang), on)?)?;
+        info.append(&check(app, id, tr(s.bar_fill_mode.text_key(key), s.language), on)?)?;
     }
-    menu.append(&info)?;
+    Ok(info)
+}
 
-    // 자동 갱신 주기: 프리셋(사용자 설정이 꺼져 있을 때 체크) + 사용자 설정.
-    let interval = Submenu::with_id(app, "interval", tr("menu.interval", lang), true)?;
+/// 자동 갱신 주기: 프리셋(사용자 설정이 꺼져 있을 때 체크) + 사용자 설정.
+fn interval_menu(app: &AppHandle, s: &Settings) -> R<Submenu<Wry>> {
+    let interval = Submenu::with_id(app, "interval", tr("menu.interval", s.language), true)?;
     for m in REFRESH_PRESETS {
         let on = !s.refresh_use_custom && s.refresh_preset_minutes == m;
-        interval.append(&check(app, &format!("interval:{m}"), tn("interval.minutesFmt", lang, m as i64), on)?)?;
+        interval.append(&check(app, &format!("interval:{m}"), tn("interval.minutesFmt", s.language, m as i64), on)?)?;
     }
     interval.append(&sep(app)?)?;
-    interval.append(&check(app, "interval:custom", tr("menu.intervalCustom", lang), s.refresh_use_custom)?)?;
-    menu.append(&interval)?;
+    interval.append(&check(app, "interval:custom", tr("menu.intervalCustom", s.language), s.refresh_use_custom)?)?;
+    Ok(interval)
+}
 
+fn lang_menu(app: &AppHandle, lang: AppLanguage) -> R<Submenu<Wry>> {
     let langs = Submenu::with_id(app, "lang", tr("lang.title", lang), true)?;
     for l in [AppLanguage::Korean, AppLanguage::English, AppLanguage::Japanese] {
         langs.append(&check(app, &format!("lang:{}", l.code()), l.display_name(), l == lang)?)?;
     }
-    menu.append(&langs)?;
-    menu.append(&sep(app)?)?;
+    Ok(langs)
+}
 
-    // AI 로그인 / 로그아웃: "● 이름"(로그인) / "○ 이름" 머리말 + 동작 항목. (Swift :813-842)
+/// AI 로그인 / 로그아웃: "● 이름"(로그인) / "○ 이름" 머리말 + 동작 항목. (Swift :813-842)
+fn account_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
+    let (s, lang) = (&st.main, st.main.language);
     let acct = Submenu::with_id(app, "acct", tr("menu.aiLoginout", lang), true)?;
     for id in &s.provider_order {
         let id = id.as_str();
@@ -102,13 +96,12 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
         acct.append(&item(app, &format!("acct-h:{id}"), format!("{} {}", if on { "●" } else { "○" }, s.account_name(id)), false, None)?)?;
         acct.append(&item(app, &format!("acct:{id}"), tr(if on { "menu.logout" } else { "menu.login" }, lang), true, None)?)?;
     }
-    menu.append(&acct)?;
-    menu.append(&item(app, "refresh", tr("menu.refresh", lang), true, Some("CmdOrCtrl+R"))?)?;
-    menu.append(&sep(app)?)?;
+    Ok(acct)
+}
 
-    menu.append(&item(app, "settings", tr("menu.settings", lang), true, Some("CmdOrCtrl+,"))?)?;
-
-    // 프리셋: 불러오기·삭제·현재 저장. (Swift :753-808)
+/// 프리셋: 불러오기·삭제·현재 저장. (Swift :753-808)
+fn preset_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
+    let lang = st.main.language;
     let presets = Submenu::with_id(app, "presets", tr("menu.presets", lang), true)?;
     if st.presets.is_empty() {
         presets.append(&item(app, "preset-none", tr("menu.noPreset", lang), false, None)?)?;
@@ -123,32 +116,59 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
     }
     presets.append(&sep(app)?)?;
     presets.append(&item(app, "preset:save", tr("menu.saveCurrent", lang), st.presets.len() < MAX_PRESETS, None)?)?;
-    menu.append(&presets)?;
+    Ok(presets)
+}
 
-    let borders = Submenu::with_id(app, "borders", tr("menu.borderLines", lang), true)?;
+fn border_menu(app: &AppHandle, s: &Settings) -> R<Submenu<Wry>> {
+    let borders = Submenu::with_id(app, "borders", tr("menu.borderLines", s.language), true)?;
     for id in &s.provider_order {
         if spec::for_account(id).is_some() {
             borders.append(&check(app, &format!("border:{id}"), s.account_name(id), !s.border_hidden_ids.contains(id))?)?;
         }
     }
-    menu.append(&borders)?;
+    Ok(borders)
+}
+
+fn report_menu(app: &AppHandle, lang: AppLanguage) -> R<Submenu<Wry>> {
+    let report = Submenu::with_id(app, "report", tr("menu.reportSubmenu", lang), true)?;
+    report.append(&item(app, "report-h", format!("{}  {REPORT_EMAIL}", tr("menu.reportTitle", lang)), false, None)?)?;
+    report.append(&sep(app)?)?;
+    report.append(&item(app, "report:mail", tr("menu.reportMail", lang), true, None)?)?;
+    report.append(&item(app, "report:copy", tr("menu.reportCopy", lang), true, None)?)?;
+    Ok(report)
+}
+
+fn version_item(app: &AppHandle, lang: AppLanguage) -> R<MenuItem<Wry>> {
+    item(app, "version", format!("UsageMeter {}", tf("update.version", lang, crate::update::current_version())), false, None)
+}
+
+/// 메뉴 전체를 만든다.
+#[cfg(windows)]
+pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
+    let s = &st.main;
+    let lang = s.language;
+    let menu = Menu::new(app)?;
+    menu.append(&item(app, "analytics", tr("menu.analytics", lang), true, None)?)?;
+    menu.append(&info_menu(app, s)?)?;
+    menu.append(&interval_menu(app, s)?)?;
+    menu.append(&lang_menu(app, lang)?)?;
+    menu.append(&sep(app)?)?;
+    menu.append(&account_menu(app, st)?)?;
+    menu.append(&item(app, "refresh", tr("menu.refresh", lang), true, Some("CmdOrCtrl+R"))?)?;
+    menu.append(&sep(app)?)?;
+    menu.append(&item(app, "settings", tr("menu.settings", lang), true, Some("CmdOrCtrl+,"))?)?;
+    menu.append(&preset_menu(app, st)?)?;
+    menu.append(&border_menu(app, s)?)?;
     menu.append(&check(app, "hide", tr("menu.hideBorder", lang), st.hide_overlay)?)?;
     menu.append(&item(app, "fit", tr("menu.deviceFit", lang), true, None)?)?;
     menu.append(&sep(app)?)?;
-
     if !cfg!(feature = "store") {
-        let report = Submenu::with_id(app, "report", tr("menu.reportSubmenu", lang), true)?;
-        report.append(&item(app, "report-h", format!("{}  {REPORT_EMAIL}", tr("menu.reportTitle", lang)), false, None)?)?;
-        report.append(&sep(app)?)?;
-        report.append(&item(app, "report:mail", tr("menu.reportMail", lang), true, None)?)?;
-        report.append(&item(app, "report:copy", tr("menu.reportCopy", lang), true, None)?)?;
-        menu.append(&report)?;
+        menu.append(&report_menu(app, lang)?)?;
         menu.append(&sep(app)?)?;
         menu.append(&item(app, "support", format!("☕ {}", tr("menu.support", lang)), true, None)?)?;
         menu.append(&sep(app)?)?;
     }
-
-    menu.append(&item(app, "version", format!("UsageMeter {}", tf("update.version", lang, crate::update::current_version())), false, None)?)?;
+    menu.append(&version_item(app, lang)?)?;
     if !cfg!(feature = "store") {
         for it in update_items(app, st, lang)? {
             menu.append(it.as_ref())?;
@@ -157,6 +177,114 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
     menu.append(&sep(app)?)?;
     menu.append(&item(app, "quit", tr("menu.quit", lang), true, Some("CmdOrCtrl+Q"))?)?;
     Ok(menu)
+}
+
+/// 맥 메뉴: 자주 바꾸는 설정을 바로 펼쳐 두고, 드물게 쓰는 것은 '더 보기'에 모은다.
+#[cfg(target_os = "macos")]
+pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
+    let s = &st.main;
+    let lang = s.language;
+    let menu = Menu::new(app)?;
+    if crate::panels::menu_with_card(st) {
+        menu.append(&item(app, "card", crate::panels::MENU_CARD_TITLE, false, None)?)?;
+        menu.append(&sep(app)?)?;
+    }
+    if st.slime.box_on() { menu.append(&item(app, "slime:toggle", tr("slime.toggle", lang), true, None)?)?; }
+    menu.append(&item(app, "refresh", tr("menu.refresh", lang), true, Some("CmdOrCtrl+R"))?)?;
+    menu.append(&item(app, "analytics", tr("menu.analytics", lang), true, None)?)?;
+    menu.append(&sep(app)?)?;
+
+    menu.append(&item(app, "quick-h", tr("menu.quick", lang), false, None)?)?;
+    for sub in quick_menus(app, st)? { menu.append(&sub)?; }
+    menu.append(&interval_menu(app, s)?)?;
+    menu.append(&check(app, "notify", tr("notify.enable", lang), s.notify_enabled)?)?;
+    menu.append(&preset_menu(app, st)?)?;
+    menu.append(&sep(app)?)?;
+
+    menu.append(&account_menu(app, st)?)?;
+    let more = Submenu::with_id(app, "more", tr("menu.more", lang), true)?;
+    more.append(&info_menu(app, s)?)?;
+    more.append(&lang_menu(app, lang)?)?;
+    more.append(&sep(app)?)?;
+    more.append(&border_menu(app, s)?)?;
+    more.append(&check(app, "hide", tr("menu.hideBorder", lang), st.hide_overlay)?)?;
+    more.append(&item(app, "fit", tr("menu.deviceFit", lang), true, None)?)?;
+    more.append(&sep(app)?)?;
+    if !cfg!(feature = "store") {
+        more.append(&report_menu(app, lang)?)?;
+        more.append(&item(app, "support", format!("☕ {}", tr("menu.support", lang)), true, None)?)?;
+        more.append(&sep(app)?)?;
+    }
+    more.append(&version_item(app, lang)?)?;
+    // 새 버전이 있으면 바로 보이는 곳에 둔다.
+    let new = matches!(st.update, UpdateState::Available { .. });
+    if !cfg!(feature = "store") && !new {
+        for it in update_items(app, st, lang)? { more.append(it.as_ref())?; }
+    }
+    menu.append(&more)?;
+    menu.append(&item(app, "settings", tr("menu.settings", lang), true, Some("CmdOrCtrl+,"))?)?;
+    if !cfg!(feature = "store") && new {
+        menu.append(&sep(app)?)?;
+        for it in update_items(app, st, lang)? { menu.append(it.as_ref())?; }
+    }
+    menu.append(&sep(app)?)?;
+    menu.append(&item(app, "quit", tr("menu.quit", lang), true, Some("CmdOrCtrl+Q"))?)?;
+    Ok(menu)
+}
+
+/// 자주 바꾸는 설정 묶음. 상자를 끈 동안에는 상자에만 쓰는 것을 뺀다.
+#[cfg(target_os = "macos")]
+fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
+    use um_core::settings::BarFillMode;
+    use um_core::slime::config::*;
+    let (c, lang) = (&st.slime, st.main.language);
+    let (on, line) = (c.box_on(), !c.box_on());
+    type Choice<'a> = (&'a str, &'a str, bool);
+    let groups: Vec<(&str, &str, bool, Vec<Choice>)> = vec![
+        ("mode", "set.visible", true, vec![
+            ("box", "slime.modeBox", c.mode == Mode::Box), ("both", "slime.modeBoth", c.mode == Mode::Both), ("line", "slime.modeLine", c.mode == Mode::Line)]),
+        ("open", "slime.open", on, vec![
+            ("hover", "slime.openHover", c.open == Open::Hover), ("click", "slime.openClick", c.open == Open::Click),
+            ("mod", "slime.openMod", c.open == Open::Mod), ("off", "slime.openOff", c.open == Open::Off)]),
+        ("card", "hover.view", line, vec![
+            ("glance", "slime.glance", c.card_view == CardView::Glance), ("detail", "slime.detail", c.card_view == CardView::Detail)]),
+        ("color", "menu.color", true, vec![
+            ("ai", "menu.colorAi", c.main_color && c.ring_color == RingColor::Ai), ("one", "menu.colorOne", c.main_color && c.ring_color == RingColor::One),
+            ("white", "menu.colorWhite", !c.main_color)]),
+        ("mat", "slime.mat", true, vec![
+            ("solid", "slime.matSolid", c.mat == Material::Solid), ("bar", "slime.matBar", c.mat == Material::Bar), ("glass", "slime.matGlass", c.mat == Material::Glass)]),
+        ("size", "slime.size", on, vec![
+            ("m", "slime.sizeM", c.ring_size == RingSize::M), ("s", "slime.sizeS", c.ring_size == RingSize::S), ("xs", "slime.sizeXs", c.ring_size == RingSize::Xs)]),
+        ("hours", "menu.hours", true, vec![
+            ("6", "sl.chart6", c.chart_h == 6), ("12", "sl.chart12", c.chart_h == 12), ("24", "sl.chart24", c.chart_h == 24), ("168", "sl.chart168", c.chart_h == 168)]),
+        ("fill", "set.fill", true, vec![
+            ("remaining", "sl.106", st.main.bar_fill_mode == BarFillMode::Remaining), ("used", "sl.107", st.main.bar_fill_mode == BarFillMode::Used)]),
+    ];
+    groups.into_iter().filter(|g| g.2).map(|(g, title, _, choices)| {
+        let sub = Submenu::with_id(app, format!("slime:{g}"), tr(title, lang), true)?;
+        for (v, key, on) in choices { sub.append(&check(app, &format!("slime:{g}:{v}"), tr(key, lang), on)?)?; }
+        Ok(sub)
+    }).collect()
+}
+
+/// 상자의 "테두리 선" 단추: 상자만 ↔ 상자와 선.
+#[cfg(target_os = "macos")]
+pub fn toggle_lines(app: &AppHandle) {
+    use um_core::slime::config::Mode;
+    change(app, |st| st.slime.mode = if st.slime.mode == Mode::Both { Mode::Box } else { Mode::Both });
+}
+
+/// "slime:<묶음>:<값>" 메뉴를 설정에 반영한다. 값 이름은 저장 형식과 같다.
+#[cfg(target_os = "macos")]
+fn set_slime(c: &mut um_core::slime::config::SlimeConfig, group: &str, value: &str) {
+    let key = match group { "mode" => "mode", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "color" => "ringColor", "hours" => "chartH", _ => return };
+    if group == "color" {
+        c.main_color = value != "white";
+        if !c.main_color { return; }
+    }
+    let Ok(mut v) = serde_json::to_value(&*c) else { return };
+    v[key] = value.parse::<u32>().map_or_else(|_| value.into(), Into::into);
+    if let Ok(n) = serde_json::from_value(v) { *c = n; }
 }
 
 /// 업데이트 상태 줄 + 확인 + 내려받기 + 릴리스 페이지. (Swift :180-206)
@@ -219,6 +347,15 @@ pub fn on_event(app: &AppHandle, id: &str) {
     let store_update_ok = crate::update::STORE_WIN && matches!(id, "update:check" | "update:install");
     if cfg!(feature = "store") && ((id.starts_with("update:") && !store_update_ok) || id.starts_with("report:") || id == "support") { return; }
     tracing::info!("메뉴 선택: {id}");
+    #[cfg(target_os = "macos")]
+    if let Some(rest) = id.strip_prefix("slime:") {
+        match rest.split_once(':') {
+            Some(("fill", v)) => change(app, |st| st.main.bar_fill_mode = if v == "used" { um_core::settings::BarFillMode::Used } else { um_core::settings::BarFillMode::Remaining }),
+            Some((g, v)) => change(app, |st| set_slime(&mut st.slime, g, v)),
+            None => crate::slime::toggle(app),
+        }
+        return;
+    }
     match id {
         "refresh" => {
             let app = app.clone();
@@ -232,6 +369,7 @@ pub fn on_event(app: &AppHandle, id: &str) {
                 }
             });
         }
+        "notify" => change(app, |st| st.main.notify_enabled = !st.main.notify_enabled),
         "hide" => change(app, |st| st.hide_overlay = !st.hide_overlay),
         "quit" => app.exit(0),
         "analytics" => crate::windows::open(app, "analytics"),
@@ -307,7 +445,10 @@ pub fn on_event(app: &AppHandle, id: &str) {
 /// 프리셋 id(UUID 형태 문자열, 의존성 없이 시각+난수로).
 pub fn new_id() -> String {
     let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0);
-    let h = t ^ (std::process::id() as u128) << 64;
+    // 같은 순간에 두 번 불러도 겹치지 않게 부른 차례를 섞는다.
+    static CALLS: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    let n = CALLS.fetch_add(1, std::sync::atomic::Ordering::Relaxed) & 0xFFF;
+    let h = t ^ (std::process::id() as u128) << 64 ^ (n as u128) << 56;
     format!("{:08X}-{:04X}-4{:03X}-8{:03X}-{:012X}", (h >> 96) as u32, (h >> 80) as u16, (h >> 68) as u16 & 0xFFF, (h >> 56) as u16 & 0xFFF, h as u64 & 0xFFFF_FFFF_FFFF)
 }
 

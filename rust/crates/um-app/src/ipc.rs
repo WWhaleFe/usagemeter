@@ -7,6 +7,7 @@
 
 use serde_json::{Map, Value, json};
 use tauri::{AppHandle, Emitter, Manager};
+use um_core::slime::config::SlimeConfig;
 use um_core::types::BorderEdge;
 
 use um_core::i18n::tr;
@@ -73,6 +74,9 @@ pub fn ui_state(app: AppHandle) -> Value {
     let t = std::time::Instant::now();
     let out = state_value(app);
     let ms = t.elapsed().as_millis();
+    // 개발용: 브라우저에서 설정 화면을 그려 볼 때 쓸 값을 파일로 남긴다.
+    #[cfg(debug_assertions)]
+    if let Ok(p) = std::env::var("UM_DUMP_STATE") { let _ = std::fs::write(p, out.to_string()); }
     if ms >= 200 { tracing::info!("ui_state {ms}ms"); }
     out
 }
@@ -156,6 +160,12 @@ fn state_value(app: AppHandle) -> Value {
         "lang": lang.code(),
         "strings": strings,
         "main": snapshot_value(&st.main),
+        // 솟는 상자는 아직 맥에만 있다. 없으면 화면이 관련 메뉴를 숨긴다.
+        "slime": if cfg!(target_os = "macos") { serde_json::to_value(&st.slime).unwrap_or(Value::Null) } else { Value::Null },
+        "slimeAis": slime_ais(&st), "slimeMain": slime_main(&st),
+        "slimeLayouts": slime_edit(&st).0,
+        "slimeEdit": slime_edit(&st).1,
+        "glass": glass(),
         "border": snapshot_value(border),
         "cornerUsed": corner_used_value(border, side),
         "editing": edit,
@@ -330,7 +340,40 @@ fn patch(s: &mut Settings, patch: &Value) -> Result<(), String> {
     Ok(())
 }
 
-/// 설정 바꾸기. `scope` = "main"(전역 + 주 화면 테두리) 또는 "border"(편집 중인 화면의 테두리).
+fn patch_slime(c: &mut SlimeConfig, patch: &Value) -> Result<(), String> {
+    let mut v = serde_json::to_value(&*c).map_err(|e| e.to_string())?;
+    let (Some(obj), Some(p)) = (v.as_object_mut(), patch.as_object()) else { return Err("bad patch".into()) };
+    obj.extend(p.clone());
+    let mut n: SlimeConfig = serde_json::from_value(v).map_err(|e| e.to_string())?;
+    n.normalize();
+    *c = n;
+    Ok(())
+}
+
+/// 상자에 고리로 놓을 수 있는 계정.
+#[cfg(target_os = "macos")]
+fn slime_ais(st: &AppState) -> Vec<String> { crate::slime_data::active_ids(st) }
+#[cfg(not(target_os = "macos"))]
+fn slime_ais(_: &AppState) -> Vec<String> { vec![] }
+
+/// AI를 정하지 않은 위젯이 지금 보이는 AI.
+#[cfg(target_os = "macos")]
+fn slime_main(st: &AppState) -> String { crate::slime_data::main_id(st) }
+#[cfg(not(target_os = "macos"))]
+fn slime_main(_: &AppState) -> String { String::new() }
+
+/// (지금 쓰는 배치, 편집 상태)
+#[cfg(target_os = "macos")]
+fn slime_edit(st: &AppState) -> (Value, Value) { (json!(crate::slime_edit::current(st)), crate::slime_edit::state(st)) }
+#[cfg(not(target_os = "macos"))]
+fn slime_edit(_: &AppState) -> (Value, Value) { (Value::Null, Value::Null) }
+
+#[cfg(target_os = "macos")]
+fn glass() -> bool { um_platform::slime::glass_supported() }
+#[cfg(not(target_os = "macos"))]
+fn glass() -> bool { false }
+
+/// 설정 바꾸기. `scope` = "main"(전역 + 주 화면 테두리), "border"(편집 중인 화면의 테두리), "slime"(솟는 상자).
 #[tauri::command]
 pub fn ui_set(app: AppHandle, scope: String, patch_v: Value) -> Result<(), String> {
     #[cfg(target_os = "macos")]
@@ -350,6 +393,7 @@ pub fn ui_set(app: AppHandle, scope: String, patch_v: Value) -> Result<(), Strin
                 let s = st.displays.entry(id).or_insert(base);
                 patch(s, &patch_v)?;
             }
+            ("slime", _) => patch_slime(&mut st.slime, &patch_v)?,
             _ => patch(&mut st.main, &patch_v)?,
         }
         auto_update_enabled = !prev_auto && crate::update::wants_check(&st.main);
@@ -615,6 +659,16 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
             let svg = code.render::<qrcode::render::svg::Color>().min_dimensions(130, 130).quiet_zone(true).build();
             return Ok(json!({"svg": svg, "url": KAKAO_URL}));
         }
+        // 설정 창에서 상자를 열어 둔다. place가 없으면 닫는다.
+        #[cfg(target_os = "macos")]
+        "slimePreview" => {
+            let place = arg.get("place").cloned().and_then(|v| serde_json::from_value(v).ok());
+            let fixed = arg.get("fixed").and_then(Value::as_bool).unwrap_or(false);
+            let h = app.clone();
+            let _ = app.run_on_main_thread(move || crate::slime::preview(&h, place, fixed));
+        }
+        #[cfg(target_os = "macos")]
+        "slimeEdit" => return crate::slime_edit::command(&app, arg),
         "openAnalytics" => crate::windows::open(&app, "analytics"),
         #[cfg(target_os = "macos")]
         "pickColor" => {
@@ -685,4 +739,19 @@ fn with_state(app: &AppHandle, f: impl FnOnce(&mut AppState)) {
     }
     changed(app);
     if auto_update_enabled { crate::menu::check_update(app); }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 상자_설정은_일부만_바꾸고_틀린_값은_거절한다() {
+        let mut c = SlimeConfig::default();
+        patch_slime(&mut c, &json!({"clear": 500, "ringSize": "xs"})).unwrap();
+        assert_eq!((c.clear, c.ring_size), (60.0, um_core::slime::config::RingSize::Xs));
+        let before = c.clone();
+        assert!(patch_slime(&mut c, &json!({"open": "없는값"})).is_err());
+        assert_eq!(c, before);
+    }
 }

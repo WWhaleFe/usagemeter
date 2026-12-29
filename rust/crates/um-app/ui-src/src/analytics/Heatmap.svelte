@@ -10,7 +10,7 @@
     const f = new Intl.DateTimeFormat(ui.s!.lang, { weekday: 'short' });
     return heat.weekdays.map((wd) => f.format(new Date(2023, 0, 1 + wd)));
   });
-  const ML = 26, MB = 18, MT = 4, MR = 4;
+  const ML = 28, MB = 20, MT = 4, MR = 4;
 </script>
 
 <ChartBox>
@@ -37,5 +37,5 @@
 </ChartBox>
 
 <style>
-  .empty { fill: var(--fg2); fill-opacity: 0.12; }
+  .empty { fill: var(--ink); fill-opacity: 0.06; }
 </style>

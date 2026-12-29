@@ -1,0 +1,838 @@
+use serde_json::{Value, json};
+use um_core::slime::{
+    config::*,
+    layout::*,
+    motion::{Motion, Phase, Spring, rim},
+    track::{Mods, Tracker},
+};
+fn fixture() -> Value {
+    serde_json::from_str(include_str!("data/slime_ref.json")).unwrap()
+}
+fn layouts() -> Layouts {
+    Layouts::base(&[
+        "claude".into(),
+        "gemini".into(),
+        "codex".into(),
+        "grok".into(),
+    ])
+}
+fn env(c: &Value) -> Env {
+    let os = c["os"].as_str().unwrap();
+    Env {
+        w: c["w"].as_f64().unwrap(),
+        h: c["h"].as_f64().unwrap(),
+        menu_h: if os == "win" { 0. } else { 32. },
+        task_h: if os == "win" { 44. } else { 0. },
+        windows: os == "win",
+        notch: (os == "notch").then_some((186., 32.)),
+        island: os == "island",
+        hot: [false; 4],
+        dock: c.get("dock").map(|r| {
+            let p = match c["ds"].as_str().unwrap() {
+                "bottom" => Place::B,
+                "left" => Place::L,
+                _ => Place::R,
+            };
+            (p, serde_json::from_value(r.clone()).unwrap())
+        }),
+    }
+}
+fn target(c: &Value) -> Target {
+    let g = &c["tg"];
+    Target {
+        p: serde_json::from_value(g["p"].clone()).unwrap(),
+        x: g["x"].as_f64().unwrap(),
+        y: g["y"].as_f64().unwrap(),
+        free: g["free"].as_bool().unwrap_or(false),
+        slide: g["slide"].as_bool().unwrap_or(false),
+        key: false,
+    }
+}
+/// 시안의 세로 상자에는 머리줄이 없었다.
+fn config(c: &Value) -> SlimeConfig {
+    let mut cfg: SlimeConfig = serde_json::from_value(c["cfg"].clone()).unwrap();
+    cfg.header &= target(c).p.kind() != Kind::V;
+    cfg
+}
+fn no_name(no: No) -> &'static str {
+    match no {
+        No::Notch => "노치",
+        No::Island => "아일랜드",
+        No::Dock => "Dock",
+        No::Room => "자리 부족",
+        No::Empty => "빈 상자",
+    }
+}
+fn value(l: &Layout) -> Value {
+    json!({"p":l.p,"k":l.k,"ell":l.ell,"a":l.a,"b":l.b,"ea":l.ea,"eb":l.eb,"fa":l.fa,"fb":l.fb,"s":l.s,"ox":l.ox,"oy":l.oy,"gap":l.gap,"isl":l.isl,"neck":l.neck,"wy":l.wy,"items":l.items.iter().map(|i|{let index=if let ItemKind::Widget{index,..}=&i.kind{Some(*index)}else{None};json!([i.key(),i.cw,i.ch,i.x,i.y,i.w,i.h,index])}).collect::<Vec<_>>()})
+}
+fn compare(a: &Value, b: &Value, path: &str, eps: f64) {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => assert!(
+            (a.as_f64().unwrap() - b.as_f64().unwrap()).abs() <= eps,
+            "{path}: {a} != {b}"
+        ),
+        (Value::Array(a), Value::Array(b)) => {
+            assert_eq!(a.len(), b.len(), "{path}");
+            for (i, (a, b)) in a.iter().zip(b).enumerate() {
+                compare(a, b, &format!("{path}[{i}]"), eps);
+            }
+        }
+        (Value::Object(a), Value::Object(b)) => {
+            for (k, b) in b {
+                compare(
+                    a.get(k).unwrap_or(&Value::Null),
+                    b,
+                    &format!("{path}.{k}"),
+                    eps,
+                );
+            }
+        }
+        _ => assert_eq!(a, b, "{path}"),
+    }
+}
+#[test]
+fn 시안과_모든_자리_계산이_같다() {
+    let f = fixture();
+    for (i, c) in f["cases"].as_array().unwrap().iter().enumerate() {
+        let layouts: Layouts =
+            serde_json::from_value(f["layouts"][c["lay"].as_str().unwrap_or("base")].clone())
+                .unwrap();
+        let env = env(c);
+        let cfg = config(c);
+        // 시안은 메뉴바 색이면 글자 뒤로 솟기를 이어지기처럼 놓았다. 지금은 재질과 자리를 따로 고른다.
+        if cfg.menu_way == MenuWay::Behind && cfg.mat == Material::Bar {
+            continue;
+        }
+        let ctx = Ctx {
+            env: &env,
+            cfg: &cfg,
+            layouts: &layouts,
+            view: if c["view"] == "detail" {
+                View::Detail
+            } else {
+                View::Glance
+            },
+            detail_rows: &[3, 3, 2, 2],
+        };
+        // 사각형 꼭짓점은 시안과 달리 위·아래 배치를 그대로 쓴다.
+        let tg = target(c);
+        if cfg.cshape == CornerShape::Rect
+            && (tg.p.is_corner() || tg.p == Place::M)
+            && ctx.view == View::Glance
+            && c["toast"] != true
+        {
+            continue;
+        }
+        let r = match ctx.solve(&target(c), c["toast"].as_bool().unwrap_or(false)) {
+            Ok(l) => value(&l),
+            Err(no) => json!({"no":no_name(no)}),
+        };
+        compare(&r, &c["result"], &format!("case {i} {}", c["tg"]), 1e-6);
+    }
+}
+fn metrics(p: &[Vec<(f64, f64)>]) -> (usize, f64, [f64; 4]) {
+    let mut count = 0;
+    let mut area = 0.;
+    let mut bounds = [
+        f64::INFINITY,
+        f64::INFINITY,
+        f64::NEG_INFINITY,
+        f64::NEG_INFINITY,
+    ];
+    for q in p {
+        count += q.len();
+        for i in 0..q.len() {
+            let (x, y) = q[i];
+            let (x1, y1) = q[(i + 1) % q.len()];
+            area += x * y1 - x1 * y;
+            bounds[0] = bounds[0].min(x);
+            bounds[1] = bounds[1].min(y);
+            bounds[2] = bounds[2].max(x);
+            bounds[3] = bounds[3].max(y);
+        }
+    }
+    (count, area.abs() / 2., bounds)
+}
+#[test]
+fn 정지한_윤곽과_빛나는_테두리가_같다() {
+    let f = fixture();
+    let layouts = layouts();
+    for row in f["outlines"].as_array().unwrap() {
+        let c = &f["cases"][row["case"].as_u64().unwrap() as usize];
+        let env = env(c);
+        let cfg = config(c);
+        // 시안은 메뉴바 색이면 글자 뒤로 솟기를 이어지기처럼 놓았다. 지금은 재질과 자리를 따로 고른다.
+        if cfg.menu_way == MenuWay::Behind && cfg.mat == Material::Bar {
+            continue;
+        }
+        let ctx = Ctx {
+            env: &env,
+            cfg: &cfg,
+            layouts: &layouts,
+            view: View::Glance,
+            detail_rows: &[3, 3, 2, 2],
+        };
+        let l = ctx
+            .solve(&target(c), c["toast"].as_bool().unwrap_or(false))
+            .unwrap();
+        let mut m = Motion::default();
+        m.retarget(&ctx, Phase::Open, Some(&l), None);
+        m.step(
+            1. / 60.,
+            true,
+            l.k == Kind::V,
+            l.k == Kind::C,
+            cfg.bounce,
+            true,
+        );
+        let a = m.outline(&ctx, &l, Phase::Open, true);
+        let b: Vec<Vec<(f64, f64)>> = serde_json::from_value(row["polygons"].clone()).unwrap();
+        let (ma, mb) = (metrics(&a), metrics(&b));
+        assert_eq!(ma.0, mb.0, "{}", c["tg"]);
+        assert!(
+            (ma.1 - mb.1).abs() <= 0.1,
+            "{} area {} {}",
+            c["tg"],
+            ma.1,
+            mb.1
+        );
+        for (i, x) in ma.2.iter().enumerate() {
+            assert!((x - mb.2[i]).abs() <= 0.1);
+        }
+        assert_eq!(rim(&a, ctx.work()), rim(&b, ctx.work()));
+    }
+}
+#[test]
+fn 사십_프레임의_용수철이_같다() {
+    let f = fixture();
+    let layouts = layouts();
+    for row in f["motions"].as_array().unwrap() {
+        let c = &f["cases"][row["case"].as_u64().unwrap() as usize];
+        let env = env(c);
+        let cfg = config(c);
+        let ctx = Ctx {
+            env: &env,
+            cfg: &cfg,
+            layouts: &layouts,
+            view: View::Glance,
+            detail_rows: &[3, 3, 2, 2],
+        };
+        let l = ctx.solve(&target(c), false).unwrap();
+        let mut m = Motion::default();
+        m.retarget(&ctx, Phase::Open, Some(&l), None);
+        for _ in 0..40 {
+            m.step(
+                1. / 60.,
+                true,
+                l.k == Kind::V,
+                l.k == Kind::C,
+                cfg.bounce,
+                false,
+            );
+        }
+        let mut values: Vec<Spring> =
+            m.a.into_iter()
+                .chain(m.b)
+                .chain([m.e, m.f, m.o, m.g])
+                .collect();
+        for item in &l.items {
+            let q = m.items.get(&item.key()).unwrap();
+            values.extend([q.0, q.1]);
+        }
+        let values: Vec<_> = values.iter().map(|q| [q.x, q.v, q.t]).collect();
+        compare(
+            &json!(values),
+            &row["values"],
+            &format!("motion {}", c["tg"]),
+            1e-6,
+        );
+    }
+}
+fn screen() -> Env {
+    Env {
+        w: 1512.,
+        h: 982.,
+        menu_h: 32.,
+        ..Default::default()
+    }
+}
+fn with_ctx(f: impl FnOnce(&Ctx<'_>)) {
+    let env = screen();
+    let cfg = SlimeConfig::default();
+    let layouts = layouts();
+    let ctx = Ctx {
+        env: &env,
+        cfg: &cfg,
+        layouts: &layouts,
+        view: View::Glance,
+        detail_rows: &[3, 3, 2, 2],
+    };
+    f(&ctx);
+}
+fn open(t: &mut Tracker, c: &Ctx<'_>) {
+    t.pointer(c, 756., 1., false, Mods::default(), 0.);
+    assert_eq!(t.want(c).0, Phase::Peek);
+    t.tick(c, 0.4);
+    assert_eq!(t.want(c).0, Phase::Open);
+}
+#[test]
+fn 옆은_영점일이초_메뉴바는_영점사초_머물면_열림() {
+    with_ctx(|c| {
+        for (x, y, wait) in [(1., 500., 0.12), (756., 1., 0.4)] {
+            let mut t = Tracker::default();
+            t.pointer(c, x, y, false, Mods::default(), 1.);
+            t.tick(c, 1. + wait - 0.001);
+            assert_eq!(t.want(c).0, Phase::Peek);
+            t.tick(c, 1. + wait);
+            assert_eq!(t.want(c).0, Phase::Open);
+            assert!(t.next_deadline().is_none());
+        }
+    });
+}
+#[test]
+fn 끝에_닿지_않으면_열리지_않음() {
+    with_ctx(|c| {
+        for (x, y) in [(756., 3.), (756., 12.), (3., 500.), (1509., 500.), (3., 3.)] {
+            let mut t = Tracker::default();
+            t.pointer(c, x, y, false, Mods::default(), 0.);
+            t.tick(c, 5.);
+            assert_eq!(t.want(c).0, Phase::Closed, "{x},{y}");
+        }
+    });
+}
+#[test]
+fn 열리기_전에_누르면_메뉴에_양보함() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        t.pointer(c, 756., 1., false, Mods::default(), 0.);
+        assert!(!t.press(c, 756., 1., 0.1));
+        t.pointer(c, 757., 1., false, Mods::default(), 0.2);
+        t.tick(c, 5.);
+        assert_eq!(t.want(c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 상자_옆_메뉴바로_비켜도_닫힘() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        let right = t.want(c).1.unwrap().a[2];
+        t.pointer(c, right + 60., 12., false, Mods::default(), 1.);
+        assert_eq!(t.t_out, Some(3.));
+        t.pointer(c, right + 80., 12., false, Mods::default(), 2.);
+        t.tick(c, 3.);
+        assert_eq!(t.want(c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 멈춘_마우스는_팔초_뒤_닫고_누르면_이어짐() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        t.pointer(c, 756., 40., false, Mods::default(), 1.);
+        t.pointer(c, 756., 40., false, Mods::default(), 8.9);
+        assert_eq!(t.want(c).0, Phase::Open);
+        t.touch(8.9);
+        t.pointer(c, 756., 40., false, Mods::default(), 16.8);
+        assert_eq!(t.want(c).0, Phase::Open);
+        t.pointer(c, 756., 40., false, Mods::default(), 17.);
+        assert_eq!(t.want(c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 상자_위에서는_멈춤() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        let h = t.hover;
+        t.pointer(c, 800., 40., false, Mods::default(), 1.);
+        assert_eq!(t.hover, h);
+        assert!(t.t_out.is_none());
+    });
+}
+#[test]
+fn 끝을_넘은_만큼만_끌려옴() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        let (_, l) = t.want(c);
+        let l = l.unwrap();
+        let right = l.a[2];
+        t.pointer(c, right + 10., 1., false, Mods::default(), 1.);
+        let (_, new) = t.want(c);
+        let new = new.unwrap();
+        assert!((new.a[2] - right - 10.).abs() < 1e-6);
+    });
+}
+#[test]
+fn 벗어나고_이초_뒤_닫힘() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        t.pointer(c, 756., 500., false, Mods::default(), 1.);
+        t.tick(c, 2.999);
+        assert_eq!(t.want(c).0, Phase::Open);
+        t.tick(c, 3.);
+        assert_eq!(t.want(c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 상자_안에서_닫아도_다시_열리지_않음() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        t.pointer(c, 756., 40., false, Mods::default(), 1.);
+        t.close_now(c);
+        t.pointer(c, 757., 40., false, Mods::default(), 1.1);
+        assert_eq!(t.want(c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 닫은_뒤_가장자리를_떠나야_다시_열림() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        t.close_now(c);
+        t.pointer(c, 756., 1., false, Mods::default(), 1.);
+        assert_eq!(t.want(c).0, Phase::Closed);
+        t.pointer(c, 756., 400., false, Mods::default(), 2.);
+        t.pointer(c, 756., 1., false, Mods::default(), 3.);
+        t.tick(c, 3.4);
+        assert_eq!(t.want(c).0, Phase::Open);
+    });
+}
+#[test]
+fn 단축키로_열고_닫기() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        assert!(t.hotkey(c, 0.));
+        assert_eq!(t.want(c).0, Phase::Open);
+        assert!(t.hover.unwrap().key);
+        t.pointer(c, 756., 500., false, Mods::default(), 1.);
+        t.tick(c, 3.9);
+        assert_eq!(t.want(c).0, Phase::Open);
+        assert!(t.hotkey(c, 3.9));
+        assert_eq!(t.want(c).0, Phase::Closed);
+        // 그대로 두면 사 초 뒤 스스로 닫힌다.
+        assert!(t.hotkey(c, 5.));
+        t.pointer(c, 756., 500., false, Mods::default(), 5.1);
+        t.tick(c, 9.);
+        assert_eq!(t.want(c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 메뉴바_아이콘_아래로_열리고_사초_뒤_닫힘() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        assert!(t.open_under(c, 1100., 1.));
+        let (phase, l) = t.want(c);
+        let l = l.unwrap();
+        assert_eq!((phase, l.p), (Phase::Open, Place::T));
+        assert!(l.a[0] < 1100. && l.a[2] > 1100.);
+        t.pointer(c, 300., 500., false, Mods::default(), 1.1);
+        t.tick(c, 4.9);
+        assert_eq!(t.want(c).0, Phase::Open);
+        t.tick(c, 5.);
+        assert_eq!(t.want(c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 눌러_열기() {
+    with_ctx(|c| {
+        let cfg = SlimeConfig {
+            open: Open::Click,
+            ..c.cfg.clone()
+        };
+        let c = Ctx { cfg: &cfg, ..*c };
+        let mut t = Tracker::default();
+        t.pointer(&c, 756., 1., false, Mods::default(), 0.);
+        assert_eq!(t.want(&c).0, Phase::Peek);
+        t.tick(&c, 10.);
+        assert_eq!(t.want(&c).0, Phase::Peek);
+        assert!(t.press(&c, 756., 10., 10.));
+        assert_eq!(t.want(&c).0, Phase::Open);
+        assert!(t.press(&c, 756., 500., 11.));
+        assert_eq!(t.want(&c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 키를_누른_채_열기() {
+    with_ctx(|c| {
+        let cfg = SlimeConfig {
+            open: Open::Mod,
+            ..c.cfg.clone()
+        };
+        let c = Ctx { cfg: &cfg, ..*c };
+        let mut t = Tracker::default();
+        t.pointer(&c, 756., 1., false, Mods::default(), 0.);
+        assert_eq!(t.want(&c).0, Phase::Closed);
+        t.pointer(
+            &c,
+            756.,
+            1.,
+            false,
+            Mods {
+                alt: true,
+                ..Default::default()
+            },
+            1.,
+        );
+        t.tick(&c, 1.);
+        assert_eq!(t.want(&c).0, Phase::Open);
+    });
+}
+#[test]
+fn 비하인드_독에서_모든_항목이_겹치지_않음() {
+    for count in [4, 14, 25] {
+        for (ds, r) in [
+            (Place::B, [0., 910., 1512., 982.]),
+            (Place::L, [0., 0., 72., 982.]),
+            (Place::R, [1440., 0., 1512., 982.]),
+        ] {
+            for p in Place::EDGES {
+                for shape in [CornerShape::Bend, CornerShape::Rect] {
+                    for view in [View::Glance, View::Detail] {
+                        let env = Env {
+                            dock: Some((ds, r)),
+                            ..screen()
+                        };
+                        let cfg = SlimeConfig {
+                            cshape: shape,
+                            ..Default::default()
+                        };
+                        let layouts = Layouts::base(
+                            &(0..count).map(|i| format!("ai{i}")).collect::<Vec<_>>(),
+                        );
+                        let detail_rows = vec![3; count];
+                        let c = Ctx {
+                            env: &env,
+                            cfg: &cfg,
+                            layouts: &layouts,
+                            view,
+                            detail_rows: &detail_rows,
+                        };
+                        let t = c.aim(p, false).unwrap();
+                        let l = c.solve(&t, false).unwrap();
+                        for i in &l.items {
+                            let rect = [
+                                l.ox + i.x * l.s,
+                                l.oy + i.y * l.s,
+                                l.ox + (i.x + i.w) * l.s,
+                                l.oy + (i.y + i.h) * l.s,
+                            ];
+                            assert!(
+                                !cross(rect, r),
+                                "{ds:?} {p:?} {shape:?} {view:?} {} {rect:?}",
+                                i.key()
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+#[test]
+fn 사각형_꼭짓점은_위쪽_상자와_같은_배치() {
+    with_ctx(|c| {
+        let cfg = SlimeConfig {
+            cshape: CornerShape::Rect,
+            ..c.cfg.clone()
+        };
+        let c = Ctx { cfg: &cfg, ..*c };
+        let look = |p| {
+            let l = c.solve(&c.aim(p, false).unwrap(), false).unwrap();
+            assert_eq!(l.p, p);
+            let at: Vec<_> = l.items.iter().map(|i| (i.key(), i.x, i.y, i.w, i.h)).collect();
+            (l.s, at)
+        };
+        let top = look(Place::T);
+        for p in [Place::B, Place::Tl, Place::Tr, Place::Bl, Place::Br] {
+            assert_eq!(look(p), top, "{p:?}");
+        }
+    });
+}
+#[test]
+fn 메뉴바에서_띄우지_않기() {
+    with_ctx(|c| {
+        let cfg = SlimeConfig {
+            menu_way: MenuWay::Hide,
+            ..c.cfg.clone()
+        };
+        let c = Ctx { cfg: &cfg, ..*c };
+        for (x, y) in [(756., 0.), (0., 0.), (1511., 0.), (0., 10.)] {
+            assert!(c.zone_at(x, y, false).is_none(), "{x},{y}");
+        }
+        assert_eq!(c.zone_at(0., 60., false).unwrap().p, Place::L);
+        assert_eq!(c.zone_at(756., 981., false).unwrap().p, Place::B);
+        // 메뉴바 아이콘으로는 열린다.
+        assert!(Tracker::default().open_under(&c, 1100., 1.));
+    });
+}
+#[test]
+fn 글자_뒤로_솟기와_메뉴바에서_이어지기는_다르다() {
+    with_ctx(|c| {
+        let at = |menu_way, mat| {
+            let cfg = SlimeConfig { menu_way, mat, ..c.cfg.clone() };
+            let c = Ctx { cfg: &cfg, ..*c };
+            (c.work()[1], c.pad_t())
+        };
+        let h = c.env.menu_h;
+        assert!(h > 0.);
+        for mat in [Material::Solid, Material::Glass, Material::Bar] {
+            assert_eq!(at(MenuWay::Behind, mat), (0., h));
+            assert_eq!(at(MenuWay::Below, mat), (h, 0.));
+        }
+    });
+}
+#[test]
+fn 가장자리를_따라가면_마우스에_붙어_다닌다() {
+    with_ctx(|c| {
+        // 왼쪽 끝에서 열고 위로 1000pt/초로 움직인다.
+        let (mut t, mut m, dt) = (Tracker::default(), Motion::default(), 1. / 60.);
+        let mut tick = |t: &mut Tracker, y: f64, now: f64| {
+            t.pointer(c, 1., y, false, Mods::default(), now);
+            t.tick(c, now);
+            let peek = t.peek;
+            let (p, l) = t.want(c);
+            m.retarget(c, p, l.as_ref(), peek.as_ref());
+            m.step(dt, p == Phase::Open, true, false, c.cfg.bounce, false);
+            (p, l.unwrap(), m.a[1])
+        };
+        let mut now = 0.;
+        for _ in 0..90 {
+            now += dt;
+            tick(&mut t, 740., now);
+        }
+        let (mut worst, mut last, mut moved, mut first) = (0f64, 0f64, 0, None);
+        for i in 1..=30 {
+            now += dt;
+            let (p, l, top) = tick(&mut t, 740. - i as f64 * 1000. * dt, now);
+            assert_eq!((p, l.p), (Phase::Open, Place::L));
+            let start = *first.get_or_insert(top.t);
+            if top.t < start {
+                moved += 1;
+                worst = worst.max(top.x - top.t);
+                last = top.x - top.t;
+            }
+        }
+        println!("뒤처짐 최대 {worst:.0}pt, 끝 {last:.0}pt, {moved}틀");
+        assert!(moved > 5 && worst < 60. && last < 40., "{worst} {last} {moved}");
+    });
+}
+#[test]
+fn 노치_옆으로_비키기() {
+    with_ctx(|c| {
+        let env = Env {
+            notch: Some((186., 32.)),
+            ..c.env.clone()
+        };
+        let c = Ctx { env: &env, ..*c };
+        let l = c
+            .solve(
+                &Target {
+                    p: Place::T,
+                    x: 756.,
+                    y: 1.,
+                    free: false,
+                    slide: false,
+                    key: false,
+                },
+                false,
+            )
+            .unwrap();
+        assert!(!cross(l.a, c.notch_box().unwrap()));
+    });
+}
+#[test]
+fn 열고_닫기_백회_뒤_상태가_처음과_같음() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        for i in 0..100 {
+            assert!(t.hotkey(c, i as f64));
+            assert_eq!(t.want(c).0, Phase::Open);
+            assert!(t.hotkey(c, i as f64 + 0.5));
+            assert_eq!(t.want(c).0, Phase::Closed);
+            assert!(t.hover.is_none() && t.peek.is_none() && t.view == View::Glance);
+            assert_eq!(t.next_deadline(), None);
+        }
+        let mut m = Motion::default();
+        for _ in 0..100 {
+            t.hotkey(c, 0.);
+            let (p, l) = t.want(c);
+            m.retarget(c, p, l.as_ref(), None);
+            m.step(1. / 60., true, false, false, 55., true);
+            t.hotkey(c, 0.);
+            t.want(c);
+            m.retarget(c, Phase::Closed, None, None);
+            m.step(1. / 60., false, false, false, 55., true);
+            assert_eq!(m.o, Spring::new(0.));
+        }
+    });
+}
+
+#[test]
+fn 예고와_이동과_닫힘을_반복해도_시안과_같다() {
+    let f = fixture();
+    for seq in f["sequences"].as_array().unwrap() {
+        let mut m = Motion::default();
+        // 마우스를 따라 옮기는 속도는 시안보다 빠르다. 옮긴 뒤에는 도착할 자리만 정확히 보고, 멎기 직전의 값은 3pt까지 봐준다.
+        let mut moved = false;
+        for (step, expected) in seq["steps"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .zip(seq["values"].as_array().unwrap())
+        {
+            let c = &step["c"];
+            let env = env(c);
+            let cfg = config(c);
+            let layouts = layouts();
+            let ctx = Ctx {
+                env: &env,
+                cfg: &cfg,
+                layouts: &layouts,
+                view: View::Glance,
+                detail_rows: &[3, 3, 2, 2],
+            };
+            let l = ctx.solve(&target(c), false).unwrap();
+            let phase = match step["phase"].as_str().unwrap() {
+                "open" => Phase::Open,
+                "peek" => Phase::Peek,
+                _ => Phase::Closed,
+            };
+            let t = target(c);
+            m.retarget(
+                &ctx,
+                phase,
+                (phase != Phase::Closed).then_some(&l),
+                (phase == Phase::Peek).then_some(&t),
+            );
+            for _ in 0..40 {
+                m.step(
+                    1. / 60.,
+                    m.o.t > 0.,
+                    l.k == Kind::V,
+                    l.k == Kind::C,
+                    cfg.bounce,
+                    false,
+                );
+            }
+            let springs: Vec<_> =
+                m.a.into_iter()
+                    .chain(m.b)
+                    .chain([m.e, m.f, m.o, m.g])
+                    .map(|q| [q.x, q.v, q.t])
+                    .collect();
+            compare(
+                &json!(springs),
+                &expected["springs"],
+                &format!("sequence {} {:?}", c["tg"], phase),
+                if moved { 3. } else { 1e-6 },
+            );
+            let goals = |v: &Value| v.as_array().unwrap().iter().map(|q| q[2].clone()).collect::<Value>();
+            compare(&goals(&json!(springs)), &goals(&expected["springs"]), "목표", 1e-6);
+            assert_eq!(m.slid, expected["slid"].as_bool().unwrap());
+            assert_eq!(m.items.len(), expected["items"].as_array().unwrap().len());
+            for item in expected["items"].as_array().unwrap() {
+                let q = m.items.get(item[0].as_str().unwrap()).unwrap();
+                compare(&json!([q.0.x, q.0.v, q.0.t]), &item[1], "item x", if moved { 3. } else { 1e-6 });
+                compare(&json!([q.1.x, q.1.v, q.1.t]), &item[2], "item y", if moved { 3. } else { 1e-6 });
+            }
+            moved = true;
+        }
+    }
+}
+#[test]
+fn 자세히_화면은_계정_수를_따른다() {
+    with_ctx(|c| {
+        for rows in [&[][..], &[2][..], &[2, 3, 1][..], &[2, 3, 1, 4, 2][..]] {
+            let c = Ctx {
+                detail_rows: rows,
+                ..*c
+            };
+            let (w, h) = c.detail_size(Kind::H);
+            assert_eq!(w, 400.);
+            let expected = HD
+                + 8.
+                + rows
+                    .chunks(2)
+                    .map(|pair| 28. + 34. * (*pair.iter().max().unwrap() as f64) + 12.)
+                    .sum::<f64>();
+            assert_eq!(h, expected);
+            assert_eq!(
+                c.detail_size(Kind::V).1,
+                HD + 8. + rows.iter().map(|&r| 28. + 34. * r as f64 + 8.).sum::<f64>() + 8.
+            );
+        }
+    });
+}
+#[test]
+fn 선_모드와_메뉴_차단은_상자를_열지_않는다() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        t.blocked = true;
+        assert_eq!(t.want(c).0, Phase::Closed);
+        t.blocked = false;
+        assert_eq!(t.want(c).0, Phase::Open);
+        let cfg = SlimeConfig {
+            mode: Mode::Line,
+            ..c.cfg.clone()
+        };
+        let c = Ctx { cfg: &cfg, ..*c };
+        t.toast(0., 2.);
+        assert_eq!(t.want(&c).0, Phase::Closed);
+    });
+}
+#[test]
+fn 자세히와_알림_마감() {
+    with_ctx(|c| {
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        assert!(t.set_view(c, View::Detail));
+        assert_eq!(t.want(c).1.unwrap().items[0].key(), "dt");
+        t.toast(2., 1.);
+        assert_eq!(t.next_deadline(), Some(3.));
+        assert_eq!(t.want(c).0, Phase::Toast);
+        t.tick(c, 3.);
+        assert_eq!(t.want(c).0, Phase::Open);
+        t.close_now(c);
+        assert_eq!(t.want(c).0, Phase::Closed);
+        assert_eq!(t.view, View::Glance);
+    });
+}
+#[test]
+fn 드래그와_고정_위치의_감지_범위() {
+    with_ctx(|c| {
+        assert!(c.zone_at(756., 1., true).is_none());
+        let cfg = SlimeConfig {
+            pos_mode: PosMode::Fixed,
+            places: vec![Place::T],
+            ..c.cfg.clone()
+        };
+        let c = Ctx { cfg: &cfg, ..*c };
+        assert!(c.zone_at(756., 1., false).is_some());
+        assert!(c.zone_at(10., 1., false).is_none());
+    });
+}
+
+#[test]
+fn 핫코너가_있는_꼭짓점에서는_열지_않는다() {
+    let cfg = SlimeConfig::default();
+    let layouts = Layouts::base(&["claude".to_string()]);
+    let at = |hot, x, y| {
+        let env = Env { hot, ..screen() };
+        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2] };
+        c.zone_at(x, y, false).map(|t| t.p)
+    };
+    let (w, h) = (screen().w, screen().h);
+    assert_eq!(at([false; 4], w - 1.0, h - 1.0), Some(Place::Br));
+    let br = [false, false, false, true];
+    assert_eq!(at(br, w - 1.0, h - 1.0), None);
+    assert_eq!(at(br, w - cfg.corner + 5.0, h - 1.0), None);
+    // 다른 꼭짓점과 변 가운데는 그대로다.
+    assert_eq!(at(br, 0.0, h - 1.0), Some(Place::Bl));
+    assert_eq!(at(br, w - 1.0, h / 2.0), Some(Place::R));
+}

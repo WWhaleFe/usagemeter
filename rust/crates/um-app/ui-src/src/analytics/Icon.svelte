@@ -19,10 +19,17 @@
     warn: 'M12 4l9 16H3z M12 10v4 M12 17v.01',
     cal: 'M4 6h16v14H4z M4 10h16 M8 3v4 M16 3v4',
     octagon: 'M8 3h8l5 5v8l-5 5H8l-5-5V8z M12 8v5 M12 16v.01',
-    gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z M12 3v3 M12 18v3 M3 12h3 M18 12h3 M5.6 5.6l2.1 2.1 M16.3 16.3l2.1 2.1 M5.6 18.4l2.1-2.1 M16.3 7.7l2.1-2.1',
+    gear: 'M12 9a3 3 0 1 0 0 6a3 3 0 0 0 0-6z M10.37 5.19L10.55 2.31L13.45 2.31L13.63 5.19L15.66 6.03L17.83 4.12L19.88 6.17L17.97 8.34L18.81 10.37L21.69 10.55L21.69 13.45L18.81 13.63L17.97 15.66L19.88 17.83L17.83 19.88L15.66 17.97L13.63 18.81L13.45 21.69L10.55 21.69L10.37 18.81L8.34 17.97L6.17 19.88L4.12 17.83L6.03 15.66L5.19 13.63L2.31 13.45L2.31 10.55L5.19 10.37L6.03 8.34L4.12 6.17L6.17 4.12L8.34 6.03z',
     doc: 'M6 3h9l4 4v14H6z M9 17v-3 M12 17v-6 M15 17v-4',
     export: 'M12 15V3 M7 8l5-5 5 5 M5 12v8h14v-8',
     folder: 'M3 6h6l2 2h10v11H3z',
+    // 설정 창 왼쪽 메뉴의 묶음.
+    'rectangle.topthird.inset.filled': 'M3 5h18v14H3z M8 5v4h8V5 M8 7h8',
+    rectangle: 'M3 5h18v14H3z',
+    person: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8z M4 20a8 6 0 0 1 16 0z',
+    'menubar.rectangle': 'M3 5h18v14H3z M3 9h18',
+    paintpalette: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.4.3-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z M7.5 12v.01 M9.5 7.5v.01 M14.5 7.5v.01',
+    tray: 'M3 13l3-8h12l3 8v6H3z M3 13h5l1.5 3h5L16 13h5',
   };
   const MAC_NAMES: Record<string, string> = {
     send: 'paperplane.fill', copy: 'doc.on.doc', check: 'checkmark', link: 'link',

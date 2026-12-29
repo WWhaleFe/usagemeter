@@ -1,0 +1,492 @@
+//! 용수철과 시안의 marching squares 윤곽.
+use super::{
+    Rect,
+    config::{Kind, Place},
+    layout::{Ctx, Layout, Target, clamp},
+};
+use std::{cell::RefCell, collections::HashMap};
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum Phase {
+    #[default]
+    Closed,
+    Peek,
+    Open,
+    Toast,
+}
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Spring {
+    pub x: f64,
+    pub v: f64,
+    pub t: f64,
+}
+impl Spring {
+    pub fn new(x: f64) -> Self {
+        Self { x, v: 0., t: x }
+    }
+    fn snap(&mut self, x: f64) {
+        *self = Self::new(x);
+    }
+    fn step(&mut self, dt: f64, k: f64, z: f64, e: f64, reduce: bool) -> bool {
+        if reduce {
+            self.x = self.t;
+            self.v = 0.;
+            return false;
+        }
+        for _ in 0..4 {
+            self.v += (-k * (self.x - self.t) - 2. * z * k.sqrt() * self.v) * dt / 4.;
+            self.x += self.v * dt / 4.;
+        }
+        if (self.x - self.t).abs() > e || self.v.abs() > if e < 0.1 { 0.02 } else { 2. } {
+            true
+        } else {
+            self.x = self.t;
+            self.v = 0.;
+            false
+        }
+    }
+}
+/// 마우스를 따라갈 때의 용수철 세기. 뒤처짐은 약 2/√k초(0.03초)다.
+const CHASE_K: f64 = 4900.;
+/// 그 세기에 이르는 시간(초).
+const CHASE_IN: f64 = 0.12;
+pub type Outline = Vec<Vec<(f64, f64)>>;
+#[derive(Debug, Default, Clone)]
+struct Scratch {
+    f: Vec<f32>,
+    next: Vec<usize>,
+    points: Vec<Option<(f64, f64)>>,
+    order: Vec<usize>,
+}
+#[derive(Debug, Default, Clone)]
+pub struct Motion {
+    pub a: [Spring; 4],
+    pub b: [Spring; 4],
+    pub e: Spring,
+    pub f: Spring,
+    pub o: Spring,
+    pub g: Spring,
+    pub slid: bool,
+    /// 마우스를 따라 미끄러지는 정도(0~1). 1이면 따라가는 방향으로 거의 붙어 다닌다.
+    chase: f64,
+    /// 같은 변에서 같은 크기로 자리만 옮기는 중.
+    sliding: bool,
+    /// 따라가다 다른 변이나 꼭짓점으로 넘어가는 중.
+    turning: bool,
+    pub items: HashMap<String, (Spring, Spring)>,
+    phase: Phase,
+    layout: Option<Layout>,
+    scratch: RefCell<Scratch>,
+}
+fn targets(q: &mut [Spring; 4], r: Rect) {
+    for (i, v) in r.into_iter().enumerate() {
+        q[i].t = v;
+    }
+}
+fn snap(q: &mut [Spring; 4], r: Rect) {
+    for (i, v) in r.into_iter().enumerate() {
+        q[i].snap(v);
+    }
+}
+impl Motion {
+    pub fn retarget(
+        &mut self,
+        ctx: &Ctx<'_>,
+        phase: Phase,
+        l: Option<&Layout>,
+        peek: Option<&Target>,
+    ) {
+        let was_shut = self.o.x < 0.02 && self.phase == Phase::Closed;
+        if phase == Phase::Closed {
+            if let Some(l) = &self.layout {
+                targets(&mut self.a, l.fa);
+                targets(&mut self.b, l.fb);
+            }
+            self.f.t = ctx.cfg.flare;
+            self.o.t = 0.;
+            self.phase = phase;
+            return;
+        }
+        let Some(l) = l else {
+            return;
+        };
+        let size = |r: Rect| (r[2] - r[0], r[3] - r[1]);
+        let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 0.5 && (a.1 - b.1).abs() < 0.5;
+        let old = self.layout.as_ref().filter(|_| !was_shut && self.phase == phase);
+        let same = old.is_some_and(|o| o.p == l.p && near(size(o.ea), size(l.ea)) && near(size(o.eb), size(l.eb)));
+        if !same {
+            self.sliding = false;
+            self.chase = 0.;
+            self.turning = old.is_some_and(|o| o.p != l.p);
+        } else if old.is_some_and(|o| o.ea != l.ea || o.eb != l.eb) {
+            self.sliding = true;
+        }
+        if was_shut {
+            let (fa, fb) = if let Some(i) = l.isl {
+                (i, i)
+            } else if let Some(tg) = peek {
+                if l.k == Kind::C {
+                    (l.fa, l.fb)
+                } else {
+                    let (mut q, _) = ctx.bump(l, tg.x, tg.y);
+                    let (i, j) = match l.p {
+                        Place::T => (3, 1),
+                        Place::B => (1, 3),
+                        Place::L => (2, 0),
+                        _ => (0, 2),
+                    };
+                    q[i] = if l.gap != 0. { q[j] } else { l.fa[i] };
+                    (q, q)
+                }
+            } else {
+                (l.fa, l.fb)
+            };
+            snap(&mut self.a, fa);
+            snap(&mut self.b, fb);
+            self.e.x = l.ell;
+            self.e.v = 0.;
+            self.g.x = f64::from(l.gap > 0.);
+            self.g.v = 0.;
+            self.items.clear();
+            self.slid = false;
+        } else if phase == Phase::Open && self.phase == Phase::Open {
+            self.slid = true;
+        }
+        if phase == Phase::Peek {
+            let (a, b) = peek.map_or((l.fa, l.fb), |t| ctx.bump(l, t.x, t.y));
+            targets(&mut self.a, a);
+            targets(&mut self.b, b);
+            self.f.t = 44.;
+            self.o.t = 0.;
+        } else {
+            targets(&mut self.a, l.ea);
+            targets(&mut self.b, l.eb);
+            self.f.t = ctx.cfg.flare;
+            self.o.t = 1.;
+            for i in &l.items {
+                let (x, y) = (l.ox + i.x * l.s, l.oy + i.y * l.s);
+                let q = self
+                    .items
+                    .entry(i.key())
+                    .or_insert((Spring::new(x), Spring::new(y)));
+                q.0.t = x;
+                q.1.t = y;
+            }
+            self.items
+                .retain(|key, _| l.items.iter().any(|i| i.key() == *key));
+        }
+        self.g.t = f64::from(l.gap > 0.);
+        self.e.t = l.ell;
+        self.layout = Some(l.clone());
+        self.phase = phase;
+    }
+    pub fn step(
+        &mut self,
+        dt: f64,
+        opening: bool,
+        vertical: bool,
+        corner: bool,
+        bounce: f64,
+        reduce: bool,
+    ) -> bool {
+        let dt = dt.min(0.033);
+        let mut k = if opening { 250. } else { 340. };
+        let mut z = if opening {
+            1. - 0.6 * bounce / 100.
+        } else {
+            1.
+        };
+        if self.turning {
+            (k, z) = (700., z.max(0.85));
+        }
+        // 미끄러지기 시작할 때 튀지 않게 짧은 동안 단단해진다.
+        if self.sliding {
+            self.chase = (self.chase + dt / CHASE_IN).min(1.);
+        }
+        let c = self.chase;
+        let along = |k: f64, z: f64| (k + (CHASE_K - k) * c, z + (1. - z) * c);
+        let mut busy = false;
+        for (i, q) in self.a.iter_mut().chain(self.b.iter_mut()).enumerate() {
+            let kk = if opening && !corner && ((i % 2 == 0) != vertical) {
+                k * 0.62
+            } else {
+                k
+            };
+            let (kk, z) = if corner || (i % 2 == 0) != vertical { along(kk, z) } else { (kk, z) };
+            busy |= q.step(dt, kk, z, 0.15, reduce);
+        }
+        for (i, q) in [&mut self.e, &mut self.f, &mut self.o, &mut self.g]
+            .into_iter()
+            .enumerate()
+        {
+            let e = if i == 1 { 0.15 } else { 0.004 };
+            busy |= q.step(dt, k, z, e, reduce);
+        }
+        for (x, y) in self.items.values_mut() {
+            let (kx, zx) = if corner || !vertical { along(k, z) } else { (k, z) };
+            let (ky, zy) = if corner || vertical { along(k, z) } else { (k, z) };
+            busy |= x.step(dt, kx, zx, 0.15, reduce);
+            busy |= y.step(dt, ky, zy, 0.15, reduce);
+        }
+        busy
+    }
+    pub fn item_pos(&self, key: &str) -> Option<(f64, f64)> {
+        self.items.get(key).map(|q| (q.0.x, q.1.x))
+    }
+    pub fn content_alpha(&self, l: &Layout, visible: bool) -> f64 {
+        let f = |q: &[Spring; 4], r: Rect| {
+            ((q[2].x - q[0].x) / (r[2] - r[0])).min((q[3].x - q[1].x) / (r[3] - r[1]))
+        };
+        if self.slid && visible {
+            1.
+        } else {
+            clamp(
+                (f(&self.a, l.ea).min(f(&self.b, l.eb)) - 0.72) / 0.24,
+                0.,
+                1.,
+            ) * if visible { 1. } else { clamp(self.o.x, 0., 1.) }
+        }
+    }
+    pub fn outline(&self, ctx: &Ctx<'_>, l: &Layout, phase: Phase, reduce: bool) -> Outline {
+        let w0 = ctx.work();
+        let mut w = w0;
+        if let Some(y) = l.wy {
+            w[1] = y;
+        }
+        let a = self.a.map(|q| q.x);
+        let b = self.b.map(|q| q.x);
+        let jig = if reduce {
+            0.
+        } else {
+            ctx.cfg.bounce / 55. * 0.02
+        };
+        let ba = self.a.map(|q| clamp(q.v * jig, -20., 20.));
+        let bb = self.b.map(|q| clamp(q.v * jig, -20., 20.));
+        let area = |q: Rect| ((q[2] - q[0]) * (q[3] - q[1])).max(1.);
+        let grow = if phase == Phase::Closed || phase == Phase::Peek {
+            0.
+        } else {
+            clamp(1. - area(a) / area(l.ea), 0., 1.)
+        };
+        let kf = (self.f.x + grow * 46.).max(1.);
+        let radius = ctx.radius() + grow * 50.;
+        let kl = self.e.x.max(0.01) * ctx.radius().max(24.);
+        let ell = self.e.x > 0.02
+            || (a[0] - b[0]).abs()
+                + (a[3] - b[3]).abs()
+                + (a[2] - b[2]).abs()
+                + (a[1] - b[1]).abs()
+                > 1.;
+        let x0 = w[0].max(a[0].min(b[0]) - kf - 22.);
+        let x1 = w[2].min(a[2].max(b[2]) + kf + 22.);
+        let y0 = w[1].max(a[1].min(b[1]) - kf - 22.);
+        let y1 = w[3].min(a[3].max(b[3]) + kf + 22.);
+        if x1 - x0 < 2. || y1 - y0 < 2. {
+            return vec![];
+        }
+        let axis = |a: f64, b: f64| {
+            let n = ((b - a) / 6.).ceil() as usize;
+            let mut r = Vec::with_capacity(n + 3);
+            r.push(a);
+            for i in 0..=n {
+                r.push(a + (b - a) * i as f64 / n as f64);
+            }
+            r.push(b);
+            r
+        };
+        let xs = axis(x0, x1);
+        let ys = axis(y0, y1);
+        let (n, m) = (xs.len(), ys.len());
+        let sm = |a: f64, b: f64, k: f64| {
+            let h = k - (a - b).abs();
+            if h > 0. {
+                a.min(b) - h * h / (4. * k)
+            } else {
+                a.min(b)
+            }
+        };
+        let mk = |q: Rect, b: Rect, x: f64, y: f64| {
+            let cx = (q[0] + q[2]) / 2.;
+            let cy = (q[1] + q[3]) / 2.;
+            let hw = ((q[2] - q[0]) / 2.).max(1.);
+            let hh = ((q[3] - q[1]) / 2.).max(1.);
+            let r = radius.min(hw).min(hh).max(0.);
+            let u = clamp((x - cx) / hw, -1., 1.);
+            let v = clamp((y - cy) / hh, -1., 1.);
+            let a = 1. - v * v;
+            let c = 1. - u * u;
+            let dx = (q[0] + b[0] * a - x).max(x - q[2] - b[2] * a) + r;
+            let dy = (q[1] + b[1] * c - y).max(y - q[3] - b[3] * c) + r;
+            dx.max(0.).hypot(dy.max(0.)) + dx.max(dy).min(0.) - r
+        };
+        let mut blocks = Vec::with_capacity(4);
+        if let Some(r) = ctx.blocks_dock() {
+            blocks.push(r);
+        }
+        if !self.slid
+            && let Some(r) = ctx.notch_box()
+        {
+            blocks.push(r);
+        }
+        if let Some((a, b)) = l.neck {
+            blocks.push([-99., -99., a, w0[1]]);
+            blocks.push([b, -99., ctx.env.w + 99., w0[1]]);
+        }
+        let kd = kf * (1. - clamp(self.g.x, 0., 1.));
+        let line = l.neck.is_some() && l.gap <= 0.;
+        let mut scratch = self.scratch.borrow_mut();
+        let Scratch {
+            f,
+            next,
+            points,
+            order,
+        } = &mut *scratch;
+        f.resize(n * m, 0.);
+        next.resize(n * m * 2, usize::MAX);
+        next.fill(usize::MAX);
+        points.resize(n * m * 2, None);
+        points.fill(None);
+        order.clear();
+        for (j, &y) in ys.iter().enumerate() {
+            for (i, &x) in xs.iter().enumerate() {
+                let o = j * n + i;
+                if i == 0 || j == 0 || i == n - 1 || j == m - 1 {
+                    f[o] = 3.;
+                    continue;
+                }
+                let mut d = mk(a, ba, x, y);
+                if ell {
+                    d = sm(d, mk(b, bb, x, y), kl);
+                }
+                let mut e = d;
+                if kd > 1. && d < kd {
+                    for q in [x - w[0], w[2] - x, y - w[1], w[3] - y] {
+                        if q < kd {
+                            e = e.min(sm(q + 0.6, d, kd));
+                        }
+                    }
+                }
+                if line && d < kf && y >= w0[1] {
+                    e = e.min(sm(y - w0[1] + 0.6, d, kf));
+                }
+                if line && y < w0[1] {
+                    let h = w0[1] / 2.;
+                    let u = h.min((y - h).abs());
+                    let g = h - (h * h - u * u).sqrt();
+                    let (a, b) = l.neck.unwrap();
+                    e = e.max(a + 26. - g - x).max(x - b + 26. - g);
+                }
+                for q in &blocks {
+                    e = e.max((x - q[0]).min(q[2] - x).min(y - q[1]).min(q[3] - y));
+                }
+                f[o] = if e == 0. { 1e-6 } else { e } as f32;
+            }
+        }
+        const T: [&[usize]; 16] = [
+            &[],
+            &[3, 0],
+            &[0, 1],
+            &[3, 1],
+            &[1, 2],
+            &[3, 0, 1, 2],
+            &[0, 2],
+            &[3, 2],
+            &[2, 3],
+            &[2, 0],
+            &[0, 1, 2, 3],
+            &[2, 1],
+            &[1, 3],
+            &[1, 0],
+            &[0, 3],
+            &[],
+        ];
+        let mid = |a: f64, b: f64, va: f64, vb: f64| a + (b - a) * va / (va - vb);
+        for j in 0..m - 1 {
+            for i in 0..n - 1 {
+                let o = j * n + i;
+                let (a, b, c, d) = (
+                    f[o] as f64,
+                    f[o + 1] as f64,
+                    f[o + n + 1] as f64,
+                    f[o + n] as f64,
+                );
+                let t = T[usize::from(a < 0.)
+                    | usize::from(b < 0.) << 1
+                    | usize::from(c < 0.) << 2
+                    | usize::from(d < 0.) << 3];
+                for pair in t.as_chunks::<2>().0 {
+                    let mut ids = [0; 2];
+                    for (s, &e) in pair.iter().enumerate() {
+                        let k = match e {
+                            0 => o * 2,
+                            2 => (o + n) * 2,
+                            3 => o * 2 + 1,
+                            _ => (o + 1) * 2 + 1,
+                        };
+                        if points[k].is_none() {
+                            points[k] = Some(match e {
+                                0 => (mid(xs[i], xs[i + 1], a, b), ys[j]),
+                                2 => (mid(xs[i], xs[i + 1], d, c), ys[j + 1]),
+                                3 => (xs[i], mid(ys[j], ys[j + 1], a, d)),
+                                _ => (xs[i + 1], mid(ys[j], ys[j + 1], b, c)),
+                            });
+                        }
+                        ids[s] = k;
+                    }
+                    if next[ids[0]] == usize::MAX {
+                        order.push(ids[0]);
+                    }
+                    next[ids[0]] = ids[1];
+                }
+            }
+        }
+        let mut result = Vec::new();
+        for &start in order.iter() {
+            if next[start] == usize::MAX {
+                continue;
+            }
+            let mut k = start;
+            let mut poly = Vec::new();
+            while next[k] != usize::MAX {
+                let (x, y) = points[k].unwrap();
+                poly.push(((x * 10.).round() / 10., (y * 10.).round() / 10.));
+                let e = next[k];
+                next[k] = usize::MAX;
+                k = e;
+            }
+            if !poly.is_empty() {
+                result.push(poly);
+            }
+        }
+        result
+    }
+}
+pub fn rim(outline: &[Vec<(f64, f64)>], work: Rect) -> Outline {
+    let on = |(x, y): (f64, f64)| {
+        x <= work[0] + 2. || x >= work[2] - 2. || y <= work[1] + 2. || y >= work[3] - 2.
+    };
+    let mut lines = Vec::new();
+    for poly in outline {
+        if poly.len() < 3 {
+            continue;
+        }
+        let mut line = Vec::new();
+        for i in 0..poly.len() {
+            let (a, b) = (poly[i], poly[(i + 1) % poly.len()]);
+            if on(a) && on(b) {
+                if !line.is_empty() {
+                    lines.push(std::mem::take(&mut line));
+                }
+                continue;
+            }
+            if line.is_empty() {
+                line.push(a);
+            }
+            line.push(b);
+        }
+        if !line.is_empty() {
+            lines.push(line);
+        }
+    }
+    lines
+}

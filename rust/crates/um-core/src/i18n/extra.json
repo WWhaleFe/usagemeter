@@ -355,9 +355,9 @@
     "タスクバー"
   ],
   "win.seg.hDock": [
-    "작업 표시줄선 ─",
-    "Taskbar line ─",
-    "タスクバー線 ─"
+    "작업 표시줄선",
+    "Taskbar line",
+    "タスクバー線"
   ],
   "win.seg.lDock": [
     "좌·작업 표시줄 │",
@@ -560,9 +560,9 @@
     "選択した使用率に達するとWindows通知を送ります（リセット周期ごとに1回）。"
   ],
   "win.display.desc": [
-    "선·화면 분할·배치·모서리 탭은 선택한 화면에만 적용됩니다. 언어·트레이·AI 색 등은 모든 화면 공통입니다.",
-    "The Line, Partition, Layout and Corner tabs apply only to the selected display. Language, tray, AI colors and other options are shared.",
-    "線・画面分割・配置・角のタブは選択した画面にのみ適用されます。言語・トレイ・AIの色などは全画面共通です。"
+    "선 모양과 선 배치는 선택한 화면에만 적용됩니다. 언어·트레이·AI 색 등은 모든 화면 공통입니다.",
+    "Line style and Line layout apply only to the selected display. Language, tray, AI colors and other options are shared.",
+    "線のスタイルと線の配置は選択した画面にのみ適用されます。言語・トレイ・AIの色などは全画面共通です。"
   ],
   "acct.logoutConfirm": [
     "%@에서 로그아웃할까요?\n다시 로그인하기 전까지 이 AI의 사용량을 볼 수 없습니다.",
@@ -835,9 +835,9 @@
     "分析"
   ],
   "subItems.viewDesc": [
-    "5시간 항목 색은 선 탭의 AI 선 색과 항상 같습니다. 미니차트: AI 기본 선은 늘 그리고, 켠 항목 선을 더합니다(기본 선과 똑같은 선은 겹치지 않게 뺍니다). 분석: 끈 항목은 분석 창에서 숨깁니다(내보내기 파일에는 그대로 담깁니다).",
-    "The 5-hour item always matches the AI line color from the Line tab. Mini chart: the AI's main line is always drawn and checked items are added (a line identical to the main line is skipped). Analytics: unchecked items are hidden in the analytics window (exports still include them).",
-    "5時間の項目の色は線タブのAI線の色と常に同じです。ミニチャート: AIの基本線は常に描き、オンにした項目の線を加えます(基本線と同じ線は重ならないよう除きます)。分析: オフにした項目は分析ウィンドウで非表示になります(エクスポートには含まれます)。"
+    "5시간 항목 색은 선 모양의 AI 선 색과 항상 같습니다. 미니차트: AI 기본 선은 늘 그리고, 켠 항목 선을 더합니다(기본 선과 똑같은 선은 겹치지 않게 뺍니다). 분석: 끈 항목은 분석 창에서 숨깁니다(내보내기 파일에는 그대로 담깁니다).",
+    "The 5-hour item always matches the AI line color from Line style. Mini chart: the AI's main line is always drawn and checked items are added (a line identical to the main line is skipped). Analytics: unchecked items are hidden in the analytics window (exports still include them).",
+    "5時間の項目の色は線のスタイルのAI線の色と常に同じです。ミニチャート: AIの基本線は常に描き、オンにした項目の線を加えます(基本線と同じ線は重ならないよう除きます)。分析: オフにした項目は分析ウィンドウで非表示になります(エクスポートには含まれます)。"
   ],
   "tokens.modelTotal": [
     "모델별 토큰 합계",
@@ -910,9 +910,9 @@
     "多"
   ],
   "subItems.followsAi": [
-    "5시간 항목은 선 탭의 AI 선 색을 그대로 씁니다.",
-    "The 5-hour item always uses the AI line color from the Line tab.",
-    "5時間の項目は線タブのAI線の色をそのまま使います。"
+    "5시간 항목은 선 모양의 AI 선 색을 그대로 씁니다.",
+    "The 5-hour item always uses the AI line color from Line style.",
+    "5時間の項目は線のスタイルのAI線の色をそのまま使います。"
   ],
   "tokens.agyNote": [
     "Antigravity는 토큰 수가 검증되지 않아 요청 횟수로 셉니다. 요청 시각은 대화 기록의 단계별 시각입니다.",
@@ -1130,9 +1130,9 @@
     "オンにすると、新しいバージョンがリリースされたときに通知で知らせます。"
   ],
   "help.displays": [
-    "모니터가 2대 이상일 때 모니터마다 테두리를 따로 꾸밉니다. '편집할 화면'에서 고른 모니터에 선·화면 분할·배치·모서리 탭 설정이 적용됩니다.",
-    "Customize the border separately for each monitor when two or more are connected. The Line, Partitions, Layout and Corners tab settings apply to the monitor selected in \"Editing display\".",
-    "2台以上のモニターを使用している場合に、モニターごとに個別に枠線をカスタマイズします。「編集する画面」で選択したモニターに、線、画面分割、「配置」タブ、「角の丸み」タブの設定が適用されます。"
+    "모니터가 2대 이상일 때 모니터마다 테두리를 따로 꾸밉니다. '편집할 화면'에서 고른 모니터에 선 모양과 선 배치 설정이 적용됩니다.",
+    "Customize the border separately for each monitor when two or more are connected. The Line style and Line layout settings apply to the monitor selected in \"Editing display\".",
+    "2台以上のモニターを使用している場合に、モニターごとに個別に枠線をカスタマイズします。「編集する画面」で選択したモニターに、線のスタイルと線の配置の設定が適用されます。"
   ],
   "help.identify": [
     "모든 모니터 가운데에 번호와 이름을 3초 동안 띄워, 목록의 어느 항목이 어느 모니터인지 알려 줍니다.",
@@ -1335,9 +1335,9 @@
     "バー: 枠線に表示 ・ メニュー: 情報カードとメニューに表示 ・ ミニチャート: ミニチャートに線を追加 ・ 分析: 分析ウィンドウに表示。色のマスをクリックして項目の色を変更します。"
   ],
   "help.partition": [
-    "화면 안쪽에 가로 경계선을 두어 화면을 구역으로 나눕니다. 나눈 구역은 배치 탭에서 AI마다 감쌀 곳으로 고를 수 있습니다.",
-    "Places horizontal boundary lines inside the screen to divide it into zones. In the Layout tab, each AI can then pick which zones to wrap around.",
-    "画面の内側に水平境界線を配置して画面をゾーンに分割します。分割したゾーンは、「配置」タブで各AIが囲む場所として選択できます。"
+    "화면 안쪽에 가로 경계선을 두어 화면을 구역으로 나눕니다. 나눈 구역은 아래 배치에서 AI마다 감쌀 곳으로 고를 수 있습니다.",
+    "Places horizontal boundary lines inside the screen to divide it into zones. In the layout below, each AI can then pick which zones to wrap around.",
+    "画面の内側に水平境界線を配置して画面をゾーンに分割します。分割したゾーンは、下の配置で各AIが囲む場所として選択できます。"
   ],
   "help.menuLine": [
     "메뉴바 바로 아래에 가로 경계선을 둡니다. 위치는 아래 값(화면 위에서의 거리)으로 정합니다.",
@@ -1360,9 +1360,9 @@
     "オンにすると、1つの線に配置できるAIが1つのみになり、線同士が重ならなくなります。オンにした瞬間に、すでに重なっている線が整理されます。"
   ],
   "help.hoverFollowLayout": [
-    "켜면 실제로 선이 배치된 곳에 마우스를 올릴 때만 사용량 정보가 뜹니다. 선이 없는 변과 꼭짓점에서는 뜨지 않으며, 표시 탭의 호버 영역(변·꼭짓점) 설정 대신 이 기준을 씁니다.",
-    "When on, usage info appears only when you hover where a line is actually placed. Edges and corners without lines never show it, and this replaces the hover area (edges and corners) settings in the Display tab.",
-    "オンにすると、実際に線が配置されている場所にマウスを合わせたときにのみ使用量情報が表示されます。線のない辺や角では表示されず、「表示」タブのホバー領域（辺・角）設定の代わりにこの基準が使用されます。"
+    "켜면 실제로 선이 배치된 곳에 마우스를 올릴 때만 사용량 정보가 뜹니다. 선이 없는 변과 꼭짓점에서는 뜨지 않으며, 일반의 호버 영역(변·꼭짓점) 설정 대신 이 기준을 씁니다.",
+    "When on, usage info appears only when you hover where a line is actually placed. Edges and corners without lines never show it, and this replaces the hover area (edges and corners) settings in General.",
+    "オンにすると、実際に線が配置されている場所にマウスを合わせたときにのみ使用量情報が表示されます。線のない辺や角では表示されず、「一般」のホバー領域（辺・角）設定の代わりにこの基準が使用されます。"
   ],
   "help.aiLayout": [
     "이 AI의 선을 화면의 어느 변·구역에 그릴지 오른쪽 그림에서 고릅니다. 선을 누르면 켜고 끄며, 더블 클릭하면 그 선 하나만 남깁니다. 위쪽 버튼은 자주 쓰는 배치를 한 번에 적용합니다.",
@@ -1445,9 +1445,9 @@
     "タスクバーと画面本体が接する場所に境界線を配置します。タスクバーの位置と太さに自動で従います。"
   ],
   "win.help.partition": [
-    "작업 표시줄 경계에 선을 두어 화면을 구역으로 나눕니다. 나눈 구역은 배치 탭에서 AI마다 감쌀 곳으로 고를 수 있습니다.",
-    "Places a line at the taskbar boundary to divide the screen into zones. In the Layout tab, each AI can then pick which zones to wrap around.",
-    "タスクバーの境界に線を配置して画面をゾーンに分割します。分割したゾーンは、「配置」タブで各AIが囲む場所として選択できます。"
+    "작업 표시줄 경계에 선을 두어 화면을 구역으로 나눕니다. 나눈 구역은 아래 배치에서 AI마다 감쌀 곳으로 고를 수 있습니다.",
+    "Places a line at the taskbar boundary to divide the screen into zones. In the layout below, each AI can then pick which zones to wrap around.",
+    "タスクバーの境界に線を配置して画面をゾーンに分割します。分割したゾーンは、下の配置で各AIが囲む場所として選択できます。"
   ],
   "lay.hoverFollowLayout": [
     "호버 영역을 배치 영역과 같게 (선이 배치된 곳에서만 정보 표시)",
@@ -1455,9 +1455,9 @@
     "ホバー領域を配置領域に合わせる（線が配置された場所でのみ情報を表示）"
   ],
   "hoverArea.followingLayout": [
-    "'호버 영역을 배치 영역과 같게'가 켜져 있어, 아래 변·꼭짓점 설정 대신 선이 배치된 곳에서만 정보가 뜹니다. 배치 탭의 같은 옵션과 함께 바뀝니다.",
-    "\"Match hover area to layout area\" is on, so info appears only where lines are placed instead of following the edge and corner settings below. It is the same option as in the Layout tab.",
-    "「ホバー領域を配置領域に合わせる」がオンのため、下の辺・角の設定ではなく線が配置された場所でのみ情報が表示されます。「配置」タブの同じオプションと連動します。"
+    "'호버 영역을 배치 영역과 같게'가 켜져 있어, 아래 변·꼭짓점 설정 대신 선이 배치된 곳에서만 정보가 뜹니다. 선 배치의 같은 옵션과 함께 바뀝니다.",
+    "\"Match hover area to layout area\" is on, so info appears only where lines are placed instead of following the edge and corner settings below. It is the same option as in Line layout.",
+    "「ホバー領域を配置領域に合わせる」がオンのため、下の辺・角の設定ではなく線が配置された場所でのみ情報が表示されます。「線の配置」の同じオプションと連動します。"
   ],
   "display.identify": [
     "식별하기",
@@ -1513,5 +1513,3200 @@
     "실험적",
     "Experimental",
     "実験的"
+  ],
+  "slime.title": [
+    "솟는 상자",
+    "Pop-up box",
+    "せり上がるボックス"
+  ],
+  "slime.toggle": [
+    "상자 열기·닫기",
+    "Open or close the box",
+    "ボックスを開く・閉じる"
+  ],
+  "slime.modeBox": [
+    "상자만",
+    "Box only",
+    "ボックスのみ"
+  ],
+  "slime.modeBoth": [
+    "상자와 테두리 선",
+    "Box and border lines",
+    "ボックスと枠線"
+  ],
+  "slime.modeLine": [
+    "테두리 선만",
+    "Border lines only",
+    "枠線のみ"
+  ],
+  "slime.open": [
+    "여는 방법",
+    "How it opens",
+    "開き方"
+  ],
+  "slime.openHover": [
+    "가장자리에 대면 바로",
+    "On reaching the edge",
+    "端に触れたらすぐ"
+  ],
+  "slime.openClick": [
+    "돌기를 눌러서",
+    "On clicking the bump",
+    "突起をクリック"
+  ],
+  "slime.openMod": [
+    "⌥를 누른 채 대면",
+    "On the edge with ⌥ held",
+    "⌥を押しながら触れる"
+  ],
+  "slime.openOff": [
+    "단축키로만",
+    "Shortcut only",
+    "ショートカットのみ"
+  ],
+  "slime.size": [
+    "고리 크기",
+    "Ring size",
+    "リングの大きさ"
+  ],
+  "slime.sizeM": [
+    "기본",
+    "Default",
+    "標準"
+  ],
+  "slime.sizeS": [
+    "작게",
+    "Small",
+    "小"
+  ],
+  "slime.sizeXs": [
+    "아주 작게",
+    "Extra small",
+    "極小"
+  ],
+  "slime.corner": [
+    "꼭짓점 모양",
+    "Corner shape",
+    "角の形"
+  ],
+  "slime.cornerBend": [
+    "ㄱ자로 꺾기",
+    "Bent around the corner",
+    "L字に曲げる"
+  ],
+  "slime.cornerRect": [
+    "사각형",
+    "Rectangle",
+    "四角形"
+  ],
+  "slime.mat": [
+    "재질",
+    "Material",
+    "素材"
+  ],
+  "slime.matSolid": [
+    "검정",
+    "Black",
+    "黒"
+  ],
+  "slime.matBar": [
+    "메뉴바와 같은 색",
+    "Same as the menu bar",
+    "メニューバーと同じ色"
+  ],
+  "slime.matGlass": [
+    "유리",
+    "Glass",
+    "ガラス"
+  ],
+  "slime.glance": [
+    "한눈에",
+    "Overview",
+    "一覧"
+  ],
+  "slime.detail": [
+    "자세히",
+    "Details",
+    "詳細"
+  ],
+  "slime.retrying": [
+    "다시 시도 중",
+    "Retrying",
+    "再試行中"
+  ],
+  "slime.fiveHour": [
+    "5시간",
+    "5-hour",
+    "5時間"
+  ],
+  "slime.weekly": [
+    "주간",
+    "Weekly",
+    "週間"
+  ],
+  "slime.chartFmt": [
+    "%@시간",
+    "%@ h",
+    "%@時間"
+  ],
+  "slime.reset": [
+    "다음 초기화",
+    "Next reset",
+    "次のリセット"
+  ],
+  "slime.resetShort": [
+    "초기화",
+    "Reset",
+    "リセット"
+  ],
+  "slime.paceLabel": [
+    "이 속도라면",
+    "At this pace",
+    "このペースなら"
+  ],
+  "slime.pace": [
+    "소진 예상",
+    "Runs out",
+    "使い切り"
+  ],
+  "slime.paceFmt": [
+    "%@에 소진",
+    "Out at %@",
+    "%@に使い切り"
+  ],
+  "slime.paceOk": [
+    "여유 있음",
+    "On track",
+    "余裕あり"
+  ],
+  "slime.tokens": [
+    "오늘 토큰",
+    "Tokens today",
+    "今日のトークン"
+  ],
+  "slime.tokensYesterdayFmt": [
+    "어제 %@",
+    "Yesterday %@",
+    "昨日 %@"
+  ],
+  "slime.tokensOff": [
+    "기록 꺼짐",
+    "Logs off",
+    "記録オフ"
+  ],
+  "slime.noData": [
+    "아직 없음",
+    "No data yet",
+    "まだありません"
+  ],
+  "slime.day": [
+    "일",
+    "d",
+    "日"
+  ],
+  "set.find": [
+    "설정 찾기",
+    "Find a setting",
+    "設定を検索"
+  ],
+  "set.noResults": [
+    "맞는 설정이 없습니다",
+    "No matching settings",
+    "一致する設定がありません"
+  ],
+  "set.group.slime": [
+    "솟는 상자",
+    "Rising box",
+    "立ち上がるボックス"
+  ],
+  "set.group.line": [
+    "테두리 선",
+    "Border lines",
+    "画面の枠線"
+  ],
+  "set.visible": [
+    "화면에 보이는 것",
+    "Show on screen",
+    "画面に表示するもの"
+  ],
+  "set.mode.box": [
+    "상자만",
+    "Box only",
+    "ボックスのみ"
+  ],
+  "set.mode.both": [
+    "둘 다",
+    "Both",
+    "両方"
+  ],
+  "set.mode.line": [
+    "선만",
+    "Lines only",
+    "線のみ"
+  ],
+  "set.version": [
+    "버전과 업데이트",
+    "Version and updates",
+    "バージョンと更新"
+  ],
+  "set.delete": [
+    "삭제",
+    "Delete",
+    "削除"
+  ],
+  "set.page.line": [
+    "선 모양",
+    "Line appearance",
+    "線の見た目"
+  ],
+  "set.desc.line": [
+    "2.3의 테두리 선을 이어 씁니다",
+    "Continue using the 2.3 border lines",
+    "2.3の枠線を引き続き使います"
+  ],
+  "set.page.lineLayout": [
+    "선 배치",
+    "Line placement",
+    "線の配置"
+  ],
+  "set.desc.lineLayout": [
+    "화면마다 따로 저장됩니다",
+    "Saved separately for each display",
+    "画面ごとに保存されます"
+  ],
+  "set.page.accounts": [
+    "계정",
+    "Accounts",
+    "アカウント"
+  ],
+  "set.desc.accounts": [
+    "AI마다 최대 5개 계정을 연결합니다",
+    "Connect up to five accounts for each AI",
+    "AIごとに最大5つのアカウントを接続します"
+  ],
+  "set.page.items": [
+    "세부 항목",
+    "Details",
+    "詳細項目"
+  ],
+  "set.desc.items": [
+    "한도마다 어디에 보일지 고릅니다",
+    "Choose where each limit appears",
+    "各上限を表示する場所を選びます"
+  ],
+  "set.page.menubar": [
+    "메뉴바",
+    "Menu bar",
+    "メニューバー"
+  ],
+  "set.desc.menubar": [
+    "아이콘에 보일 내용과 정보 카드",
+    "What the icon shows and the information card",
+    "アイコンに表示する内容と情報カード"
+  ],
+  "set.page.saved": [
+    "저장한 설정",
+    "Saved settings",
+    "保存した設定"
+  ],
+  "set.desc.saved": [
+    "지금 설정을 저장하고 다시 불러옵니다",
+    "Save your settings and load them again",
+    "現在の設定を保存して読み込みます"
+  ],
+  "set.page.export": [
+    "내보내기",
+    "Export",
+    "書き出し"
+  ],
+  "set.desc.export": [
+    "사용 기록을 CSV와 JSON으로 저장합니다",
+    "Save usage history as CSV and JSON",
+    "使用履歴をCSVとJSONで保存します"
+  ],
+  "set.page.general": [
+    "일반",
+    "General",
+    "一般"
+  ],
+  "set.item": [
+    "항목",
+    "Item",
+    "項目"
+  ],
+  "set.localMissing": [
+    "기록 파일을 찾지 못했습니다",
+    "No log files found",
+    "ログファイルが見つかりません"
+  ],
+  "sl.001": [
+    "한 벌을 고르면 모양, 색, 배치가 한꺼번에 바뀝니다. 자세한 값은 왼쪽 목록에서 다듬습니다",
+    "A set changes shape, colors and layout at once. Fine-tune values from the list on the left",
+    "セットを選ぶと形、色、配置がまとめて変わります。詳しい値は左のリストで調整します"
+  ],
+  "sl.003": [
+    "마우스로 열기",
+    "Open with mouse",
+    "マウスで開く"
+  ],
+  "sl.004": [
+    "가장자리에 마우스를 대면",
+    "When the pointer reaches an edge",
+    "画面端にマウスを合わせたら"
+  ],
+  "sl.005": [
+    "바로 열기",
+    "Open immediately",
+    "すぐに開く"
+  ],
+  "sl.006": [
+    "돌기를 눌러 열기",
+    "Click the tab to open",
+    "突起をクリックして開く"
+  ],
+  "sl.007": [
+    "키를 누른 채일 때만",
+    "Only while holding a key",
+    "キーを押しているときだけ"
+  ],
+  "sl.008": [
+    "열지 않기",
+    "Do not open",
+    "開かない"
+  ],
+  "sl.009": [
+    "누르고 있을 키",
+    "Key to hold",
+    "押し続けるキー"
+  ],
+  "sl.010": [
+    "이 키를 누른 채 가장자리에 대야 상자가 솟습니다",
+    "Hold this key at an edge to open the box",
+    "このキーを押しながら画面端に合わせると上がります"
+  ],
+  "sl.011": [
+    "⌥ Option (Alt)",
+    "⌥ Option (Alt)",
+    "⌥ Option (Alt)"
+  ],
+  "sl.012": [
+    "⌃ Control",
+    "⌃ Control",
+    "⌃ Control"
+  ],
+  "sl.013": [
+    "⌘ Command (Win)",
+    "⌘ Command (Win)",
+    "⌘ Command (Win)"
+  ],
+  "sl.014": [
+    "⇧ Shift",
+    "⇧ Shift",
+    "⇧ Shift"
+  ],
+  "sl.015": [
+    "열리기까지",
+    "Open delay",
+    "開くまで"
+  ],
+  "sl.016": [
+    "스쳐 지나갈 때 열리지 않게 기다리는 시간",
+    "Wait before opening when the pointer passes by",
+    "通り過ぎたときに開かないように待つ時間"
+  ],
+  "sl.017": [
+    "가장자리를 따라 이동",
+    "Follow the edge",
+    "画面端に沿って移動"
+  ],
+  "sl.018": [
+    "마우스가 상자 끝을 넘어가면 따라갑니다. 상자 위에서는 멈춰 있어 누르기 쉽습니다",
+    "Follows when the pointer passes the box end. Stays still over the box for easy clicking",
+    "マウスが端を越えると追従します。上では止まるのでクリックしやすくなります"
+  ],
+  "sl.019": [
+    "단축키로 열기",
+    "Open with shortcut",
+    "ショートカットで開く"
+  ],
+  "sl.020": [
+    "단축키 사용",
+    "Use shortcut",
+    "ショートカットを使う"
+  ],
+  "sl.021": [
+    "한 번 누르면 열리고 다시 누르면 닫힙니다",
+    "Press once to open, again to close",
+    "一度押すと開き、もう一度押すと閉じます"
+  ],
+  "sl.022": [
+    "단축키",
+    "Shortcut",
+    "ショートカット"
+  ],
+  "sl.023": [
+    "⌃ ⌥ U",
+    "⌃ ⌥ U",
+    "⌃ ⌥ U"
+  ],
+  "sl.024": [
+    "⌥ Space",
+    "⌥ Space",
+    "⌥ Space"
+  ],
+  "sl.025": [
+    "⌃ `",
+    "⌃ `",
+    "⌃ `"
+  ],
+  "sl.026": [
+    "열리는 곳",
+    "Open location",
+    "開く場所"
+  ],
+  "sl.027": [
+    "정한 자리",
+    "Fixed location",
+    "指定した場所"
+  ],
+  "sl.028": [
+    "마우스 옆",
+    "Beside pointer",
+    "マウスの横"
+  ],
+  "sl.029": [
+    "가까운 가장자리",
+    "Nearest edge",
+    "最寄りの画面端"
+  ],
+  "sl.030": [
+    "왼쪽 위 꼭짓점",
+    "Top left corner",
+    "左上の角"
+  ],
+  "sl.031": [
+    "오른쪽 위 꼭짓점",
+    "Top right corner",
+    "右上の角"
+  ],
+  "sl.032": [
+    "왼쪽 아래 꼭짓점",
+    "Bottom left corner",
+    "左下の角"
+  ],
+  "sl.033": [
+    "오른쪽 아래 꼭짓점",
+    "Bottom right corner",
+    "右下の角"
+  ],
+  "sl.034": [
+    "가장자리 안에서의 위치",
+    "Position along edge",
+    "画面端内の位置"
+  ],
+  "sl.035": [
+    "왼쪽·위 0%, 오른쪽·아래 100%",
+    "Left or top 0%, right or bottom 100%",
+    "左・上が0%、右・下が100%"
+  ],
+  "sl.036": [
+    "닫기",
+    "Close",
+    "閉じる"
+  ],
+  "sl.040": [
+    "닫히기까지",
+    "Close delay",
+    "閉じるまで"
+  ],
+  "sl.040h": [
+    "상자를 벗어난 뒤 이만큼 기다렸다가 닫습니다. 단축키로 열면 적어도 4초 보이고, 마우스를 8초 동안 움직이지 않아도 닫힙니다",
+    "How long the box stays after the pointer leaves. Opened by shortcut, it stays at least 4 seconds. It also closes after 8 seconds without pointer movement",
+    "ボックスから離れた後、この時間だけ待って閉じます。ショートカットで開くと少なくとも4秒表示し、マウスを8秒動かさない場合も閉じます"
+  ],
+  "set.sec": [
+    "초",
+    "s",
+    "秒"
+  ],
+  "sl.041": [
+    "Esc로 닫기",
+    "Close with Esc",
+    "Escで閉じる"
+  ],
+  "sl.042": [
+    "마우스로 연 상자도 닫힙니다",
+    "Also closes boxes opened with the mouse",
+    "マウスで開いた場合も閉じます"
+  ],
+  "sl.043": [
+    "Delete·Backspace로 닫기",
+    "Close with Delete or Backspace",
+    "Delete・Backspaceで閉じる"
+  ],
+  "sl.044": [
+    "글을 쓰는 동안 자주 닫히면 끄세요",
+    "Turn off if it closes often while typing",
+    "入力中によく閉じる場合はオフにしてください"
+  ],
+  "sl.045": [
+    "열지 않을 때",
+    "Do not open when",
+    "開かないとき"
+  ],
+  "sl.046": [
+    "창을 끌고 있을 때",
+    "Dragging a window",
+    "ウインドウをドラッグ中"
+  ],
+  "sl.047": [
+    "전체 화면 앱을 쓸 때",
+    "Using a full-screen app",
+    "フルスクリーンアプリの使用中"
+  ],
+  "sl.048": [
+    "메뉴나 Dock 팝업이 열려 있을 때",
+    "A menu or Dock popup is open",
+    "メニューやDockのポップアップが開いているとき"
+  ],
+  "sl.051": [
+    "솟는 자리",
+    "Open locations",
+    "上がる場所"
+  ],
+  "sl.052": [
+    "마우스를 댄 곳을 고르면 그 지점을 가운데로 솟습니다",
+    "Center the box on the point where the pointer touches the edge",
+    "マウスを合わせた場所を選ぶと、その位置を中心に上がります"
+  ],
+  "sl.053": [
+    "마우스를 댄 곳",
+    "Pointer location",
+    "マウスを合わせた場所"
+  ],
+  "sl.054": [
+    "정한 곳",
+    "Fixed point",
+    "指定した位置"
+  ],
+  "sl.055": [
+    "정한 위치",
+    "Fixed position",
+    "指定した位置"
+  ],
+  "sl.056": [
+    "꼭짓점으로 보는 거리",
+    "Corner distance",
+    "角とみなす距離"
+  ],
+  "sl.057": [
+    "화면 꼭짓점에서 이 거리 안이면 꼭짓점 상자로 바뀝니다",
+    "Within this distance from a screen corner, use a corner box",
+    "画面の角からこの距離以内では角のボックスになります"
+  ],
+  "sl.058": [
+    "꼭짓점 상자 모양",
+    "Corner box shape",
+    "角のボックスの形"
+  ],
+  "sl.059": [
+    "카메라 영역",
+    "Camera area",
+    "カメラ領域"
+  ],
+  "sl.060": [
+    "노치 자리와 겹치면",
+    "When overlapping the notch",
+    "ノッチの位置と重なったら"
+  ],
+  "sl.061": [
+    "옆으로 비키기",
+    "Move aside",
+    "横に避ける"
+  ],
+  "sl.062": [
+    "띄우지 않기",
+    "Do not show",
+    "表示しない"
+  ],
+  "sl.063": [
+    "감싸서 솟기",
+    "Wrap around",
+    "包んで上がる"
+  ],
+  "sl.064": [
+    "노치 둘레 여유",
+    "Notch clearance",
+    "ノッチ周囲の余白"
+  ],
+  "sl.065": [
+    "노치 앱이 넓게 펼쳐지면 그만큼 키우세요. 화면에 점선으로 보입니다",
+    "Increase for an expanded notch app. Shown as a dashed line on screen",
+    "ノッチアプリが広がる分だけ増やしてください。画面に点線で表示されます"
+  ],
+  "sl.066": [
+    "다이나믹 아일랜드와 겹치면",
+    "When overlapping Dynamic Island",
+    "ダイナミックアイランドと重なったら"
+  ],
+  "sl.067": [
+    "삼켜서 솟기",
+    "Enclose and rise",
+    "取り込んで上がる"
+  ],
+  "sl.068": [
+    "화면 위쪽 모서리와",
+    "At the top screen edge",
+    "画面上部の端と"
+  ],
+  "sl.069": [
+    "붙이기",
+    "Attach",
+    "接続する"
+  ],
+  "sl.070": [
+    "띄우기",
+    "Float",
+    "離す"
+  ],
+  "sl.071": [
+    "아일랜드 폭",
+    "Island width",
+    "アイランドの幅"
+  ],
+  "sl.072": [
+    "자동으로 읽은 값이 맞지 않을 때만 바꿉니다",
+    "Adjust only if the detected value is incorrect",
+    "自動検出値が合わない場合だけ変更します"
+  ],
+  "sl.073": [
+    "아일랜드 높이",
+    "Island height",
+    "アイランドの高さ"
+  ],
+  "sl.074": [
+    "Dock과 작업 표시줄",
+    "Dock and taskbar",
+    "Dockとタスクバー"
+  ],
+  "sl.075": [
+    "상자 모양",
+    "Box appearance",
+    "ボックスの外観"
+  ],
+  "sl.076": [
+    "바꾸면 열려 있는 상자에 바로 반영됩니다",
+    "Changes apply immediately to the open box",
+    "変更は開いているボックスにすぐ反映されます"
+  ],
+  "sl.077": [
+    "배경",
+    "Background",
+    "背景"
+  ],
+  "sl.078": [
+    "유리 밝기",
+    "Glass brightness",
+    "ガラスの明るさ"
+  ],
+  "sl.079": [
+    "기기 테마에 맞춤",
+    "Match device theme",
+    "デバイスのテーマに合わせる"
+  ],
+  "sl.080": [
+    "어둡게",
+    "Dark",
+    "暗く"
+  ],
+  "sl.081": [
+    "밝게",
+    "Light",
+    "明るく"
+  ],
+  "sl.082": [
+    "투명도",
+    "Transparency",
+    "透明度"
+  ],
+  "sl.083": [
+    "올릴수록 뒤가 더 비칩니다. 0%가 재질마다 가장 진한 상태입니다. 어두운 유리는 끝까지 올리면 독과 같아집니다",
+    "Higher values show more of the background. 0% is the most opaque for each material. At the maximum, dark glass matches the Dock",
+    "上げるほど背景が透けます。0%が各素材で最も濃い状態です。暗いガラスは最大にするとDockと同じになります"
+  ],
+  "sl.084": [
+    "비치는 배경 흐리게",
+    "Blur background",
+    "透ける背景をぼかす"
+  ],
+  "sl.085": [
+    "투명도를 올려도 글자가 잘 읽힙니다",
+    "Keeps text readable with more transparency",
+    "透明度を上げても文字が読みやすくなります"
+  ],
+  "sl.086": [
+    "모서리를 기기에 맞추기",
+    "Match device corners",
+    "角をデバイスに合わせる"
+  ],
+  "sl.087": [
+    "이 기기의 창 모서리와 같은 둥글기를 씁니다",
+    "Use the same corner radius as this device's windows",
+    "このデバイスのウインドウと同じ丸みを使います"
+  ],
+  "sl.088": [
+    "모서리 둥글기",
+    "Corner radius",
+    "角の丸み"
+  ],
+  "sl.089": [
+    "솟는 자락",
+    "Edge flare",
+    "上がる裾"
+  ],
+  "sl.090": [
+    "화면 가장자리와 이어지는 곡선의 크기",
+    "Size of the curve joining the screen edge",
+    "画面端につながる曲線の大きさ"
+  ],
+  "sl.091": [
+    "움직임",
+    "Motion",
+    "動き"
+  ],
+  "sl.092": [
+    "출렁임",
+    "Bounce",
+    "揺れ"
+  ],
+  "sl.093": [
+    "0이면 출렁이지 않고 매끈하게 열립니다",
+    "At 0, opens smoothly without bouncing",
+    "0なら揺れずに滑らかに開きます"
+  ],
+  "sl.094": [
+    "윗줄 단추 보이기",
+    "Show header buttons",
+    "上部ボタンを表示"
+  ],
+  "sl.095": [
+    "한눈에·자세히 전환, 설정, 닫기",
+    "Glance and detail switch, settings, close",
+    "一覧・詳細の切り替え、設定、閉じる"
+  ],
+  "sl.096": [
+    "고리",
+    "Rings",
+    "リング"
+  ],
+  "sl.098": [
+    "크기",
+    "Size",
+    "サイズ"
+  ],
+  "sl.099": [
+    "고리를 줄이면 상자도 함께 작아집니다",
+    "Smaller rings also make the box smaller",
+    "リングを小さくするとボックスも小さくなります"
+  ],
+  "sl.100": [
+    "담을 한도",
+    "Limits to show",
+    "表示する上限"
+  ],
+  "sl.101": [
+    "둘 다",
+    "Both",
+    "両方"
+  ],
+  "sl.102": [
+    "모델별까지",
+    "Include model limits",
+    "モデル別も"
+  ],
+  "sl.103": [
+    "메인 고리",
+    "Main ring",
+    "メインリング"
+  ],
+  "sl.104": [
+    "가운데 숫자도 이 한도를 따릅니다",
+    "The center number follows this limit too",
+    "中央の数字もこの上限に従います"
+  ],
+  "sl.106": [
+    "남은 양",
+    "Remaining",
+    "残り"
+  ],
+  "sl.107": [
+    "쓴 양",
+    "Used",
+    "使用量"
+  ],
+  "sl.108": [
+    "고르게 쓸 때의 지점 표시",
+    "Show even-usage marker",
+    "均等に使う場合の位置を表示"
+  ],
+  "sl.109": [
+    "눈금보다 많이 남았으면 여유가 있습니다",
+    "More remaining than the marker means room to spare",
+    "目盛りより多く残っていれば余裕があります"
+  ],
+  "sl.110": [
+    "겹치는 방법",
+    "Overlap",
+    "重なり方"
+  ],
+  "sl.111": [
+    "고리 사이",
+    "Between rings",
+    "リングの間"
+  ],
+  "sl.112": [
+    "포개기",
+    "Overlay",
+    "重ねる"
+  ],
+  "sl.113": [
+    "메인 고리의 자리",
+    "Main ring position",
+    "メインリングの位置"
+  ],
+  "sl.114": [
+    "바깥쪽",
+    "Outside",
+    "外側"
+  ],
+  "sl.115": [
+    "안쪽",
+    "Inside",
+    "内側"
+  ],
+  "sl.116": [
+    "보조 고리 두께",
+    "Secondary ring thickness",
+    "補助リングの太さ"
+  ],
+  "sl.117": [
+    "메인 고리에 견준 비율",
+    "Relative to the main ring",
+    "メインリングに対する比率"
+  ],
+  "sl.118": [
+    "모양",
+    "Shape",
+    "形"
+  ],
+  "sl.119": [
+    "형태",
+    "Form",
+    "形状"
+  ],
+  "sl.120": [
+    "동그라미",
+    "Circle",
+    "円"
+  ],
+  "sl.121": [
+    "계기판",
+    "Gauge",
+    "計器"
+  ],
+  "sl.122": [
+    "토막",
+    "Segments",
+    "区切り"
+  ],
+  "sl.123": [
+    "메인 고리 두께",
+    "Main ring thickness",
+    "メインリングの太さ"
+  ],
+  "sl.124": [
+    "끝 모양",
+    "End caps",
+    "端の形"
+  ],
+  "sl.125": [
+    "둥글게",
+    "Rounded",
+    "丸く"
+  ],
+  "sl.126": [
+    "반듯하게",
+    "Flat",
+    "平らに"
+  ],
+  "sl.127": [
+    "도는 방향",
+    "Direction",
+    "回る方向"
+  ],
+  "sl.128": [
+    "시계 방향",
+    "Clockwise",
+    "時計回り"
+  ],
+  "sl.129": [
+    "반대 방향",
+    "Counterclockwise",
+    "反時計回り"
+  ],
+  "sl.130": [
+    "빈 구간 흐리게 보이기",
+    "Show faint empty track",
+    "空き部分を薄く表示"
+  ],
+  "sl.131": [
+    "색",
+    "Color",
+    "色"
+  ],
+  "sl.132": [
+    "메인 색을 정하는 방법",
+    "Main color source",
+    "メイン色の決め方"
+  ],
+  "sl.133": [
+    "한 가지 색",
+    "One color",
+    "単色"
+  ],
+  "sl.134": [
+    "AI마다 다르게",
+    "Different for each AI",
+    "AIごとに別の色"
+  ],
+  "sl.135": [
+    "보조 고리 색",
+    "Secondary ring color",
+    "補助リングの色"
+  ],
+  "sl.136": [
+    "메인 색에서 자동으로 만들거나 직접 고릅니다",
+    "Generate from the main color or choose manually",
+    "メイン色から自動生成するか直接選びます"
+  ],
+  "sl.137": [
+    "연하게",
+    "Lighter",
+    "薄く"
+  ],
+  "sl.138": [
+    "진하게",
+    "Darker",
+    "濃く"
+  ],
+  "sl.139": [
+    "같은 색",
+    "Same color",
+    "同じ色"
+  ],
+  "sl.140": [
+    "직접",
+    "Custom",
+    "直接"
+  ],
+  "sl.141": [
+    "메인과의 차이",
+    "Difference from main",
+    "メインとの差"
+  ],
+  "sl.142": [
+    "보조 고리 색 직접 고르기",
+    "Choose secondary colors",
+    "補助リングの色を直接選ぶ"
+  ],
+  "sl.143": [
+    "첫째",
+    "First",
+    "1つ目"
+  ],
+  "sl.144": [
+    "둘째",
+    "Second",
+    "2つ目"
+  ],
+  "sl.145": [
+    "한도가 가까울 때",
+    "Near the limit",
+    "上限が近いとき"
+  ],
+  "sl.146": [
+    "색으로 알리기",
+    "Indicate with color",
+    "色で知らせる"
+  ],
+  "sl.147": [
+    "쓴 양이 기준을 넘으면 고리 색을 바꿉니다",
+    "Change ring color when usage exceeds the threshold",
+    "使用量が基準を超えるとリングの色を変えます"
+  ],
+  "sl.148": [
+    "알림 색",
+    "Warning colors",
+    "通知の色"
+  ],
+  "sl.149": [
+    "75%부터",
+    "From 75%",
+    "75%から"
+  ],
+  "sl.150": [
+    "90%부터",
+    "From 90%",
+    "90%から"
+  ],
+  "sl.151": [
+    "보조 고리에도 적용",
+    "Apply to secondary rings too",
+    "補助リングにも適用"
+  ],
+  "sl.152": [
+    "글자",
+    "Text",
+    "文字"
+  ],
+  "sl.153": [
+    "가운데 글자",
+    "Center text",
+    "中央の文字"
+  ],
+  "sl.154": [
+    "숫자",
+    "Number",
+    "数字"
+  ],
+  "sl.155": [
+    "초기화까지",
+    "Until reset",
+    "リセットまで"
+  ],
+  "sl.156": [
+    "고리 아래 글자",
+    "Text below ring",
+    "リングの下の文字"
+  ],
+  "sl.157": [
+    "마우스를 올리면 나머지가 보입니다",
+    "Hover to see the rest",
+    "マウスを合わせると残りが見えます"
+  ],
+  "sl.158": [
+    "이름",
+    "Name",
+    "名前"
+  ],
+  "sl.159": [
+    "정보와 배치",
+    "Information and layout",
+    "情報と配置"
+  ],
+  "sl.160": [
+    "상자에 무엇을 보일지, 어디에 놓을지 고릅니다. 자리마다 따로 저장됩니다",
+    "Choose what to show and where. Saved separately for each location",
+    "表示する情報と配置を選びます。場所ごとに保存されます"
+  ],
+  "sl.161": [
+    "보일 정보",
+    "Visible information",
+    "表示する情報"
+  ],
+  "sl.162": [
+    "바로 쓰는 배치",
+    "Ready-to-use layouts",
+    "すぐ使える配置"
+  ],
+  "sl.163": [
+    "AI마다 다른 색 고리와 검은 상자",
+    "A ring color for each AI on a black box",
+    "AIごとに色の違うリングと黒いボックス"
+  ],
+  "sl.164": [
+    "기존 테두리 선",
+    "Classic border lines",
+    "従来の枠線"
+  ],
+  "sl.165": [
+    "2.3에서 쓰던 모습 그대로",
+    "The same appearance as 2.3",
+    "2.3と同じ見た目"
+  ],
+  "sl.166": [
+    "선과 상자",
+    "Lines and box",
+    "線とボックス"
+  ],
+  "sl.167": [
+    "선은 늘 보이고 상자는 댈 때",
+    "Lines stay visible; the box opens on hover",
+    "線は常時表示、ボックスはマウスを合わせたとき"
+  ],
+  "sl.168": [
+    "눌러서 열기",
+    "Click to open",
+    "クリックして開く"
+  ],
+  "sl.169": [
+    "실수로 열리지 않게",
+    "Prevent accidental opening",
+    "誤って開くのを防ぐ"
+  ],
+  "sl.170": [
+    "고리만, 가장 작은 상자",
+    "Rings only, the smallest box",
+    "リングだけの最小ボックス"
+  ],
+  "sl.171": [
+    "어두운 유리",
+    "Dark glass",
+    "暗いガラス"
+  ],
+  "sl.172": [
+    "뒤가 비치는 하늘색",
+    "Translucent sky blue",
+    "背景が透ける空色"
+  ],
+  "sl.173": [
+    "말랑하게",
+    "Soft",
+    "柔らかく"
+  ],
+  "sl.174": [
+    "크게 출렁이는 분홍",
+    "Pink with a large bounce",
+    "大きく揺れるピンク"
+  ],
+  "sl.175": [
+    "자동차 계기판처럼",
+    "Like a car dashboard",
+    "車の計器のように"
+  ],
+  "sl.176": [
+    "한도 관리",
+    "Limit management",
+    "上限管理"
+  ],
+  "sl.177": [
+    "속도 눈금과 초기화 시각",
+    "Pace marker and reset time",
+    "ペース目盛りとリセット時刻"
+  ],
+  "sl.178": [
+    "첫 계정 집중",
+    "First account focus",
+    "最初のアカウントに集中"
+  ],
+  "sl.179": [
+    "첫 번째 계정을 크게, 세 겹으로",
+    "Enlarge the first account with three rings",
+    "最初のアカウントを大きく、三重に"
+  ],
+  "sl.180": [
+    "모두 보기",
+    "Show all",
+    "すべて表示"
+  ],
+  "sl.181": [
+    "정보를 빠짐없이",
+    "All information included",
+    "情報を漏れなく"
+  ],
+  "sl.182": [
+    "맑은 유리",
+    "Clear glass",
+    "明るいガラス"
+  ],
+  "sl.183": [
+    "밝은 유리에 검은 글자",
+    "Black text on light glass",
+    "明るいガラスに黒い文字"
+  ],
+  "sl.184": [
+    "메뉴바처럼",
+    "Like the menu bar",
+    "メニューバーのように"
+  ],
+  "sl.185": [
+    "메뉴바·작업 표시줄과 같은 색",
+    "Same color as menu bar or taskbar",
+    "メニューバー・タスクバーと同じ色"
+  ],
+  "sl.186": [
+    "마우스 옆에",
+    "Beside the pointer",
+    "マウスの横に"
+  ],
+  "sl.187": [
+    "단축키로 띄우는 유리 상자",
+    "Glass box opened with a shortcut",
+    "ショートカットで開くガラスのボックス"
+  ],
+  "sl.188": [
+    "키 누르고 대기",
+    "Hold a key and hover",
+    "キーを押して合わせる"
+  ],
+  "sl.189": [
+    "⌥를 누른 채 댈 때만",
+    "Only while holding ⌥ and hovering",
+    "⌥を押して合わせたときだけ"
+  ],
+  "sl.190": [
+    "색약 배려",
+    "Color vision friendly",
+    "色覚に配慮"
+  ],
+  "sl.191": [
+    "색 대신 토막과 숫자로도 구분",
+    "Distinguish by segments and numbers as well as color",
+    "色だけでなく区切りと数字でも区別"
+  ],
+  "sl.192": [
+    "슬라임 상자",
+    "Slime box",
+    "スライムボックス"
+  ],
+  "sl.193": [
+    "대면 바로 솟습니다",
+    "Rises immediately on hover",
+    "合わせるとすぐ上がります"
+  ],
+  "sl.194": [
+    "누르는 슬라임 상자",
+    "Clickable slime box",
+    "押すスライムボックス"
+  ],
+  "sl.195": [
+    "돌기를 눌러야 열립니다",
+    "Opens only when the tab is clicked",
+    "突起を押すと開きます"
+  ],
+  "sl.196": [
+    "키를 누른 채 대기",
+    "Hold a key and wait",
+    "キーを押して待つ"
+  ],
+  "sl.197": [
+    "⌥를 누르고 대야 솟습니다",
+    "Hold ⌥ and hover to open",
+    "⌥を押して合わせると上がります"
+  ],
+  "sl.198": [
+    "단축키만",
+    "Shortcut only",
+    "ショートカットのみ"
+  ],
+  "sl.199": [
+    "정한 자리에서 솟습니다",
+    "Rises at a fixed location",
+    "指定した場所から上がります"
+  ],
+  "sl.200": [
+    "마우스 옆 상자",
+    "Box beside pointer",
+    "マウス横のボックス"
+  ],
+  "sl.201": [
+    "단축키로 마우스 옆에",
+    "Open beside pointer with a shortcut",
+    "ショートカットでマウスの横に"
+  ],
+  "sl.202": [
+    "2.3과 같은 모습",
+    "Same as 2.3",
+    "2.3と同じ外観"
+  ],
+  "sl.203": [
+    "선과 상자 함께",
+    "Lines with box",
+    "線とボックスを併用"
+  ],
+  "sl.204": [
+    "선은 늘, 상자는 댈 때",
+    "Lines always, box on hover",
+    "線は常時、ボックスは合わせたとき"
+  ],
+  "sl.205": [
+    "선과 단축키",
+    "Lines with shortcut",
+    "線とショートカット"
+  ],
+  "sl.206": [
+    "선은 늘, 상자는 단축키로",
+    "Lines always, box by shortcut",
+    "線は常時、ボックスはショートカットで"
+  ],
+  "sl.207": [
+    "메인이 바깥",
+    "Main outside",
+    "メインが外側"
+  ],
+  "sl.208": [
+    "안쪽 메인",
+    "Inner main",
+    "内側メイン"
+  ],
+  "sl.209": [
+    "메인이 안쪽",
+    "Main inside",
+    "メインが内側"
+  ],
+  "sl.210": [
+    "겹친 고리",
+    "Overlaid rings",
+    "重ねたリング"
+  ],
+  "sl.211": [
+    "한 줄에 포개기",
+    "Overlay on one track",
+    "1本の線に重ねる"
+  ],
+  "sl.212": [
+    "붙인 고리",
+    "Touching rings",
+    "接したリング"
+  ],
+  "sl.213": [
+    "틈 없이 나란히",
+    "Side by side, no gap",
+    "隙間なく並べる"
+  ],
+  "sl.214": [
+    "얇은 두 줄",
+    "Two thin rings",
+    "細い二重線"
+  ],
+  "sl.215": [
+    "가볍게 보기",
+    "A lighter look",
+    "軽やかに表示"
+  ],
+  "sl.216": [
+    "굵은 한 줄",
+    "One thick ring",
+    "太い1本線"
+  ],
+  "sl.217": [
+    "5시간만",
+    "5-hour only",
+    "5時間のみ"
+  ],
+  "sl.218": [
+    "주간 먼저",
+    "Weekly first",
+    "週間を優先"
+  ],
+  "sl.219": [
+    "주간이 메인",
+    "Weekly as main",
+    "週間がメイン"
+  ],
+  "sl.220": [
+    "주간만",
+    "Weekly only",
+    "週間のみ"
+  ],
+  "sl.221": [
+    "한 줄로 단순하게",
+    "Keep it simple with one ring",
+    "1本でシンプルに"
+  ],
+  "sl.222": [
+    "세 겹",
+    "Three rings",
+    "三重"
+  ],
+  "sl.223": [
+    "모델별 한도까지",
+    "Include per-model limits",
+    "モデル別の上限まで"
+  ],
+  "sl.224": [
+    "세 겹 붙임",
+    "Three touching rings",
+    "接した三重リング"
+  ],
+  "sl.225": [
+    "아래가 열린 모양",
+    "Open at the bottom",
+    "下が開いた形"
+  ],
+  "sl.226": [
+    "열두 칸으로 나눔",
+    "Twelve segments",
+    "12区切り"
+  ],
+  "sl.227": [
+    "시간 먼저",
+    "Time first",
+    "時間を優先"
+  ],
+  "sl.228": [
+    "가운데에 초기화까지",
+    "Time to reset in the center",
+    "中央にリセットまで"
+  ],
+  "sl.229": [
+    "속도 눈금",
+    "Pace marker",
+    "ペース目盛り"
+  ],
+  "sl.230": [
+    "고르게 쓸 때의 지점",
+    "Even-usage point",
+    "均等に使う場合の位置"
+  ],
+  "sl.231": [
+    "빈 구간 없이",
+    "No empty track",
+    "空き部分なし"
+  ],
+  "sl.232": [
+    "남은 만큼만 그리기",
+    "Draw only the remaining amount",
+    "残りの分だけ描画"
+  ],
+  "sl.233": [
+    "반듯한 끝",
+    "Flat ends",
+    "平らな端"
+  ],
+  "sl.234": [
+    "끝을 자른 모양",
+    "Straight-cut ends",
+    "切り揃えた端"
+  ],
+  "sl.235": [
+    "흰색",
+    "White",
+    "白"
+  ],
+  "sl.236": [
+    "가장 차분함",
+    "Most subdued",
+    "最も落ち着いた色"
+  ],
+  "sl.237": [
+    "청록",
+    "Teal",
+    "青緑"
+  ],
+  "sl.238": [
+    "보조는 연하게",
+    "Lighter secondary rings",
+    "補助は薄く"
+  ],
+  "sl.239": [
+    "파랑",
+    "Blue",
+    "青"
+  ],
+  "sl.240": [
+    "초록",
+    "Green",
+    "緑"
+  ],
+  "sl.241": [
+    "하늘",
+    "Sky",
+    "空色"
+  ],
+  "sl.242": [
+    "보조는 진하게",
+    "Darker secondary rings",
+    "補助は濃く"
+  ],
+  "sl.243": [
+    "연두",
+    "Lime",
+    "黄緑"
+  ],
+  "sl.244": [
+    "분홍",
+    "Pink",
+    "ピンク"
+  ],
+  "sl.245": [
+    "연보라",
+    "Lavender",
+    "薄紫"
+  ],
+  "sl.246": [
+    "산호",
+    "Coral",
+    "コーラル"
+  ],
+  "sl.247": [
+    "모래",
+    "Sand",
+    "砂色"
+  ],
+  "sl.248": [
+    "같은 흰색",
+    "Uniform white",
+    "同じ白"
+  ],
+  "sl.249": [
+    "보조도 같은 색",
+    "Secondary rings in the same color",
+    "補助も同じ色"
+  ],
+  "sl.250": [
+    "청록과 파랑",
+    "Teal and blue",
+    "青緑と青"
+  ],
+  "sl.251": [
+    "고리마다 다른 색",
+    "A different color for each ring",
+    "リングごとに違う色"
+  ],
+  "sl.252": [
+    "하늘과 분홍",
+    "Sky and pink",
+    "空色とピンク"
+  ],
+  "sl.253": [
+    "연두와 모래",
+    "Lime and sand",
+    "黄緑と砂色"
+  ],
+  "sl.254": [
+    "빨강과 초록을 피함",
+    "Avoid red and green",
+    "赤と緑を避ける"
+  ],
+  "sl.257": [
+    "검정, 살짝 출렁",
+    "Black with a slight bounce",
+    "黒、少し揺れる"
+  ],
+  "sl.258": [
+    "말랑한 슬라임",
+    "Soft slime",
+    "柔らかいスライム"
+  ],
+  "sl.259": [
+    "크게 부풀고 출렁",
+    "Expands and bounces more",
+    "大きく膨らんで揺れる"
+  ],
+  "sl.260": [
+    "차분하게",
+    "Calm",
+    "穏やかに"
+  ],
+  "sl.261": [
+    "출렁임 없이",
+    "No bounce",
+    "揺れなし"
+  ],
+  "sl.262": [
+    "반듯한 판",
+    "Flat panel",
+    "整った板"
+  ],
+  "sl.263": [
+    "각진 모서리",
+    "Angular corners",
+    "角張った隅"
+  ],
+  "sl.264": [
+    "독과 같은 유리, 흰 글자",
+    "Same glass as the Dock, white text",
+    "Dockと同じガラス、白い文字"
+  ],
+  "sl.265": [
+    "밝은 유리",
+    "Light glass",
+    "明るいガラス"
+  ],
+  "sl.266": [
+    "맥 유리, 검은 글자",
+    "Mac glass with black text",
+    "Macのガラス、黒い文字"
+  ],
+  "sl.267": [
+    "메뉴바에서 이어짐",
+    "Extend from menu bar",
+    "メニューバーからつながる"
+  ],
+  "sl.268": [
+    "메뉴바·작업 표시줄 색",
+    "Menu bar or taskbar color",
+    "メニューバー・タスクバーの色"
+  ],
+  "sl.269": [
+    "둥근 유리",
+    "Rounded glass",
+    "丸いガラス"
+  ],
+  "sl.270": [
+    "비치고 말랑하게",
+    "Translucent and soft",
+    "透けて柔らかく"
+  ],
+  "sl.271": [
+    "고리, 추이, 단추",
+    "Rings, trend, and buttons",
+    "リング、推移、ボタン"
+  ],
+  "sl.272": [
+    "고리만",
+    "Rings only",
+    "リングのみ"
+  ],
+  "sl.273": [
+    "가장 작은 상자",
+    "Smallest box",
+    "最小のボックス"
+  ],
+  "sl.274": [
+    "고리와 단추",
+    "Rings and buttons",
+    "リングとボタン"
+  ],
+  "sl.275": [
+    "새로고침과 설정까지",
+    "Include refresh and settings",
+    "更新と設定も"
+  ],
+  "sl.276": [
+    "초기화 중심",
+    "Reset focused",
+    "リセット中心"
+  ],
+  "sl.277": [
+    "언제 풀리는지 먼저",
+    "See when limits reset first",
+    "いつ解除されるかを優先"
+  ],
+  "sl.278": [
+    "집중",
+    "Focus",
+    "集中"
+  ],
+  "sl.279": [
+    "첫 번째 계정을 크게",
+    "Enlarge the first account",
+    "最初のアカウントを大きく"
+  ],
+  "sl.280": [
+    "두 개만",
+    "Just two",
+    "2つだけ"
+  ],
+  "sl.281": [
+    "앞의 두 계정",
+    "First two accounts",
+    "先頭の2アカウント"
+  ],
+  "sl.282": [
+    "기록 중심",
+    "History focused",
+    "記録中心"
+  ],
+  "sl.283": [
+    "추이와 토큰",
+    "Trend and tokens",
+    "推移とトークン"
+  ],
+  "sl.284": [
+    "모든 정보를 두 줄로",
+    "All information in two rows",
+    "すべての情報を2行に"
+  ],
+  "sl.287": [
+    "선만 보이는 상태라 상자가 나오지 않습니다",
+    "The box is hidden in lines-only mode",
+    "線のみの状態ではボックスは表示されません"
+  ],
+  "sl.288": [
+    "둘 다 보이기",
+    "Show both",
+    "両方表示"
+  ],
+  "sl.289": [
+    "가로와 세로에 함께 걸치고, 마우스를 따라 꺾이는 곳이 바뀝니다",
+    "Spans horizontal and vertical edges; the bend follows the pointer",
+    "縦横にまたがり、マウスに合わせて曲がる位置が変わります"
+  ],
+  "sl.290": [
+    "위·아래 상자와 똑같은 배치로 꼭짓점에 붙습니다",
+    "Attaches to the corner with the same layout as the top and bottom box",
+    "上下のボックスと同じ配置で角に付きます"
+  ],
+  "sl.291": [
+    "뒤로 솟기",
+    "Rise behind",
+    "背面から上がる"
+  ],
+  "sl.292": [
+    "화면 끝에서 솟아 Dock 뒤를 채우고, 정보는 Dock 위쪽에만 보입니다",
+    "Rises from the edge behind the Dock, with information only above the Dock",
+    "画面端からDockの背面を満たし、情報はDockの上だけに表示します"
+  ],
+  "sl.293": [
+    "바깥에 띄우기",
+    "Float outside",
+    "外側に浮かべる"
+  ],
+  "sl.294": [
+    "Dock을 피해 떨어진 상자로 뜹니다",
+    "Floats in a separate box away from the Dock",
+    "Dockを避けて離れたボックスを表示します"
+  ],
+  "sl.295": [
+    "덮고 솟기",
+    "Rise over",
+    "覆って上がる"
+  ],
+  "sl.296": [
+    "Dock을 가리고 그 자리에 정보를 보입니다",
+    "Covers the Dock and displays information there",
+    "Dockを覆い、その場所に情報を表示します"
+  ],
+  "sl.297": [
+    "Dock의 폭을 알 수 없어 Dock이 있는 변에서는 뜨지 않습니다",
+    "Dock width is unavailable, so the box will not open on its edge",
+    "Dockの幅を取得できないため、Dockがある辺では表示されません"
+  ],
+  "sl.298": [
+    "Dock 자리에서는 열리지 않습니다",
+    "Does not open at the Dock",
+    "Dockの場所では開きません"
+  ],
+  "sl.299": [
+    "화면 맨 위에서 솟습니다. 열려 있는 동안 그 자리의 메뉴바가 가려집니다",
+    "Rises from the top edge, covering that part of the menu bar while open",
+    "画面最上部から上がり、開いている間はその場所のメニューバーを覆います"
+  ],
+  "sl.300": [
+    "글자 뒤로 솟기",
+    "Rise behind text",
+    "文字の背面から上がる"
+  ],
+  "sl.301": [
+    "상자 색 그대로 화면 맨 위에서 솟습니다. 메뉴 글자는 상자 위에 남고 정보는 그 아래에 보입니다",
+    "Rises from the top edge in the box's own color. Menu text stays on top, with information below",
+    "ボックスの色のまま画面最上部から上がります。メニューの文字は上に残り、情報はその下に表示します"
+  ],
+  "sl.302": [
+    "메뉴바에서 이어지기",
+    "Extend the menu bar",
+    "メニューバーにつなげる"
+  ],
+  "sl.303": [
+    "메뉴바는 그대로 두고 그 바로 아래에서 솟습니다. 재질을 메뉴바와 같은 색으로 고르면 메뉴바가 늘어난 것처럼 보입니다",
+    "Rises from just below the menu bar, which stays as is. Choose the menu bar color material to make it look like the bar extends",
+    "メニューバーはそのままで、すぐ下から出ます。素材をメニューバーと同じ色にすると、バーが伸びたように見えます"
+  ],
+  "sl.304": [
+    "검은 슬라임",
+    "Black slime",
+    "黒いスライム"
+  ],
+  "sl.305": [
+    "투명도를 올리면 뒤가 비칩니다",
+    "Increase transparency to reveal the background",
+    "透明度を上げると背景が透けます"
+  ],
+  "sl.306": [
+    "뒤 화면이 비치는 유리에 메뉴바 색을 옅게 물들입니다",
+    "See-through glass lightly tinted with the menu bar color",
+    "背景が透けるガラスにメニューバーの色を薄くつけます"
+  ],
+  "sl.307": [
+    "유리 슬라임",
+    "Glass slime",
+    "ガラスのスライム"
+  ],
+  "sl.308": [
+    "맥의 유리 디자인. 뒤가 흐리게 비치고 가장자리가 빛납니다",
+    "Mac glass design with a blurred background and bright edges",
+    "Macのガラスデザイン。背景がぼけて透け、縁が光ります"
+  ],
+  "sl.309": [
+    "메인 고리 색",
+    "Main ring color",
+    "メインリングの色"
+  ],
+  "sl.310": [
+    "메인 고리 색 직접 고르기",
+    "Choose main ring color",
+    "メインリングの色を直接選ぶ"
+  ],
+  "sl.312": [
+    "입력 모니터링 권한이 있을 때만 동작합니다",
+    "Requires Input Monitoring permission",
+    "入力監視の権限がある場合だけ動作します"
+  ],
+  "sl.313": [
+    "한 벌",
+    "Complete set",
+    "セット"
+  ],
+  "sl.314": [
+    "여는 형태",
+    "Opening style",
+    "開く形"
+  ],
+  "sl.315": [
+    "고리 모양",
+    "Ring shape",
+    "リングの形"
+  ],
+  "sl.316": [
+    "고리 색",
+    "Ring color",
+    "リングの色"
+  ],
+  "sl.317": [
+    "상자",
+    "Box",
+    "ボックス"
+  ],
+  "sl.318": [
+    "되돌리기",
+    "Undo",
+    "元に戻す"
+  ],
+  "sl.319": [
+    "프리셋 종류",
+    "Preset category",
+    "プリセットの種類"
+  ],
+  "sl.320": [
+    "직접 고르기",
+    "Choose custom color",
+    "直接選ぶ"
+  ],
+  "sl.321": [
+    "메인",
+    "Main",
+    "メイン"
+  ],
+  "sl.322": [
+    "보조",
+    "Secondary",
+    "補助"
+  ],
+  "sl.323": [
+    "가장 바깥",
+    "Outermost",
+    "一番外側"
+  ],
+  "sl.324": [
+    "가장 안쪽",
+    "Innermost",
+    "一番内側"
+  ],
+  "sl.325": [
+    "가운데",
+    "Middle",
+    "中央"
+  ],
+  "sl.326": [
+    "모델별 한도",
+    "Model limit",
+    "モデル別の上限"
+  ],
+  "sl.327": [
+    "왼쪽 위",
+    "Top left",
+    "左上"
+  ],
+  "sl.328": [
+    "오른쪽 위",
+    "Top right",
+    "右上"
+  ],
+  "sl.329": [
+    "왼쪽 아래",
+    "Bottom left",
+    "左下"
+  ],
+  "sl.330": [
+    "오른쪽 아래",
+    "Bottom right",
+    "右下"
+  ],
+  "sl.331": [
+    "Fable 주간",
+    "Fable weekly",
+    "Fable 週間"
+  ],
+  "sl.infoPlace": [
+    "어느 자리의 상자",
+    "Box position",
+    "ボックスの位置"
+  ],
+  "sl.horizontalPlaces": [
+    "위·아래",
+    "Top / bottom",
+    "上・下"
+  ],
+  "sl.verticalPlaces": [
+    "왼쪽·오른쪽",
+    "Left / right",
+    "左・右"
+  ],
+  "sl.cornerPlaces": [
+    "꼭짓점",
+    "Corners",
+    "四隅"
+  ],
+  "sl.accountRing": [
+    "%@ 고리",
+    "%@ ring",
+    "%@のリング"
+  ],
+  "sl.usageTrend": [
+    "사용 추이",
+    "Usage trend",
+    "使用推移"
+  ],
+  "sl.toolGroup": [
+    "단추 묶음",
+    "Buttons",
+    "ボタン群"
+  ],
+  "sl.trendNote": [
+    "고른 AI의 지난 흐름",
+    "Recent trend of the selected AI",
+    "選んだAIのこれまでの推移"
+  ],
+  "sl.resetNote": [
+    "가장 먼저 풀리는 한도",
+    "The limit that resets first",
+    "最初にリセットされる上限"
+  ],
+  "sl.paceNote": [
+    "지금 속도로 다 쓰는 시각",
+    "When usage runs out at the current pace",
+    "現在のペースで使い切る時刻"
+  ],
+  "sl.tokensNote": [
+    "로컬 기록 읽기를 허락했을 때",
+    "When local log access is allowed",
+    "ローカル記録の読み取りを許可した場合"
+  ],
+  "sl.toolsNote": [
+    "자세히, 분석, 새로고침, 설정",
+    "Details, analytics, refresh, settings",
+    "詳細、分析、更新、設定"
+  ],
+  "sl.horizontal": [
+    "가로",
+    "Columns",
+    "横"
+  ],
+  "sl.vertical": [
+    "세로",
+    "Rows",
+    "縦"
+  ],
+  "sl.removeItem": [
+    "빼기",
+    "Remove",
+    "取り除く"
+  ],
+  "sl.baseLayout": [
+    "처음 배치로",
+    "Default layout",
+    "初期配置に戻す"
+  ],
+  "sl.lastItem": [
+    "상자에는 항목이 하나는 있어야 합니다",
+    "The box must contain at least one item",
+    "ボックスには項目が一つ以上必要です"
+  ],
+  "sl.layoutLimit": [
+    "더 바꿀 수 없습니다",
+    "Cannot change further",
+    "これ以上変更できません"
+  ],
+  "sl.shrinkOccupied": [
+    "놓인 항목이 있어 더 줄일 수 없습니다. 먼저 옮기거나 빼 주세요",
+    "Items prevent further shrinking. Move or remove them first",
+    "項目があるためこれ以上縮小できません。先に移動するか取り除いてください"
+  ],
+  "sl.badLayout": [
+    "이 배치 변경을 적용할 수 없습니다",
+    "Cannot apply this layout change",
+    "この配置変更を適用できません"
+  ],
+  "sl.chartTitle": [
+    "그래프와 소진 예상",
+    "Charts and run-out estimate",
+    "グラフと使い切り予測"
+  ],
+  "sl.chartAi": [
+    "자동일 때 보일 AI",
+    "AI for automatic widgets",
+    "自動のときに表示するAI"
+  ],
+  "sl.chartAiNote": [
+    "AI를 따로 정하지 않은 위젯이 보여 줍니다. 위젯의 화살표로 다른 AI도 볼 수 있고, 상자를 닫으면 되돌아옵니다",
+    "Shown by widgets without their own AI. Use the arrows to view others. It returns when the box closes",
+    "AIを個別に決めていないウィジェットが表示します。矢印で他のAIも見られ、ボックスを閉じると戻ります"
+  ],
+  "sl.chartAuto": [
+    "자동 (가장 급한 AI)",
+    "Automatic (closest to its limit)",
+    "自動(最も上限に近いAI)"
+  ],
+  "sl.chartRange": [
+    "기간",
+    "Range",
+    "期間"
+  ],
+  "sl.chart6": [
+    "6시간",
+    "6 hours",
+    "6時間"
+  ],
+  "sl.chart12": [
+    "12시간",
+    "12 hours",
+    "12時間"
+  ],
+  "sl.chart24": [
+    "24시간",
+    "24 hours",
+    "24時間"
+  ],
+  "sl.chart168": [
+    "7일",
+    "7 days",
+    "7日"
+  ],
+  "slime.chartDaysFmt": [
+    "%@일",
+    "%@ d",
+    "%@日"
+  ],
+  "sl.boardTitle": [
+    "상자 배치",
+    "Box layout",
+    "ボックスの配置"
+  ],
+  "sl.placeNote": [
+    "자리마다 배치를 따로 저장합니다",
+    "Each position keeps its own layout",
+    "位置ごとに配置を別々に保存します"
+  ],
+  "sl.boardHint": [
+    "항목을 끌면 자리가 바뀌고, 오른쪽 아래 모서리를 끌면 크기가 바뀝니다",
+    "Drag an item to move it. Drag its bottom-right corner to resize it",
+    "項目をドラッグすると位置が、右下の角をドラッグすると大きさが変わります"
+  ],
+  "sl.boardHintCorner": [
+    "항목을 끌면 순서가 바뀌고, 오른쪽 아래 모서리를 끌면 길이가 바뀝니다",
+    "Drag an item to reorder it. Drag its bottom-right corner to change its length",
+    "項目をドラッグすると順番が、右下の角をドラッグすると長さが変わります"
+  ],
+  "sl.itemSize": [
+    "항목 크기",
+    "Item size",
+    "項目の大きさ"
+  ],
+  "sl.boardPick": [
+    "위 그림에서 항목을 누르면 크기를 바꾸거나 뺄 수 있습니다",
+    "Click an item above to resize or remove it",
+    "上の図で項目を押すと、大きさの変更や削除ができます"
+  ],
+  "sl.length": [
+    "길이",
+    "Length",
+    "長さ"
+  ],
+  "sl.cells": [
+    "%@칸",
+    "%@",
+    "%@マス"
+  ],
+  "sl.fixedSize": [
+    "크기가 정해진 항목입니다",
+    "This item has a fixed size",
+    "大きさが決まっている項目です"
+  ],
+  "sl.gripTip": [
+    "끌어서 크기 바꾸기",
+    "Drag to resize",
+    "ドラッグして大きさを変更"
+  ],
+  "sl.include": [
+    "넣을 정보",
+    "Items",
+    "入れる情報"
+  ],
+  "sl.includeNote": [
+    "누르면 상자에 들어가거나 빠집니다",
+    "Click to add or remove",
+    "押すと追加・削除されます"
+  ],
+  "sl.boxCells": [
+    "상자 칸 수",
+    "Box grid",
+    "ボックスのマス数"
+  ],
+  "sl.boxCellsNote": [
+    "네 변의 +와 -로 줄을 늘리고 줄입니다. 빈 줄은 상자가 뜰 때 저절로 빠집니다. 뜬 상자의 항목을 꾹 눌러도 고칠 수 있습니다",
+    "Use + and - on each side to add or remove lines. Empty lines are left out when the box opens. You can also press and hold an item in the open box",
+    "四辺の+と-で列や行を増減します。空きの列や行はボックスが開くときに自動で省かれます。開いたボックスの項目を長押ししても編集できます"
+  ],
+  "sl.wholeSize": [
+    "전체 크기",
+    "Overall size",
+    "全体の大きさ"
+  ],
+  "sl.wholeSizeNote": [
+    "고리와 글자, 칸이 함께 커지고 작아집니다",
+    "Rings, text and cells scale together",
+    "リング、文字、マスが一緒に変わります"
+  ],
+  "sl.noRoom": [
+    "그 자리에 다른 항목이 있습니다. 먼저 옮기거나 빼 주세요",
+    "Another item is in the way. Move or remove it first",
+    "別の項目があります。先に移動するか外してください"
+  ],
+  "card.oldNote": [
+    "솟는 상자와 내용이 같아 상자를 쓰는 동안에는 나오지 않습니다",
+    "It repeats the rising box, so it stays hidden while the box is in use",
+    "ボックスと内容が同じため、ボックスの使用中は表示されません"
+  ],
+  "sl.placeNoteRect": [
+    "꼭짓점은 위·아래 배치를 그대로 씁니다",
+    "Corners use the top and bottom layout",
+    "角は上下の配置をそのまま使います"
+  ],
+  "sl.menuHide": [
+    "메뉴바에 마우스를 대도 열리지 않습니다. 메뉴바 아이콘과 단축키로는 열립니다",
+    "Touching the menu bar does not open the box. The menu bar icon and shortcut still do",
+    "メニューバーに触れても開きません。アイコンとショートカットでは開きます"
+  ],
+  "set.group.ai": [
+    "AI와 계정",
+    "AI and accounts",
+    "AIとアカウント"
+  ],
+  "set.group.data": [
+    "데이터",
+    "Data",
+    "データ"
+  ],
+  "set.group.about": [
+    "정보",
+    "About",
+    "情報"
+  ],
+  "set.page.lineHover": [
+    "마우스 정보",
+    "Hover info",
+    "ホバー情報"
+  ],
+  "set.desc.lineHover": [
+    "선에 마우스를 댔을 때 보일 정보를 정합니다",
+    "Choose what appears when you point at the line",
+    "線にマウスを重ねたときに表示する情報を選びます"
+  ],
+  "sl.ai.title": [
+    "AI별 색",
+    "AI colors",
+    "AI別の色"
+  ],
+  "sl.dt.title": [
+    "자세히 보기",
+    "Detail view",
+    "詳細表示"
+  ],
+  "sl.my.title": [
+    "내 색",
+    "My colors",
+    "マイカラー"
+  ],
+  "sl.ai.app": [
+    "대표색",
+    "Signature",
+    "代表色"
+  ],
+  "sl.ai.appNote": [
+    "앱에서 정한 AI 색 그대로",
+    "The AI colors set in the app",
+    "アプリで決めたAIの色のまま"
+  ],
+  "sl.ai.vivid": [
+    "또렷하게",
+    "Vivid",
+    "はっきり"
+  ],
+  "sl.ai.vividNote": [
+    "넷이 가장 잘 구분됩니다",
+    "Easiest to tell apart",
+    "いちばん見分けやすい"
+  ],
+  "sl.ai.pastel": [
+    "파스텔",
+    "Pastel",
+    "パステル"
+  ],
+  "sl.ai.pastelNote": [
+    "밝고 부드러운 색",
+    "Light and soft",
+    "明るくやわらかい色"
+  ],
+  "sl.ai.sea": [
+    "바다",
+    "Sea",
+    "海"
+  ],
+  "sl.ai.seaNote": [
+    "청록에서 하늘까지",
+    "Teal to sky",
+    "青緑から空色まで"
+  ],
+  "sl.ai.sunset": [
+    "노을",
+    "Sunset",
+    "夕焼け"
+  ],
+  "sl.ai.sunsetNote": [
+    "살구, 분홍, 연보라",
+    "Apricot, pink and lilac",
+    "杏色、ピンク、薄紫"
+  ],
+  "sl.ai.forest": [
+    "숲",
+    "Forest",
+    "森"
+  ],
+  "sl.ai.forestNote": [
+    "잎과 흙의 색",
+    "Leaves and earth",
+    "葉と土の色"
+  ],
+  "sl.ai.berry": [
+    "열매",
+    "Berry",
+    "ベリー"
+  ],
+  "sl.ai.berryNote": [
+    "자주와 연보라",
+    "Magenta and lilac",
+    "赤紫と薄紫"
+  ],
+  "sl.ai.earth": [
+    "흙",
+    "Clay",
+    "土"
+  ],
+  "sl.ai.earthNote": [
+    "벽돌, 모래, 나무",
+    "Brick, sand and wood",
+    "れんが、砂、木"
+  ],
+  "sl.ai.marker": [
+    "형광펜",
+    "Highlighter",
+    "蛍光ペン"
+  ],
+  "sl.ai.markerNote": [
+    "어두운 화면에서 눈에 띄게",
+    "Stands out on dark",
+    "暗い画面で目立つ"
+  ],
+  "sl.ai.mono": [
+    "흑백",
+    "Grayscale",
+    "モノクロ"
+  ],
+  "sl.ai.monoNote": [
+    "밝기로만 구분합니다",
+    "Differs only in brightness",
+    "明るさだけで区別します"
+  ],
+  "sl.ai.safe": [
+    "색약 배려",
+    "Color-blind safe",
+    "色覚に配慮"
+  ],
+  "sl.ai.safeNote": [
+    "빨강과 초록을 피함",
+    "Avoids red and green",
+    "赤と緑を避けます"
+  ],
+  "sl.dt.ring": [
+    "고리와 같게",
+    "Same as rings",
+    "リングと同じ"
+  ],
+  "sl.dt.ringNote": [
+    "고리에 고른 색을 따릅니다",
+    "Follows the ring color",
+    "リングの色に合わせます"
+  ],
+  "sl.dt.ai": [
+    "AI별 색",
+    "AI colors",
+    "AI別の色"
+  ],
+  "sl.dt.aiNote": [
+    "고리가 한 색이어도 AI로 구분",
+    "By AI, even with one ring color",
+    "リングが一色でもAIで区別"
+  ],
+  "sl.dt.shade": [
+    "AI 색 단계",
+    "AI shades",
+    "AI色の濃淡"
+  ],
+  "sl.dt.shadeNote": [
+    "한도마다 조금씩 밝게",
+    "Lighter for each limit",
+    "上限ごとに少しずつ明るく"
+  ],
+  "sl.dt.sub": [
+    "세부 항목 색",
+    "Item colors",
+    "項目の色"
+  ],
+  "sl.dt.subNote": [
+    "세부 항목에서 정한 색",
+    "Colors set under Items",
+    "項目の設定で決めた色"
+  ],
+  "sl.dt.clear": [
+    "한도마다 다르게",
+    "One per limit",
+    "上限ごとに別の色"
+  ],
+  "sl.dt.soft": [
+    "부드럽게",
+    "Soft",
+    "やわらかく"
+  ],
+  "sl.dt.itemNote": [
+    "5시간, 주간, 모델별로 다른 색",
+    "Different for 5-hour, weekly and model limits",
+    "5時間、週間、モデル別に違う色"
+  ],
+  "sl.pick.title": [
+    "직접 고르기",
+    "Pick your own",
+    "自分で選ぶ"
+  ],
+  "sl.pick.ai": [
+    "AI마다 고르기",
+    "For each AI",
+    "AIごとに選ぶ"
+  ],
+  "sl.pick.aiNote": [
+    "상자에만 쓰고 테두리 선과 분석의 색은 그대로입니다",
+    "Used only in the box. Border lines and analytics keep their colors",
+    "ボックスだけに使い、枠線と分析の色は変わりません"
+  ],
+  "sl.pick.detail": [
+    "자세히 보기의 한도마다 고르기",
+    "For each limit in detail view",
+    "詳細表示の上限ごとに選ぶ"
+  ],
+  "sl.pick.detailNote": [
+    "고르면 \"한도마다 다르게\"로 바뀝니다",
+    "Switches to one color per limit",
+    "選ぶと「上限ごとに別の色」に変わります"
+  ],
+  "sl.pick.five": [
+    "5시간",
+    "5-hour",
+    "5時間"
+  ],
+  "sl.pick.weekly": [
+    "주간",
+    "Weekly",
+    "週間"
+  ],
+  "sl.pick.more1": [
+    "모델별 1",
+    "Model 1",
+    "モデル別1"
+  ],
+  "sl.pick.more2": [
+    "모델별 2",
+    "Model 2",
+    "モデル別2"
+  ],
+  "sl.pick.more3": [
+    "모델별 3",
+    "Model 3",
+    "モデル別3"
+  ],
+  "sl.pick.reset": [
+    "대표색으로",
+    "Use signature",
+    "代表色に戻す"
+  ],
+  "sl.my.name": [
+    "이름(비우면 자동으로 붙입니다)",
+    "Name (added automatically if empty)",
+    "名前(空欄なら自動で付けます)"
+  ],
+  "sl.my.save": [
+    "지금 색 저장",
+    "Save current colors",
+    "今の色を保存"
+  ],
+  "sl.my.saveNote": [
+    "고리, AI별 색, 경고 색, 자세히 보기 색을 한 벌로 저장해 두고 다시 씁니다",
+    "Save ring, AI, warning and detail colors as one set and reuse it",
+    "リング、AI別、警告、詳細表示の色をまとめて保存して使います"
+  ],
+  "sl.my.apply": [
+    "적용",
+    "Apply",
+    "適用"
+  ],
+  "sl.my.using": [
+    "쓰는 중",
+    "In use",
+    "使用中"
+  ],
+  "sl.my.replace": [
+    "지금 색으로 덮어쓰기",
+    "Replace with current",
+    "今の色で上書き"
+  ],
+  "sl.my.replaceNote": [
+    "이름은 그대로 두고 색만 바꿉니다",
+    "Keeps the name and changes only the colors",
+    "名前はそのままで色だけ変えます"
+  ],
+  "sl.my.empty": [
+    "저장한 색이 없습니다. 다른 색 화면에서 고른 뒤 여기에서 저장하세요",
+    "No saved colors yet. Pick colors on the other pages, then save them here",
+    "保存した色はまだありません。ほかの色の画面で選び、ここで保存してください"
+  ],
+  "sl.my.removed": [
+    "색을 지웠습니다",
+    "Colors deleted",
+    "色を削除しました"
+  ],
+  "sl.my.undo": [
+    "되돌리기",
+    "Undo",
+    "元に戻す"
+  ],
+  "sl.hoverColor": [
+    "마우스를 대면 AI 색으로",
+    "AI color on hover",
+    "マウスを重ねるとAIの色に"
+  ],
+  "sl.hoverColorNote": [
+    "고리나 막대가 모두 같은 색일 때, 마우스를 댄 AI만 제 색으로 바뀝니다",
+    "When rings and bars share one color, the AI you point at switches to its own color",
+    "リングやバーがすべて同じ色のとき、マウスを重ねたAIだけが自分の色に変わります"
+  ],
+  "set.expand": [
+    "펼치기",
+    "Expand",
+    "開く"
+  ],
+  "set.collapse": [
+    "접기",
+    "Collapse",
+    "閉じる"
+  ],
+  "set.group.color": [
+    "색",
+    "Colors",
+    "色"
+  ],
+  "set.page.screen": [
+    "화면과 언어",
+    "Display and language",
+    "画面と言語"
+  ],
+  "set.fill": [
+    "사용량 표시 기준",
+    "Show usage as",
+    "使用量の表示"
+  ],
+  "set.fillNote": [
+    "선, 고리, 막대에 함께 적용됩니다",
+    "Applies to lines, rings and bars",
+    "線、リング、バーに共通です"
+  ],
+  "set.openWindow": [
+    "열기",
+    "Open",
+    "開く"
+  ],
+  "set.page.notify": [
+    "알림",
+    "Notifications",
+    "通知"
+  ],
+  "set.desc.notify": [
+    "한도를 다 쓰기 전에 알려 줍니다",
+    "Get notified before you run out",
+    "上限に達する前に知らせます"
+  ],
+  "set.page.logs": [
+    "로컬 기록",
+    "Local logs",
+    "ローカル記録"
+  ],
+  "set.desc.logs": [
+    "이 컴퓨터에 남은 기록으로 토큰을 셉니다",
+    "Counts tokens from logs on this computer",
+    "このパソコンの記録からトークンを数えます"
+  ],
+  "set.page.aiColor": [
+    "AI 대표색",
+    "AI signature colors",
+    "AIの代表色"
+  ],
+  "set.desc.aiColor": [
+    "테두리 선, 메뉴바, 분석, 상자가 함께 쓰는 색입니다",
+    "Shared by the border lines, menu bar, analytics and box",
+    "枠線、メニューバー、分析、ボックスで共通に使う色です"
+  ],
+  "set.page.boxColor": [
+    "상자의 AI별 색",
+    "AI colors in the box",
+    "ボックスのAI別の色"
+  ],
+  "set.desc.boxColor": [
+    "상자에서만 대표색 대신 쓸 색을 고릅니다",
+    "Colors used only in the box instead of the signature colors",
+    "ボックスだけ代表色の代わりに使う色を選びます"
+  ],
+  "set.page.ringColor": [
+    "고리 색",
+    "Ring colors",
+    "リングの色"
+  ],
+  "set.desc.ringColor": [
+    "고리를 한 색으로 할지, 한도가 가까울 때 무슨 색으로 할지 정합니다",
+    "One color or by AI, and the color when a limit is near",
+    "リングを一色にするか、上限が近いときの色を決めます"
+  ],
+  "set.page.detailColor": [
+    "자세히 보기 색",
+    "Detail view colors",
+    "詳細表示の色"
+  ],
+  "set.desc.detailColor": [
+    "자세히 보기의 막대를 무슨 색으로 칠할지 고릅니다",
+    "Choose how bars in the detail view are colored",
+    "詳細表示のバーの色を選びます"
+  ],
+  "set.page.ringShape": [
+    "고리 모양",
+    "Ring shape",
+    "リングの形"
+  ],
+  "set.desc.ringShape": [
+    "크기, 두께, 겹치는 방법을 정합니다",
+    "Size, thickness and overlap",
+    "大きさ、太さ、重ね方を決めます"
+  ],
+  "set.page.ringInfo": [
+    "고리에 담을 정보",
+    "Ring contents",
+    "リングに入れる情報"
+  ],
+  "set.desc.ringInfo": [
+    "어느 한도를 그리고 무슨 글자를 보일지 고릅니다",
+    "Which limits to draw and what text to show",
+    "どの上限を描き、どの文字を出すかを選びます"
+  ],
+  "set.desc.open": [
+    "마우스와 단축키로 여는 방법을 정합니다",
+    "How to open with the mouse or a shortcut",
+    "マウスとショートカットで開く方法を決めます"
+  ],
+  "set.page.close": [
+    "닫는 방법",
+    "How it closes",
+    "閉じ方"
+  ],
+  "set.desc.close": [
+    "언제 닫히고 언제 열리지 않을지 정합니다",
+    "When it closes and when it stays shut",
+    "いつ閉じ、いつ開かないかを決めます"
+  ],
+  "set.page.place": [
+    "솟는 자리",
+    "Where it rises",
+    "上がる場所"
+  ],
+  "set.desc.place": [
+    "어느 가장자리와 꼭짓점에서 솟을지 고릅니다",
+    "Which edges and corners it rises from",
+    "どの端と角から上がるかを選びます"
+  ],
+  "set.page.bars": [
+    "메뉴바와 Dock",
+    "Menu bar and Dock",
+    "メニューバーとDock"
+  ],
+  "set.desc.bars": [
+    "메뉴바나 Dock과 겹칠 때 어떻게 할지 고릅니다",
+    "What to do near the menu bar and Dock",
+    "メニューバーやDockと重なるときの動きを選びます"
+  ],
+  "set.page.linePart": [
+    "화면 분할",
+    "Screen partitions",
+    "画面分割"
+  ],
+  "set.page.lineCorner": [
+    "모서리 곡률",
+    "Corner radius",
+    "角の丸み"
+  ],
+  "set.page.lineNotch": [
+    "노치",
+    "Notch",
+    "ノッチ"
+  ],
+  "line.perAi": [
+    "AI별 선 표시",
+    "Lines by AI",
+    "AI別の線"
+  ],
+  "line.off": [
+    "상자만 보이는 상태라 선이 나오지 않습니다",
+    "Lines are hidden because only the box is shown",
+    "ボックスだけを表示しているため線は出ません"
+  ],
+  "set.page.autosave": [
+    "자동 저장",
+    "Automatic export",
+    "自動保存"
+  ],
+  "set.desc.autosave": [
+    "정한 때마다 사용 기록을 폴더에 저장합니다",
+    "Saves usage records to a folder on a schedule",
+    "決めた時刻に使用記録をフォルダーへ保存します"
+  ],
+  "set.page.support": [
+    "문의와 후원",
+    "Feedback and support",
+    "お問い合わせと支援"
+  ],
+  "sl.quick.shape": [
+    "바로 쓰는 모양",
+    "Ready-made shapes",
+    "すぐ使える形"
+  ],
+  "sl.quick.way": [
+    "바로 쓰는 방법",
+    "Ready-made ways",
+    "すぐ使える方法"
+  ],
+  "sl.quick.color": [
+    "바로 쓰는 색",
+    "Ready-made colors",
+    "すぐ使える色"
+  ],
+  "sl.side.top": [
+    "위쪽 칸",
+    "Top cells",
+    "上側のマス"
+  ],
+  "sl.add.top": [
+    "위쪽에 한 줄 늘리기",
+    "Add a line at the top",
+    "上に1行増やす"
+  ],
+  "sl.cut.top": [
+    "위쪽 한 줄 줄이기",
+    "Remove the top line",
+    "上の1行を減らす"
+  ],
+  "sl.side.left": [
+    "왼쪽 칸",
+    "Left cells",
+    "左側のマス"
+  ],
+  "sl.add.left": [
+    "왼쪽에 한 줄 늘리기",
+    "Add a line at the left",
+    "左に1列増やす"
+  ],
+  "sl.cut.left": [
+    "왼쪽 한 줄 줄이기",
+    "Remove the left line",
+    "左の1列を減らす"
+  ],
+  "sl.side.right": [
+    "오른쪽 칸",
+    "Right cells",
+    "右側のマス"
+  ],
+  "sl.add.right": [
+    "오른쪽에 한 줄 늘리기",
+    "Add a line at the right",
+    "右に1列増やす"
+  ],
+  "sl.cut.right": [
+    "오른쪽 한 줄 줄이기",
+    "Remove the right line",
+    "右の1列を減らす"
+  ],
+  "sl.side.bottom": [
+    "아래쪽 칸",
+    "Bottom cells",
+    "下側のマス"
+  ],
+  "sl.add.bottom": [
+    "아래쪽에 한 줄 늘리기",
+    "Add a line at the bottom",
+    "下に1行増やす"
+  ],
+  "sl.cut.bottom": [
+    "아래쪽 한 줄 줄이기",
+    "Remove the bottom line",
+    "下の1行を減らす"
+  ],
+  "sl.cutBlocked": [
+    "이 줄에 항목이 있어 줄일 수 없습니다",
+    "This line has an item in it",
+    "この列や行に項目があるため減らせません"
+  ],
+  "sl.addBlocked": [
+    "이쪽에 이미 빈 줄이 있습니다",
+    "There is already an empty line on this side",
+    "この側にはすでに空きの列や行があります"
+  ],
+  "sl.addMax": [
+    "더 늘릴 수 없습니다",
+    "This is the largest size",
+    "これ以上増やせません"
+  ],
+  "sl.mainColor": [
+    "메인 색 쓰기",
+    "Use main color",
+    "メインの色を使う"
+  ],
+  "sl.mainColorNote": [
+    "끄면 고리, 막대, 그래프가 모두 흰색 계열이 됩니다. 고른 색은 남아 있어 켜면 돌아옵니다. 한도가 가까울 때의 색은 아래에서 따로 끕니다",
+    "When off, rings, bars and charts are all white. Your colors are kept and return when you turn it on. Colors for nearly reached limits are switched separately below",
+    "オフにするとリング、バー、グラフがすべて白系になります。選んだ色は残り、オンにすると戻ります。上限が近いときの色は下で別に切り替えます"
+  ],
+  "hover.way": [
+    "정보를 보여 주는 방법",
+    "How info appears",
+    "情報の表示方法"
+  ],
+  "hover.way.box": [
+    "솟는 상자",
+    "Rising box",
+    "せり出すボックス"
+  ],
+  "hover.way.card": [
+    "선 옆 정보 창",
+    "Card by the line",
+    "線の横の情報カード"
+  ],
+  "hover.wayBoxNote": [
+    "가장자리에서 상자가 솟습니다. 선 옆 정보 창은 뜨지 않습니다",
+    "The box rises from the edge. The card by the line does not appear",
+    "画面の端からボックスがせり出します。線の横の情報カードは表示されません"
+  ],
+  "hover.wayCardNote": [
+    "선에 마우스를 대면 그 옆에 정보 창이 뜹니다. 솟는 상자는 꺼집니다",
+    "Point at the line and a card appears beside it. The rising box is off",
+    "線にマウスを重ねると、その横に情報カードが表示されます。ボックスはオフになります"
+  ],
+  "hover.view": [
+    "정보 창에 보일 내용",
+    "What the card shows",
+    "情報カードの内容"
+  ],
+  "hover.viewNote": [
+    "솟는 상자의 위·아래 배치, 고리 모양, 색을 그대로 씁니다",
+    "Uses the top and bottom box layout, ring style and colors",
+    "ボックスの上・下の配置、リングの形、色をそのまま使います"
+  ],
+  "slime.allAis": [
+    "모든 AI",
+    "All AIs",
+    "すべてのAI"
+  ],
+  "slime.agoFmt": [
+    "%@ 전",
+    "%@ ago",
+    "%@前"
+  ],
+  "slime.now": [
+    "지금",
+    "now",
+    "今"
+  ],
+  "sl.w.percent": [
+    "추이와 %",
+    "Trend with %",
+    "推移と%"
+  ],
+  "sl.w.trend": [
+    "자세한 추이",
+    "Detailed trend",
+    "詳しい推移"
+  ],
+  "sl.w.trends": [
+    "모든 AI 추이",
+    "All AI trends",
+    "すべてのAIの推移"
+  ],
+  "sl.w.bars": [
+    "모든 AI 막대",
+    "All AI bars",
+    "すべてのAIのバー"
+  ],
+  "sl.w.percentNote": [
+    "지금 %와 지난 흐름",
+    "Current % and recent trend",
+    "現在の%とこれまでの推移"
+  ],
+  "sl.w.trendNote": [
+    "지금 %, 남은 시간, 눈금이 있는 그래프",
+    "Current %, time left and a chart with a scale",
+    "現在の%、残り時間、目盛り付きグラフ"
+  ],
+  "sl.w.trendsNote": [
+    "모든 AI의 흐름을 한 그래프에",
+    "Every AI in one chart",
+    "すべてのAIを1つのグラフに"
+  ],
+  "sl.w.barsNote": [
+    "모든 AI의 %를 막대로",
+    "Every AI as a bar with %",
+    "すべてのAIの%をバーで"
+  ],
+  "sl.multi": [
+    "AI별로 여러 개 넣을 수 있는 정보",
+    "Items you can add once per AI",
+    "AIごとに複数入れられる情報"
+  ],
+  "sl.multiNote": [
+    "누를 때마다 다른 AI로 하나씩 더 들어갑니다. 뺄 때는 배치판에서 X를 누릅니다",
+    "Each click adds one more for another AI. Remove with the X on the board",
+    "押すたびに別のAIで1つずつ増えます。外すときは配置ボードのXを押します"
+  ],
+  "sl.multiFull": [
+    "모든 AI가 이미 들어 있습니다",
+    "Every AI is already added",
+    "すべてのAIがすでに入っています"
+  ],
+  "sl.itemAi": [
+    "이 위젯이 보일 AI",
+    "AI for this widget",
+    "このウィジェットのAI"
+  ],
+  "sl.itemAuto": [
+    "자동 (%@)",
+    "Automatic (%@)",
+    "自動(%@)"
+  ],
+  "menu.quick": [
+    "빠른 설정",
+    "Quick settings",
+    "クイック設定"
+  ],
+  "menu.more": [
+    "더 보기",
+    "More",
+    "その他"
+  ],
+  "menu.color": [
+    "색",
+    "Color",
+    "色"
+  ],
+  "menu.colorAi": [
+    "AI마다 다르게",
+    "A color for each AI",
+    "AIごとに変える"
+  ],
+  "menu.colorOne": [
+    "한 가지 색",
+    "One color",
+    "1色"
+  ],
+  "menu.colorWhite": [
+    "색 끄기(흰색)",
+    "No color (white)",
+    "色なし(白)"
+  ],
+  "menu.hours": [
+    "그래프 기간",
+    "Chart range",
+    "グラフの期間"
+  ],
+  "tray.left": [
+    "왼쪽 클릭",
+    "Left click",
+    "左クリック"
+  ],
+  "tray.right": [
+    "오른쪽 클릭",
+    "Right click",
+    "右クリック"
+  ],
+  "tray.doNote": [
+    "둘 중 하나는 메뉴여야 합니다",
+    "One of the two must be the menu",
+    "どちらか一方はメニューにします"
+  ],
+  "tray.do.menu": [
+    "빠른 설정 메뉴",
+    "Quick settings menu",
+    "クイック設定メニュー"
+  ],
+  "tray.do.card": [
+    "정보 카드",
+    "Info card",
+    "情報カード"
+  ],
+  "tray.do.box": [
+    "솟는 상자",
+    "Rising box",
+    "せり出すボックス"
+  ],
+  "tray.info": [
+    "메뉴 맨 위에 정보도 보이기",
+    "Show info at the top of the menu",
+    "メニューの一番上に情報も表示"
+  ],
+  "tray.infoTitle": [
+    "정보 카드에 보일 내용",
+    "Info card contents",
+    "情報カードの内容"
+  ],
+  "tray.infoNote": [
+    "솟는 상자와 따로 켜고 끕니다",
+    "Separate from the rising box",
+    "せり出すボックスとは別に設定します"
+  ],
+  "sl.hotAway": [
+    "핫코너가 있는 꼭짓점 비워 두기",
+    "Leave hot corners free",
+    "ホットコーナーを空けておく"
+  ],
+  "sl.hotAwayNote": [
+    "macOS에서 핫코너를 정해 둔 꼭짓점에서는 상자도 정보 창도 뜨지 않습니다",
+    "Neither the box nor the info card opens in corners set as macOS hot corners",
+    "macOSでホットコーナーに設定した隅では、ボックスも情報カードも表示しません"
+  ],
+  "slime.weekdays": [
+    "일월화수목금토",
+    "SMTWTFS",
+    "日月火水木金土"
+  ],
+  "slime.weekPace": [
+    "주간 페이스",
+    "weekly pace",
+    "週間ペース"
+  ],
+  "slime.spareFmt": [
+    "%@ 여유",
+    "%@ to spare",
+    "%@の余裕"
+  ],
+  "slime.aheadFmt": [
+    "%@ 빠름",
+    "%@ too fast",
+    "%@速い"
+  ],
+  "slime.even": [
+    "딱 맞음",
+    "Right on pace",
+    "ちょうど"
+  ],
+  "slime.days": [
+    "하루 사용량",
+    "daily use",
+    "1日の使用量"
+  ],
+  "slime.today": [
+    "오늘",
+    "Today",
+    "今日"
+  ],
+  "slime.heat": [
+    "시간대, 4주",
+    "by hour, 4 weeks",
+    "時間帯、4週間"
+  ],
+  "slime.resets": [
+    "초기화 차례",
+    "Upcoming resets",
+    "リセット順"
+  ],
+  "slime.tokenDays": [
+    "토큰, 7일",
+    "Tokens, 7 days",
+    "トークン、7日"
+  ],
+  "slime.models": [
+    "모델별 토큰, 7일",
+    "Tokens by model, 7 days",
+    "モデル別トークン、7日"
+  ],
+  "sl.w.resetNote": [
+    "이 AI에서 가장 먼저 풀리는 한도",
+    "The next limit to reset for this AI",
+    "このAIで最初にリセットされる上限"
+  ],
+  "sl.w.limits": [
+    "한도 모두",
+    "All limits",
+    "すべての上限"
+  ],
+  "sl.w.limitsNote": [
+    "한 AI의 5시간, 주간, 모델별 한도",
+    "5-hour, weekly and model limits of one AI",
+    "1つのAIの5時間、週間、モデル別の上限"
+  ],
+  "sl.w.week": [
+    "주간 페이스",
+    "Weekly pace",
+    "週間ペース"
+  ],
+  "sl.w.weekNote": [
+    "지난 시간에 견줘 주간 한도를 아끼는지 빨리 쓰는지",
+    "Whether you use the weekly limit slower or faster than time passes",
+    "経過時間に比べて週間の上限の減りが遅いか速いか"
+  ],
+  "sl.w.days": [
+    "하루 사용량",
+    "Daily use",
+    "1日の使用量"
+  ],
+  "sl.w.daysNote": [
+    "지난 7일 동안 날마다 쓴 주간 한도",
+    "Weekly limit used each day over the last 7 days",
+    "直近7日間に毎日使った週間の上限"
+  ],
+  "sl.w.heat": [
+    "시간대 지도",
+    "Hour map",
+    "時間帯マップ"
+  ],
+  "sl.w.heatNote": [
+    "지난 4주 동안 요일과 시간마다 쓴 정도",
+    "Use by weekday and hour over the last 4 weeks",
+    "直近4週間の曜日と時間ごとの使用量"
+  ],
+  "sl.w.resets": [
+    "초기화 차례",
+    "Upcoming resets",
+    "リセット順"
+  ],
+  "sl.w.resetsNote": [
+    "모든 AI의 한도를 먼저 풀리는 차례로",
+    "Limits of every AI, soonest reset first",
+    "すべてのAIの上限をリセットが早い順に"
+  ],
+  "sl.w.tokenDays": [
+    "토큰 7일",
+    "Tokens, 7 days",
+    "トークン7日"
+  ],
+  "sl.w.tokenDaysNote": [
+    "날마다 쓴 토큰. 로컬 기록 읽기를 허락했을 때",
+    "Tokens used each day, when reading local logs is allowed",
+    "毎日使ったトークン。ローカル記録の読み取りを許可したとき"
+  ],
+  "sl.w.models": [
+    "모델별 토큰",
+    "Tokens by model",
+    "モデル別トークン"
+  ],
+  "sl.w.modelsNote": [
+    "지난 7일 동안 모델마다 쓴 토큰. 로컬 기록 읽기를 허락했을 때",
+    "Tokens per model over 7 days, when reading local logs is allowed",
+    "直近7日間のモデル別トークン。ローカル記録の読み取りを許可したとき"
+  ],
+  "desk.page": [
+    "바탕화면 위젯",
+    "Desktop widgets",
+    "デスクトップウィジェット"
+  ],
+  "desk.desc": [
+    "macOS 위젯 편집에서 바탕화면과 알림 센터에 올립니다",
+    "Add them to the desktop and Notification Center with the macOS widget editor",
+    "macOSのウィジェット編集でデスクトップと通知センターに追加します"
+  ],
+  "desk.how": [
+    "올리는 방법",
+    "How to add",
+    "追加方法"
+  ],
+  "desk.step1": [
+    "바탕화면의 빈 곳을 오른쪽 클릭하고 위젯 편집을 누릅니다",
+    "Right-click an empty spot on the desktop and choose Edit Widgets",
+    "デスクトップの空いている場所を右クリックし、ウィジェットを編集を選びます"
+  ],
+  "desk.step2": [
+    "왼쪽 목록에서 UsageMeter를 고릅니다",
+    "Choose UsageMeter in the list on the left",
+    "左の一覧でUsageMeterを選びます"
+  ],
+  "desk.step3": [
+    "원하는 크기를 바탕화면으로 끌어다 놓습니다",
+    "Drag the size you want onto the desktop",
+    "好きなサイズをデスクトップにドラッグします"
+  ],
+  "desk.pick": [
+    "보일 AI 바꾸기와 빼기",
+    "Change the AI or remove",
+    "表示するAIの変更と削除"
+  ],
+  "desk.pickNote": [
+    "올린 위젯을 오른쪽 클릭하면 위젯 편집에서 AI를 고르고, 위젯 제거로 뺄 수 있습니다",
+    "Right-click a widget to choose its AI or to remove it",
+    "追加したウィジェットを右クリックすると、AIの選択と削除ができます"
+  ],
+  "desk.where": [
+    "목록에 없으면 앱이 응용 프로그램 폴더에 있는지 보고 앱을 다시 켜 주세요",
+    "If it is not in the list, make sure the app is in the Applications folder and reopen it",
+    "一覧にない場合は、アプリがアプリケーションフォルダにあるか確認して開き直してください"
+  ],
+  "sl.glow": [
+    "빛 번짐",
+    "Edge glow",
+    "光のにじみ"
+  ],
+  "sl.glowNote": [
+    "유리 테두리에서 안쪽으로 번지는 빛의 세기입니다. 0%면 빛이 없습니다",
+    "How strongly light spreads inward from the glass edge. 0% turns it off",
+    "ガラスの縁から内側へ広がる光の強さです。0%で光がなくなります"
+  ],
+  "sl.glowW": [
+    "빛 번짐 너비",
+    "Glow width",
+    "光のにじみの幅"
+  ],
+  "sl.glowWNote": [
+    "넓힐수록 빛이 더 안쪽까지 부드럽게 퍼집니다",
+    "Wider values spread the light further inward",
+    "広げるほど光が内側までやわらかく広がります"
+  ],
+  "sl.vSame": [
+    "위·아래와 같은 정보 담기",
+    "Same contents as top and bottom",
+    "上下と同じ情報を入れる"
+  ],
+  "sl.vSameNote": [
+    "위·아래 배치의 항목을 세로로 다시 놓습니다. 여기서 직접 고치면 꺼지고 따로 저장됩니다",
+    "Restacks the top and bottom items vertically. Editing here turns this off and saves it separately",
+    "上下の配置の項目を縦に並べ直します。ここで直接編集するとオフになり、別に保存されます"
   ]
 }

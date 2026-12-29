@@ -65,7 +65,7 @@ impl Overlay {
         let mut seen = vec![];
         for d in &ds {
             seen.push(d.id.clone());
-            let hidden = st.hide_overlay || st.disabled_displays.contains(&d.id);
+            let hidden = st.hide_overlay || !st.slime.line_on() || st.disabled_displays.contains(&d.id);
             let mut s = st.settings_for_display(&d.id);
             let side = taskbar_settings(&mut s, d.taskbar, cfg!(windows));
             let rects = border::strip_layout(&s, d.width_pt, d.height_pt, side, d.scale);

@@ -11,7 +11,95 @@ export interface Provider {
   itemsLive: boolean;
   segOptions: Record<string, { on: boolean; available: boolean; toggleValid: boolean; toggleAllowed: boolean; usedByOther: boolean }>;
 }
+export type SlimePlace = 't' | 'b' | 'l' | 'r' | 'tl' | 'tr' | 'bl' | 'br' | 'm';
+export type TrayDo = 'menu' | 'card' | 'box';
+export interface SlimeCell { t: 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models'; ai?: string; x?: number; y?: number; w: number; h?: number }
+export interface SlimeGrid { c: number; r: number; w: SlimeCell[] }
+export interface SlimeLayouts { h: SlimeGrid; v: SlimeGrid; c: SlimeGrid }
+export interface SlimeCfg {
+  mode: 'box' | 'line' | 'both';
+  places: SlimePlace[];
+  open: 'hover' | 'click' | 'mod' | 'off';
+  closeBy: 'leave';
+  modKey: 'alt' | 'ctrl' | 'meta' | 'shift';
+  delay: number;
+  closeDelay: number;
+  glide: boolean;
+  posMode: 'cursor' | 'fixed';
+  pos: number;
+  hotOn: boolean;
+  hotkey: 'ctrl' | 'alt' | 'tick';
+  hotAt: 'fixed' | 'mouse' | 'near';
+  hotPlace: SlimePlace;
+  hotPos: number;
+  escOn: boolean;
+  delOn: boolean;
+  full: boolean;
+  dragOff: boolean;
+  menuAway: boolean;
+  corner: number;
+  cshape: 'bend' | 'rect';
+  notch: 'side' | 'hide' | 'over';
+  notchGap: number;
+  dockWay: 'behind' | 'above' | 'cover' | 'side' | 'hide';
+  menuWay: 'cover' | 'behind' | 'below' | 'hide';
+  isl: 'swallow' | 'side' | 'hide';
+  islEdge: 'attach' | 'float';
+  islW: number;
+  islH: number;
+  mat: 'solid' | 'bar' | 'glass';
+  tone: 'auto' | 'dark' | 'light';
+  clear: number;
+  blur: boolean;
+  glow: number;
+  glowW: number;
+  fitR: boolean;
+  radius: number;
+  flare: number;
+  bounce: number;
+  header: boolean;
+  rings: 'both' | 'fiveHour' | 'weekly' | 'all';
+  main: 'fiveHour' | 'weekly';
+  mainPos: 'out' | 'in';
+  ov: 'sep' | 'touch' | 'over';
+  shape: 'full' | 'gauge' | 'seg';
+  ringSize: 'm' | 's' | 'xs';
+  th: number;
+  thSub: number;
+  cap: 'round' | 'butt';
+  dir: 'cw' | 'ccw';
+  rtrack: boolean;
+  pace: boolean;
+  center: 'num' | 'time' | 'none';
+  under: 'name' | 'time' | 'none';
+  ringColor: 'one' | 'ai';
+  aiColors: Record<string, string>;
+  detailColor: 'ring' | 'ai' | 'shade' | 'item' | 'sub';
+  itemColors: string[];
+  hoverColor: boolean;
+  cardView: 'glance' | 'detail';
+  hotAway: boolean;
+  trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; trayHover: boolean;
+  mainColor: boolean;
+  myColors: { name: string; colors: Record<string, any> }[];
+  color: string;
+  subMode: 'dark' | 'light' | 'same' | 'custom';
+  subAmt: number;
+  sub1: string;
+  sub2: string;
+  warn: boolean;
+  warnSub: boolean;
+  w75: string;
+  w90: string;
+  chartH: number;
+  chartAi: string;
+  layouts: SlimeLayouts | null;
+}
+
 export interface UiState {
+  slime: SlimeCfg | null; slimeAis: string[]; slimeMain: string; glass: boolean;
+  slimeLayouts: SlimeLayouts | null;
+  slimeEdit: { kind: 'h' | 'v' | 'c'; sel: number | null; undo: boolean } | null;
   dockSide: 'top' | 'bottom' | 'left' | 'right' | null;
   platform: 'mac' | 'win'; store: boolean; version: string; lang: 'ko' | 'en' | 'ja';
   strings: Record<string, string>;
@@ -36,8 +124,8 @@ export function start() {
   listen('ui-state', () => load());
 }
 
-/** 설정 일부 바꾸기. scope "main" = 전역, "border" = 편집 중인 화면의 테두리. */
-export async function set(scope: 'main' | 'border', patch: Snapshot) {
+/** 설정 일부 바꾸기. main은 전역, border는 편집 중인 화면의 선, slime은 상자 설정. */
+export async function set(scope: 'main' | 'border' | 'slime', patch: Snapshot) {
   await invoke('ui_set', { scope, patchV: patch });
 }
 

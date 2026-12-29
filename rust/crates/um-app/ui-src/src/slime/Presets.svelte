@@ -1,0 +1,79 @@
+<script lang="ts">
+  import { ui, set, t } from '../lib/api.svelte';
+  import Section from '../components/Section.svelte';
+  import Live from './Live.svelte';
+  import Cards from './Cards.svelte';
+  import { labels } from './labels';
+  import { presets, type Preset } from './presets';
+  import { formArt } from './choices';
+  import { defaults } from './defaults';
+  import { ring, aiArt, detailArt, mergedColors, type Config } from './art';
+  import ColorPick from './ColorPick.svelte';
+  import MyColors from './MyColors.svelte';
+  // group = presets.ts의 묶음 이름, 'mine'은 저장한 색. title이 있으면 다른 화면 안에 접힌 채로 들어간다.
+  let { group, title = '' }: { group: string; title?: string } = $props();
+  import { makeLayout, type LayoutId } from './layouts';
+  let previous = $state<Config | null>(null);
+  // 색을 고르면 꺼 둔 메인 색도 함께 켠다.
+  const lighten = (s: Config = {}): Config => 'ringColor' in s || 'detailColor' in s ? { mainColor: true, ...s } : s;
+  // 그림에 쓸 값: 앱의 AI 색과 세부 항목 색을 채운다.
+  const view = (s: Config = {}): Config => {
+    const o: Config = { ...defaults, ...cfg, ...lighten(s) }, providers = ui.s?.providers || [];
+    return { ...o, aiColors: mergedColors(providers, o.aiColors), subColors: Object.fromEntries(providers.map(p => [p.id, p.items.map(i => i.color)])) };
+  };
+  const cfg = $derived(ui.s?.slime);
+  const fill = $derived(ui.s?.main.barFillMode || 'remaining');
+  const canonical = (value: any): string => JSON.stringify(value, (key, v) => key === 'ai' && !v ? undefined : v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a],[b]) => a.localeCompare(b))) : v);
+  function same(p: Preset) {
+    if (!cfg) return false;
+    const s: Config = cfg;
+    if (!Object.entries(lighten(p.s)).every(([k,v]) => canonical(s[k]) === canonical(v))) return false;
+    if (!p.lay) return true;
+    if (p.lay === 'base') return cfg.layouts === null;
+    const current = cfg.layouts;
+    if (!current) return false;
+    const simplify = (l: any) => ({ ...l, c: { c:0,r:0,w:l.c.w.map((o: any) => ({t:o.t,...(o.ai ? {ai:o.ai}:{}),w:o.w})) } });
+    return canonical(simplify(current)) === canonical(simplify(makeLayout(p.lay as LayoutId, ui.s?.slimeAis || [])));
+  }
+  function art(p: Preset) {
+    const o = view(p.s);
+    if (group === 'ai') return aiArt(o);
+    if (group === 'detail') return detailArt(o);
+    if (group === 'form') return `<svg width="120" height="80" viewBox="0 0 96 56">${formArt[p.a || 'slime']}</svg>`;
+    if (group === 'ring' || group === 'color') return ring(0, group === 'ring' ? 54 : 46,o,fill) + (group === 'color' ? ring(2,46,o,fill) : '');
+    if (o.mode === 'line') return `<svg width="120" height="80" viewBox="0 0 96 56">${formArt.line}</svg>`;
+    const bg = o.mat === 'glass' ? (o.tone === 'light' ? '#d2d6d9' : '#303841') : o.mat === 'bar' ? '#36434e' : '#000';
+    const r = (o.fitR ? 26 : o.radius) * .6;
+    return `<svg width="128" height="80" viewBox="0 0 128 80">${o.mode === 'both' ? '<rect x="1" y="1" width="126" height="78" rx="6" fill="none" stroke="#d97857" stroke-width="2"/>' : ''}<path d="M${8-o.flare*.2} 0Q8 0 8 8V${64-r}Q8 64 ${8+r} 64H${120-r}Q120 64 120 ${64-r}V8Q120 0 ${120+o.flare*.2} 0" fill="${bg}" fill-opacity="${1-o.clear/100}"/><g transform="translate(18 8)">${ring(0,42,o,fill)}</g><g transform="translate(68 8)">${ring(2,42,o,fill)}</g></svg>`;
+  }
+  const items = $derived((presets[group] || []).filter(p => ui.s?.glass || p.s?.mat !== 'glass').map((p,i) => ({value:String(i),name:p.n,desc:p.d,art:art(p),active:same(p)})));
+  function remember() { const { myColors: _keep, ...rest } = JSON.parse(JSON.stringify(cfg)); previous = rest; }
+  async function choose(value: string) {
+    if (!cfg) return;
+    const p = (presets[group] || []).filter(p => ui.s?.glass || p.s?.mat !== 'glass')[Number(value)];
+    remember();
+    const patch: Config = lighten(p.s);
+    if (p.lay) patch.layouts = p.lay === 'base' ? null : makeLayout(p.lay as LayoutId, ui.s?.slimeAis || []);
+    await set('slime',patch);
+  }
+  async function undo() { if (previous) { const saved = previous; previous = null; await set('slime',saved); } }
+</script>
+{#snippet undoButton()}
+  {#if previous}<div class="undo"><button class="btn" onclick={undo}>{t(labels['되돌리기'])}</button></div>{/if}
+{/snippet}
+{#if cfg}
+  {#if !title}<Live />{/if}
+  {#if group === 'mine'}
+    {@render undoButton()}
+    <MyColors {view} apply={(colors) => { remember(); void set('slime', lighten(colors)); }} />
+  {:else}
+    <Section {title} fold={!!title} bare>
+      {@render undoButton()}
+      <Cards {items} dark={['ai','detail','ring','color'].includes(group)} onchange={choose} />
+    </Section>
+    {#if group === 'ai' || group === 'detail'}<Section title={t('sl.pick.title')}><ColorPick kind={group} /></Section>{/if}
+  {/if}
+{/if}
+<style>
+  .undo { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+</style>

@@ -5,6 +5,7 @@
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { t, tf, tn, act } from '../lib/api.svelte';
+  import palette from '../lib/palette.json';
   import Card from './Card.svelte';
   import DetailTable from './DetailTable.svelte';
   import Donut from './Donut.svelte';
@@ -84,27 +85,30 @@
 
   const d = $derived(data);
   const empty = $derived(d != null && d.hasData.length === 0);
+  // AI를 하나로 좁히지 않았으면 토큰 보기의 히트맵과 같은 파랑을 쓴다.
+  const blue = palette.sequential[palette.sequential.length - 3];
   const heatBase = $derived.by(() => {
-    if (!d) return 'var(--accent)';
-    if (scope) return d.providers.find((p) => p.id === scope)?.color ?? 'var(--accent)';
-    return d.series.length === 1 ? d.series[0].color : 'var(--accent)';
+    if (!d) return blue;
+    if (scope) return d.providers.find((p) => p.id === scope)?.color ?? blue;
+    return d.series.length === 1 ? d.series[0].color : blue;
   });
 </script>
 
 {#snippet chip(title: string, color: string, on: boolean, enabled: boolean, click: () => void)}
-  <button class="chip" class:on class:off={!enabled} style:--c={color} onclick={click}>
+  <button class="chip" class:on aria-pressed={on} class:off={!enabled} style:--c={color} onclick={click}>
     <i class="dot"></i><span>{title}</span>
   </button>
 {/snippet}
 
 {#snippet kpi(icon: string, title: string, value: string, sub: string)}
   <div class="tile">
-    <div class="tt"><Icon name={icon} size={13} />{title}</div>
+    <div class="tt"><Icon name={icon} size={16} />{title}</div>
     <div class="val">{value}</div>
-    <div class="sub">{sub}</div>
+    <div class="note">{sub}</div>
   </div>
 {/snippet}
 
+<div class="st an">
 <div class="page">
   <div class="inner">
     <header>
@@ -112,20 +116,18 @@
         <h1>{t('analytics.title')}</h1>
         <!-- 기준 전환(% / 토큰)은 제목 바로 옆: 이 창에서 가장 먼저 고르는 것. -->
         <div class="view-seg">
-          <Segmented options={[{ value: 'limits', label: t('view.limits') }, { value: 'tokens', label: t('view.tokens') }]} value={view} onchange={(v) => (view = v)} />
+          <Segmented label={t('analytics.title')} options={[{ value: 'limits', label: t('view.limits') }, { value: 'tokens', label: t('view.tokens') }]} value={view} onchange={(v) => (view = v)} />
         </div>
         <span class="spacer"></span>
         {#if d?.earliest != null}
-          <span class="since"><Icon name="cal" size={13} />{tf('analytics.since', fmtYMD(new Date(d.earliest * 1000)))}</span>
+          <span class="since"><Icon name="cal" size={16} />{tf('analytics.since', fmtYMD(new Date(d.earliest * 1000)))}</span>
         {/if}
-        <button class="gear" disabled={ex.busy} onclick={exportNow}><Icon name="export" size={14} />{t('export.button')}</button>
-        <button class="gear" onclick={() => act('openSettings', {})}><Icon name="gear" size={14} />{t('menu.settings')}</button>
+        <button class="gear" disabled={ex.busy} onclick={exportNow}><Icon name="export" size={16} />{t('export.button')}</button>
+        <button class="gear" onclick={() => act('openSettings', {})}><Icon name="gear" size={16} />{t('menu.settings')}</button>
       </div>
       <ExportResult />
-      <div class="seg" role="radiogroup" aria-label={t('analytics.range')}>
-        {#each RANGES as r (r.id)}
-          <button role="radio" aria-checked={range === r.id} class:on={range === r.id} onclick={() => (range = r.id)}>{t(r.key)}</button>
-        {/each}
+      <div class="filters">
+        <Segmented label={t('analytics.range')} options={RANGES.map((r) => ({ value: r.id, label: t(r.key) }))} value={range} onchange={(v) => (range = v)} />
       </div>
     </header>
 
@@ -136,7 +138,7 @@
       <LocalLogsSection />
     {:else if d}
       <div class="chips">
-        {@render chip(t('analytics.allAI'), 'var(--accent)', scope === null, true, () => pickScope(null))}
+        {@render chip(t('analytics.allAI'), 'var(--ink)', scope === null, true, () => pickScope(null))}
         {#each d.providers as p (p.id)}
           {@render chip(p.name, p.color, scope === p.id, d.hasData.includes(p.id), () => chipAI(p.id, p.name))}
         {/each}
@@ -195,82 +197,54 @@
     {/if}
 
     <footer class="about">
-      <h3><Icon name="info" size={14} />{t('analytics.aboutTitle')}</h3>
+      <h3><Icon name="info" size={16} />{t('analytics.aboutTitle')}</h3>
       <p>{t('analytics.about')}</p>
       <hr />
-      <h3 class="warn"><Icon name="warn" size={14} />{t('analytics.cautionTitle')}</h3>
+      <h3 class="warn"><Icon name="warn" size={16} />{t('analytics.cautionTitle')}</h3>
       <ul>
         {#each [1, 2, 3, 4, 5, 6] as n (n)}<li><span>•</span>{t('analytics.c' + n)}</li>{/each}
       </ul>
     </footer>
   </div>
 </div>
+</div>
 
 <style>
-  .page {
-    --grid: color-mix(in srgb, var(--fg) 12%, transparent);
-    --card-bg: var(--control); --card-border: 1px solid transparent; --card-r: 10px;
-    height: 100vh; overflow: auto;
-  }
-  .inner { min-width: 604px; padding: 18px; display: flex; flex-direction: column; gap: 14px; }
+  /* 색·글꼴·컨트롤은 설정 창과 같은 규칙(app.css의 .st)을 쓰고, 여기서는 배치만 정한다. */
+  .an { --grid: var(--line); --card-bg: var(--card); --card-border: 1px solid var(--line); --card-r: 12px; }
+  .inner { min-width: 560px; display: flex; flex-direction: column; gap: 16px; }
 
-  header { display: flex; flex-direction: column; gap: 14px; }
+  header { display: flex; flex-direction: column; gap: 16px; }
   .top { display: flex; align-items: center; gap: 12px; }
-  h1 { margin: 0; font-size: 20px; font-weight: 700; white-space: nowrap; }
+  h1 { white-space: nowrap; }
   .spacer { flex: 1; }
-  .since { display: inline-flex; align-items: center; gap: 4px; font-size: var(--fs-small); color: var(--fg2); }
-  .gear { display: inline-flex; align-items: center; gap: 5px; align-self: center; }
-  .seg { display: flex; border: 1px solid var(--control-stroke); border-radius: var(--r-control); overflow: hidden; }
-  .seg button { flex: 1; border: none; border-radius: 0; background: var(--control); min-height: 24px; padding: 2px 12px; }
-  .seg button + button { border-left: 1px solid var(--control-stroke); }
-  .seg button.on { background: var(--accent); color: var(--accent-fg); }
+  .since { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .gear { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .filters { display: flex; }
 
   .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-  .lbl { font-size: var(--fs-small); color: var(--fg2); }
-  .flash { font-size: 10px; color: var(--fg2); }
-  .chip {
-    display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; min-height: 0; border-radius: 999px;
-    border: 1px solid transparent; background: color-mix(in srgb, var(--fg2) 10%, transparent); color: var(--fg2); font-size: var(--fs-small);
-  }
-  .chip:hover:not(:disabled) { background: color-mix(in srgb, var(--fg2) 16%, transparent); }
-  .chip .dot { width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--fg2) 40%, transparent); }
-  .chip.on { color: var(--fg); background: color-mix(in srgb, var(--c) 16%, transparent); border-color: color-mix(in srgb, var(--c) 50%, transparent); }
-  .chip.on:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
-  .chip.on .dot { background: var(--c); }
-  .chip.off { opacity: 0.5; }
+  .lbl, .flash { font-size: 12px; color: var(--muted); }
 
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
-  .tile { background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); padding: 14px; min-width: 0; }
-  .tt { display: flex; align-items: center; gap: 5px; font-size: var(--fs-small); color: var(--fg2); }
-  .val { font-size: 22px; font-weight: 700; margin: 6px 0; white-space: nowrap; }
-  .sub { font-size: 10px; color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+  .tile { background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); padding: 16px 20px; min-width: 0; }
+  .tt { display: flex; align-items: center; gap: 8px; font-size: 13px; line-height: 20px; color: var(--muted); }
+  .val { font-size: 24px; line-height: 32px; font-weight: 700; margin: 4px 0; white-space: nowrap; }
+  .note { font-size: 12px; line-height: 16px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .cols { display: grid; gap: 14px; }
-  .cols.a { grid-template-columns: 330px minmax(0, 1fr); }
+  .cols { display: grid; gap: 16px; }
+  .cols.a { grid-template-columns: 320px minmax(0, 1fr); }
   .cols.b { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
   @media (max-width: 860px) {
     .cols.a, .cols.b { grid-template-columns: minmax(0, 1fr); }
   }
 
-  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 220px; color: var(--fg2); background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); }
+  .empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; min-height: 220px; color: var(--muted); background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); }
   .empty p { margin: 0; text-align: center; white-space: pre-line; }
 
-  .about { padding: 14px; background: color-mix(in srgb, var(--card-bg) 60%, transparent); border: var(--card-border); border-radius: var(--card-r); color: var(--fg2); font-size: var(--fs-small); }
-  .about h3 { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; font-size: 12px; font-weight: 700; color: var(--fg); }
-  .about h3.warn { color: var(--warn); }
+  .about { padding: 16px 20px; background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); color: var(--text2); font-size: 12px; line-height: 20px; }
+  .about h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; font-size: 13px; line-height: 20px; font-weight: 600; color: var(--ink); }
   .about p { margin: 0; }
-  .about hr { border: none; border-top: 1px solid var(--grid); margin: 10px 0; }
+  .about hr { margin: 12px 0; }
   .about ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-  .about li { display: flex; gap: 6px; }
-  /* 기준 전환: 다른 세그먼트보다 한 단계 크게(높이 26px, 글자 13px). */
-  .view-seg { width: 210px; align-self: center; flex: none; }
-  .view-seg :global(button) { min-height: 26px; font-size: 13px; font-weight: 600; padding: 3px 14px; }
-  :global(:root[data-skin="macos"]) .view-seg :global(button) { min-height: 26px; line-height: 20px; font-size: 13px; }
-  :global(:root[data-skin="macos"]) .page { --card-bg: var(--surface); }
-  :global(:root[data-skin="macos"]) h1 { font-size: 17px; line-height: 20px; }
-  :global(:root[data-skin="macos"]) .seg { background: var(--segment-bg); }
-  :global(:root[data-skin="macos"]) .seg button { background: transparent; min-height: 20px; line-height: 16px; }
-  :global(:root[data-skin="macos"]) .seg button + button { border-left-color: color-mix(in srgb, var(--fg) 4%, transparent); }
-  :global(:root[data-skin="macos"]) .seg button.on { background: var(--segment-selected); color: var(--fg); border-radius: 4px; }
-  :global(:root[data-skin="macos"]) .val { font-size: 22px; line-height: 26px; }
+  .about li { display: flex; gap: 8px; }
 </style>

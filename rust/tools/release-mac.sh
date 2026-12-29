@@ -13,8 +13,6 @@ cd "$workspace/crates/um-app"
 npx -y @tauri-apps/cli@2.12.4 build --target universal-apple-darwin --bundles app --features production --config "$workspace/crates/um-app/tauri.release.conf.json"
 
 app="$workspace/target/universal-apple-darwin/release/bundle/macos/UsageMeter.app"
-codesign --force --deep --sign - "$app"
-codesign --verify --deep --strict "$app"
 binary="$app/Contents/MacOS/usagemeter"
 architectures="$(lipo -info "$binary")"
 printf '%s\n' "$architectures"
@@ -29,6 +27,8 @@ done
 version="$(sed -n '/^\[workspace.package\]/,/^\[/s/^version = "\([^"]*\)"/\1/p' "$workspace/Cargo.toml")"
 test -n "$version"
 test "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$app/Contents/Info.plist")" = "$version"
+# 맥 위젯 확장을 넣고 서명한다.
+bash "$workspace/tools/build-widgets.sh" "$app" com.usagemeter.app UsageMeter "$version" arm64 x86_64
 mkdir -p "$workspace/dist"
 # Homebrew 탭 자동 갱신(bump.sh)과 1.5.0의 업데이트가 이 이름을 기대한다.
 archive="$workspace/dist/UsageMeter-v$version.zip"

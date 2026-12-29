@@ -1,0 +1,974 @@
+//! 솟는 상자(3.0) 제어: 마우스·단축키 → `Tracker` → `Motion` → 맥 창. 메인 스레드 전용.
+//!
+//! 닫혀 있을 때는 시계도 창도 없다. 마우스가 화면 가장자리에 닿으면 깨어나 화면 주기로 돌고,
+//! 다 가라앉으면 창을 숨기고 시계를 버린다.
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+
+use tauri::{AppHandle, Manager};
+use um_core::slime::config::{Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, Tone};
+use um_core::slime::edit::{self, Op};
+use um_core::slime::layout::{Ctx, Env, G, ItemKind, Layout, Target, View, cell_size};
+use um_core::slime::motion::{self, Motion, Phase, Spring};
+use um_core::slime::track::{Mods, Tracker};
+use um_platform::display::{self, DisplayInfo, TaskbarSide};
+use um_platform::keys::{self, Combo, DeleteWatch, HotKey};
+use um_platform::mouse::MouseKind;
+use um_platform::scene::{self, Scene};
+use um_platform::wallpaper::{self, Strip};
+use um_platform::slime::{Backdrop, SlimeWindow, Ticker, glass_supported, reduce_flags};
+use um_render::slime::{self as draw, Action, EditHit, EditPaint, HoverHit, Look, Paint, SlimeData};
+
+use crate::slime_edit::Act;
+use crate::state::AppState;
+
+/// 가장자리로 치는 거리(`Ctx::zone_at`과 같음).
+const EDGE: f64 = um_core::slime::layout::TOUCH;
+/// 열린 메뉴·전체 화면을 다시 살피는 간격(초).
+const SCENE_EVERY: f64 = 0.25;
+/// 끌어 놓을 자리를 보이는 그림의 열쇠.
+const DROP: &str = "drop";
+const CLOSE: &str = "close";
+/// 배치를 고친 뒤 상자를 이만큼 더 보여 준다(초).
+const EDIT_HOLD: f64 = 6.0;
+/// 이만큼(초) 꾹 누르면 배치를 고친다. 그 전에 이만큼(pt) 움직이면 누르지 않은 것으로 본다.
+const PRESS_HOLD: f64 = 0.45;
+const PRESS_SLOP: f64 = 8.0;
+
+/// 상자의 항목을 누르고 있는 중. 떼면 원래 할 일을, 꾹 누르면 고치기를 한다.
+struct Hold { at: f64, x: f64, y: f64, i: usize, action: Option<Action> }
+
+/// 편집 중 끌고 있는 항목.
+struct Drag {
+    i: usize,
+    key: String,
+    resize: bool,
+    /// 누른 곳과 그때 항목이 있던 자리(화면 안 pt).
+    from: (f64, f64),
+    at: (f64, f64),
+    /// 놓으면 할 일.
+    op: Option<Op>,
+    /// 놓을 자리(x, y, w, h, 놓을 수 있는지). x, y는 화면 안, w, h는 배율 전 pt.
+    drop: Option<(f64, f64, f64, f64, bool)>,
+}
+
+/// 설정 창이 보여 달라고 한 자리. `avoid`가 있으면 그 창(주 화면 왼쪽 위 원점)을 가장 덜 가리는 자리로 옮긴다.
+struct Preview { place: Place, avoid: Option<[f64; 4]> }
+
+struct Slime {
+    app: AppHandle,
+    win: SlimeWindow,
+    tracker: Tracker,
+    motion: Motion,
+    ticker: Option<Ticker>,
+    displays: Vec<DisplayInfo>,
+    /// 상자가 있는(또는 마지막으로 있던) 화면.
+    display: Option<DisplayInfo>,
+    env: Env,
+    cfg: SlimeConfig,
+    layouts: Layouts,
+    detail_rows: Vec<usize>,
+    data: Option<SlimeData>,
+    fill: um_core::settings::BarFillMode,
+    /// 자료·설정이 바뀔 때마다 늘어 항목 그림을 다시 그리게 한다.
+    revision: u64,
+    shown: (Phase, Option<Layout>),
+    painted: HashMap<String, String>,
+    hover: Option<HoverHit>,
+    scene: Scene,
+    scene_at: f64,
+    last_tick: f64,
+    moving: bool,
+    dark: bool,
+    reduce: (bool, bool),
+    hotkey: Option<(Hotkey, HotKey)>,
+    esc: Option<HotKey>,
+    delete: Option<DeleteWatch>,
+    close_keys: bool,
+    /// 설정 창이 열어 두라고 한 자리. 클릭과 닫는 키는 받지 않는다.
+    preview: Option<Preview>,
+    /// 배치 편집 중이면 (종류, 고른 항목).
+    edit: Option<(Kind, Option<usize>)>,
+    /// 편집에서 마지막으로 무언가 바꾼 시각.
+    held_at: f64,
+    /// 배치 편집 중 마지막으로 본 마우스 자리.
+    edit_cursor: Option<(f64, f64)>,
+    /// 눌러서 상자를 닫은 시각. 같은 클릭으로 아이콘이 다시 열지 않게 한다.
+    closed_at: f64,
+    drag: Option<Drag>,
+    /// 그래프 화살표로 넘겨 보는 AI. 상자가 닫히면 설정한 AI로 돌아간다.
+    /// 화살표로 잠깐 넘겨 보는 AI(항목 열쇠 → AI).
+    views: HashMap<String, String>,
+    hold: Option<Hold>,
+    /// 뜬 상자를 꾹 눌러 고치는 중이면 그 상자의 자리.
+    home: Option<Target>,
+    /// 꾹 누른 손가락을 떼지 않고 바로 끌 항목과 누른 곳.
+    grab: Option<(usize, f64, f64)>,
+    /// 상자를 빌린 채로 할 수 없어 틀이 끝난 뒤 옮길 일.
+    commit: Option<Press>,
+    /// 설정이 바뀌어 용수철 목표를 다시 잡아야 한다.
+    dirty: bool,
+    /// 메뉴바 색 재질이 쓰는 배경 그림 띠와 그 출처(그림이 바뀌면 다시 읽는다).
+    strip: Option<((String, bool, String), Option<Strip>)>,
+}
+
+thread_local! {
+    static SLIME: RefCell<Option<Slime>> = const { RefCell::new(None) };
+}
+
+fn with<R>(f: impl FnOnce(&mut Slime) -> R) -> Option<R> {
+    SLIME.with(|s| s.try_borrow_mut().ok()?.as_mut().map(f))
+}
+
+/// 앱 시작 때 한 번(메인 스레드).
+pub fn init(app: &AppHandle) {
+    let win = match SlimeWindow::new() {
+        Ok(w) => w,
+        Err(e) => return tracing::warn!("상자 창을 만들지 못했습니다: {e}"),
+    };
+    let none = um_core::slime::config::Grid { c: 0, r: 0, w: vec![] };
+    SLIME.with(|s| {
+        *s.borrow_mut() = Some(Slime {
+            app: app.clone(), win, tracker: Tracker::default(), motion: Motion::default(), ticker: None, displays: display::displays(), display: None,
+            env: Env::default(), cfg: SlimeConfig::default(), layouts: Layouts { h: none.clone(), v: none.clone(), c: none }, detail_rows: vec![],
+            data: None, fill: Default::default(), revision: 0, shown: (Phase::Closed, None), painted: HashMap::new(), hover: None,
+            scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, strip: None,
+        })
+    });
+}
+
+pub fn refresh_displays() {
+    with(|s| {
+        s.displays = display::displays();
+        // 상자가 있던 화면이 사라지거나 크기가 바뀌면 닫는다.
+        if let Some(d) = &s.display && !s.displays.contains(d) { s.reset(); }
+    });
+}
+
+/// 설정이나 사용량이 바뀌었다. 열려 있으면 바로 다시 그린다.
+pub fn refresh(st: &AppState) {
+    with(|s| {
+        s.dirty |= s.cfg != st.slime;
+        let edit = st.slime_edit.as_ref().map(|e| (e.kind, e.sel));
+        if edit.map(|e| e.0) != s.edit.map(|e| e.0) {
+            // 열려 있던 상자는 접고 편집할 상자만 남긴다.
+            let (t, ctx) = s.split();
+            t.close_now(&ctx);
+            t.view = View::Glance;
+            s.drag = None;
+            s.dirty = true;
+            if edit.is_none() { (s.home, s.grab) = (None, None); }
+        }
+        if (edit.is_some() || s.preview.is_some()) && (edit != s.edit || s.cfg != st.slime) { s.held_at = now(); }
+        s.edit = edit;
+        s.cfg = st.slime.clone();
+        s.sync_hotkey();
+        if s.ticker.is_none() && s.held() { s.wake_preview(st); }
+        if s.ticker.is_some() {
+            s.load(st);
+            s.moving = true;
+        }
+    });
+}
+
+/// 설정 창에서 바꾼 모습을 잠깐 보여 준다. None이면 가라앉는다. `fixed`면 설정 창을 가려도 그 자리에 띄운다.
+pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool) {
+    let avoid = app.get_webview_window("settings").filter(|_| !fixed).and_then(|w| {
+        let (k, p, s) = (w.scale_factor().ok()?, w.outer_position().ok()?, w.outer_size().ok()?);
+        let (x, y) = (p.x as f64 / k, p.y as f64 / k);
+        Some([x, y, x + s.width as f64 / k, y + s.height as f64 / k])
+    });
+    let st = crate::shared(app);
+    let Ok(st) = st.lock() else { return };
+    with(|s| {
+        s.preview = place.map(|place| Preview { place, avoid });
+        if place.is_some() { s.held_at = now(); }
+        if place.is_some() && s.ticker.is_none() { s.wake_preview(&st); }
+    });
+}
+
+/// 메뉴에서 "상자 열기·닫기", 단축키.
+pub fn toggle(app: &AppHandle) {
+    let st = crate::shared(app);
+    let Ok(st) = st.try_lock() else { return };
+    with(|s| {
+        if s.edit.is_some() { return; }
+        let Some((x, y)) = cursor_position() else { return };
+        if s.ticker.is_none() && !s.wake(&st, x, y) { return; }
+        let now = now();
+        let (tracker, ctx) = s.split();
+        tracker.hotkey(&ctx, now);
+    });
+}
+
+/// 비켜 갈 핫코너. 설정에서 끄면 없는 것으로 본다.
+pub fn hot_corners(st: &AppState) -> [bool; 4] {
+    if st.slime.hot_away { um_platform::corners::hot() } else { [false; 4] }
+}
+
+/// 상자가 솟아 있는가.
+pub fn is_open() -> bool { with(|s| s.tracker.hover.is_some()).unwrap_or(false) }
+
+/// 메뉴바 아이콘 클릭. 아이콘 아래로 솟고, 열려 있었으면 닫는다.
+pub fn tray_click(app: &AppHandle, rect: crate::panels::Rect) {
+    let st = crate::shared(app);
+    let Ok(st) = st.lock() else { return };
+    let (x, y) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+    with(|s| {
+        if s.edit.is_some() || now() - s.closed_at < 0.5 { return; }
+        let Some((id, lx)) = s.screen_of(x, y).map(|(d, lx, _)| (d.id.clone(), lx)) else { return };
+        if (s.ticker.is_none() || s.display.as_ref().is_none_or(|d| d.id != id)) && !s.wake(&st, x, y) { return; }
+        let now = now();
+        let (tracker, ctx) = s.split();
+        if tracker.hover.is_some() { tracker.close_now(&ctx); } else { tracker.open_under(&ctx, lx, now); }
+    });
+}
+
+/// 마우스 감시에서 부른다. 전역 좌표(왼쪽 아래 원점). 상자가 처리한 클릭이면 true.
+pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) -> bool {
+    match kind {
+        MouseKind::Move => {
+            // 깨어 있으면 시계가 직접 커서를 읽는다.
+            let near = with(|s| s.ticker.is_none() && s.cfg.box_on() && s.cfg.open != Open::Off && s.at_edge(x, y)).unwrap_or(false);
+            if near && let Ok(st) = crate::shared(app).try_lock() {
+                with(|s| {
+                    // 고치는 중에 가장자리에 대면 고치던 상자를 다시 보여 준다.
+                    if s.edit.is_some() { s.held_at = now(); }
+                    s.wake(&st, x, y)
+                });
+            }
+            false
+        }
+        MouseKind::Down | MouseKind::RightDown => match with(|s| s.press(x, y, kind == MouseKind::RightDown)) {
+            // 바깥을 눌러 끝낸 클릭은 원래 앱에도 그대로 간다.
+            None | Some(Press::Pass) => false,
+            Some(p) => { let outside = matches!(p, Press::Finish(false)); run(app, p); !outside }
+        },
+    }
+}
+
+enum Press {
+    Act(Action),
+    Edit(Act),
+    /// 뜬 상자에서 고치기 시작(종류, 누른 항목).
+    Begin(Kind, usize),
+    /// 뜬 상자에서 고치기 끝. 상자 안을 눌러 끝냈으면 true.
+    Finish(bool),
+    /// 오른쪽 클릭으로 닫기. 고치던 중이면 고치기도 끝낸다.
+    Close,
+    Handled,
+    Pass,
+}
+
+fn run(app: &AppHandle, p: Press) {
+    match p {
+        Press::Act(a) => act(app, a),
+        Press::Edit(a) => crate::slime_edit::run(app, a),
+        Press::Begin(kind, i) => crate::slime_edit::begin(app, kind, i),
+        Press::Finish(_) => crate::slime_edit::end(app),
+        Press::Close => {
+            crate::slime_edit::end(app);
+            with(|s| {
+                s.held_at = f64::NEG_INFINITY;
+                close_if_open(s);
+                s.closed_at = now();
+            });
+        }
+        Press::Handled | Press::Pass => {}
+    }
+}
+
+fn act(app: &AppHandle, a: Action) {
+    match a {
+        Action::Glance | Action::Detail => { with(|s| s.set_view(if a == Action::Detail { View::Detail } else { View::Glance })); }
+        Action::Close => close(),
+        Action::Settings => { close(); crate::windows::open(app, "settings"); }
+        Action::Analytics => { close(); crate::windows::open(app, "analytics"); }
+        Action::Refresh => { let app = app.clone(); std::thread::spawn(move || crate::refresh_all(&app)); }
+        Action::Lines => crate::menu::toggle_lines(app),
+        Action::ChartPrev | Action::ChartNext => {
+            let st = crate::shared(app);
+            let Ok(st) = st.lock() else { return };
+            with(|s| s.turn_chart(&st, if a == Action::ChartNext { 1 } else { -1 }));
+        }
+    }
+}
+
+/// 키나 단추로 닫는다. 마우스가 가장자리를 떠났다 와야 다시 열린다.
+pub fn close() {
+    with(|s| {
+        s.held_at = f64::NEG_INFINITY;
+        let (t, ctx) = s.split();
+        t.close_now(&ctx);
+    });
+}
+
+fn cursor_position() -> Option<(f64, f64)> {
+    #[cfg(debug_assertions)]
+    if let Some(p) = script::position() { return Some(p); }
+    um_platform::mouse::cursor_position()
+}
+
+fn mouse_down() -> bool {
+    #[cfg(debug_assertions)]
+    if let Some(h) = script::held() { return h; }
+    keys::mouse_down()
+}
+
+/// 개발용: `UM_SLIME_SCRIPT="초:x,y[!] 초:x,y ..."`면 실제 마우스 대신 이 길을 따라간다(주 화면, 왼쪽 위 원점 pt, `!`는 클릭, `@`는 단축키, `~`는 다음 줄까지 누르고 있기).
+#[cfg(debug_assertions)]
+pub mod script {
+    use super::*;
+    use std::sync::OnceLock;
+    use std::time::Duration;
+
+    struct Step { t: f64, x: f64, y: f64, click: bool, right: bool, key: bool, hold: bool }
+    static STEPS: OnceLock<Vec<Step>> = OnceLock::new();
+    static START: OnceLock<f64> = OnceLock::new();
+
+    pub fn start(app: &AppHandle) {
+        let Ok(text) = std::env::var("UM_SLIME_SCRIPT") else { return };
+        let steps = text.split_whitespace().filter_map(|s| {
+            let (t, p) = s.split_once(':')?;
+            let (click, right, key, hold) = (p.contains('!'), p.contains('^'), p.contains('@'), p.contains('~'));
+            let (x, y) = p.trim_end_matches(['!', '^', '@', '~']).split_once(',')?;
+            Some(Step { t: t.parse().ok()?, x: x.parse().ok()?, y: y.parse().ok()?, click, right, key, hold })
+        }).collect();
+        let _ = STEPS.set(steps);
+        tracing::info!("시험 시작");
+        let _ = START.set(now());
+        // 개발용: UM_SLIME_EDIT=h|v|c면 그 배치의 편집을 켠 채 시작한다.
+        if let Ok(k) = std::env::var("UM_SLIME_EDIT") {
+            let h = app.clone();
+            std::thread::spawn(move || {
+                std::thread::sleep(Duration::from_secs(2));
+                if k == "preview" {
+                    let g = h.clone();
+                    let _ = h.run_on_main_thread(move || super::preview(&g, Some(super::Place::T), true));
+                    return;
+                }
+                let _ = crate::slime_edit::command(&h, serde_json::json!({ "cmd": "start", "kind": k }));
+            });
+        }
+        let app = app.clone();
+        std::thread::spawn(move || {
+            let (mut done, mut last) = (0, 0);
+            loop {
+                std::thread::sleep(Duration::from_millis(16));
+                let t = now() - START.get().unwrap();
+                let steps = STEPS.get().unwrap();
+                while done < steps.len() && steps[done].t <= t { done += 1; }
+                let fire: Vec<(bool, bool, bool)> = steps[last..done].iter().filter(|s| s.click || s.right || s.key).map(|s| (s.click, s.right, s.key)).collect();
+                last = done;
+                let h = app.clone();
+                let _ = app.run_on_main_thread(move || {
+                    let Some((x, y)) = position() else { return };
+                    // 로그인이 없는 시험 폴더에서도 선이 나오게 한다.
+                    if std::env::var_os("UM_SLIME_SAMPLE").is_some() && let Ok(mut st) = crate::shared(&h).try_lock() {
+                        for s in crate::slime_data::sample::snapshots(chrono::Utc::now()) { st.snapshots.entry(s.id.clone()).or_insert(s); }
+                    }
+                    if !on_mouse(&h, x, y, MouseKind::Move) { crate::panels::on_mouse(&h, x, y, MouseKind::Move); }
+                    for (click, right, key) in fire {
+                        if right { on_mouse(&h, x, y, MouseKind::RightDown); }
+                        if click { tracing::info!("시험 클릭 {x},{y} 처리={}", on_mouse(&h, x, y, MouseKind::Down)); }
+                        if key { toggle(&h); }
+                    }
+                });
+            }
+        });
+    }
+
+    pub fn held() -> Option<bool> {
+        let (steps, t) = (STEPS.get()?, now() - START.get()?);
+        Some(steps.iter().rfind(|s| s.t <= t).is_some_and(|s| s.hold))
+    }
+
+    pub fn position() -> Option<(f64, f64)> {
+        let (steps, t) = (STEPS.get()?, now() - START.get()?);
+        let i = steps.iter().rposition(|s| s.t <= t)?;
+        let (a, b) = (&steps[i], steps.get(i + 1).unwrap_or(&steps[i]));
+        let k = if b.t > a.t { ((t - a.t) / (b.t - a.t)).clamp(0.0, 1.0) } else { 0.0 };
+        let h = display_height()?;
+        Some((a.x + (b.x - a.x) * k, h - (a.y + (b.y - a.y) * k)))
+    }
+
+    fn display_height() -> Option<f64> {
+        static H: OnceLock<Option<f64>> = OnceLock::new();
+        *H.get_or_init(|| display::displays().first().map(|d| d.height_pt))
+    }
+}
+
+/// 단조 증가 시각(초). 화면 주기 시각과 같은 시계다.
+fn now() -> f64 { um_platform::slime::media_time() }
+
+fn env_of(d: &DisplayInfo, hot: [bool; 4]) -> Env {
+    let (w, h) = (d.width_pt, d.height_pt);
+    // Dock의 실제 폭은 추가 권한 없이 알 수 없어 변 전체를 Dock 자리로 본다.
+    let dock = d.taskbar.filter(|t| t.thickness > 0.0).and_then(|t| Some(match t.side {
+        TaskbarSide::Bottom => (Place::B, [0.0, h - t.thickness, w, h]),
+        TaskbarSide::Left => (Place::L, [0.0, 0.0, t.thickness, h]),
+        TaskbarSide::Right => (Place::R, [w - t.thickness, 0.0, w, h]),
+        TaskbarSide::Top => return None,
+    }));
+    Env { w, h, menu_h: d.menu_h, task_h: 0.0, windows: false, dock, notch: d.notch.map(|n| (n.width, n.height)), island: false, hot }
+}
+
+/// 다른 화면과 맞닿은 변인지. 마우스가 멈추지 않는 변에서는 상자를 열지 않는다.
+fn shared_edge(ds: &[DisplayInfo], d: &DisplayInfo, x: f64, y: f64) -> bool {
+    let beyond = [(x < EDGE, -2.0, y), (d.width_pt - x < EDGE, d.width_pt + 2.0, y), (y < EDGE, x, -2.0), (d.height_pt - y < EDGE, x, d.height_pt + 2.0)];
+    beyond.iter().filter(|b| b.0).any(|&(_, bx, by)| {
+        let (gx, gy) = d.to_global(bx, by);
+        ds.iter().any(|o| o.id != d.id && o.to_local(gx, gy).is_some())
+    })
+}
+
+impl Slime {
+    fn split(&mut self) -> (&mut Tracker, Ctx<'_>) {
+        let Slime { tracker, env, cfg, layouts, detail_rows, .. } = self;
+        let view = tracker.view;
+        (tracker, Ctx { env, cfg, layouts, view, detail_rows })
+    }
+
+    fn ctx(&self) -> Ctx<'_> {
+        Ctx { env: &self.env, cfg: &self.cfg, layouts: &self.layouts, view: self.tracker.view, detail_rows: &self.detail_rows }
+    }
+
+    fn screen_of(&self, x: f64, y: f64) -> Option<(&DisplayInfo, f64, f64)> {
+        // 화면 맨 위·오른쪽 끝에서는 커서 좌표가 화면 크기와 같게 나오므로 살짝 안쪽으로 본다.
+        [(0.0, 0.0), (0.0, -0.5), (-0.5, 0.0), (-0.5, -0.5), (0.0, 0.5), (-0.5, 0.5)].iter()
+            .find_map(|(dx, dy)| self.displays.iter().find_map(|d| d.to_local(x + dx, y + dy).map(|(lx, ly)| (d, lx, ly))))
+    }
+
+    fn at_edge(&self, x: f64, y: f64) -> bool {
+        self.screen_of(x, y).is_some_and(|(d, lx, ly)| {
+            (lx < EDGE || ly < EDGE || d.width_pt - lx < EDGE || d.height_pt - ly < EDGE) && !shared_edge(&self.displays, d, lx, ly)
+        })
+    }
+
+    /// 자료와 설정을 앱 상태에서 다시 읽는다.
+    fn load(&mut self, st: &AppState) {
+        self.cfg = st.slime.clone();
+        self.fill = st.main.bar_fill_mode;
+        let data = crate::slime_data::build(&self.app, st, &self.views);
+        self.detail_rows = data.ais.iter().map(|a| a.items.len()).collect();
+        self.layouts = edit::snug(crate::slime_edit::current(st));
+        self.data = Some(data);
+        self.revision += 1;
+    }
+
+    /// 커서가 있는 화면에서 깨어난다. 열 수 없는 상황이면 false.
+    fn wake(&mut self, st: &AppState, x: f64, y: f64) -> bool {
+        let Some((d, _, _)) = self.screen_of(x, y) else { return false };
+        let d = d.clone();
+        if !st.slime.box_on() || st.disabled_displays.contains(&d.id) { return false; }
+        self.scene = scene::scene(self.global_rect(&d));
+        self.scene_at = now();
+        if st.slime.full && self.scene.full_screen && !self.held() { return false; }
+        self.load(st);
+        self.env = env_of(&d, hot_corners(st));
+        self.dark = um_platform::system_dark();
+        self.reduce = reduce_flags();
+        self.win.place(d.strip_frame(0.0, 0.0, d.width_pt, d.height_pt), d.scale);
+        self.display = Some(d);
+        self.motion = Motion::default();
+        self.shown = (Phase::Closed, None);
+        self.painted.clear();
+        self.last_tick = 0.0;
+        self.apply_look();
+        let app = self.app.clone();
+        self.ticker = Ticker::start(x, y, move |t| {
+            if let Some(Some(p)) = with(|s| { s.tick(t); s.commit.take() }) { run(&app, p); }
+        });
+        self.ticker.is_some()
+    }
+
+    /// 설정 창이 상자를 보여 주는 중인지. 창이 가려지면 웹뷰의 타이머가 멈추므로 시간은 여기서 잰다.
+    fn held(&self) -> bool {
+        (self.preview.is_some() || self.edit.is_some()) && (self.drag.is_some() || now() - self.held_at < EDIT_HOLD)
+    }
+
+    /// 설정 창이 보여 주는 상자가 떠 있는지(마우스로 연 상자와 배치 편집은 아님).
+    fn previewing(&self) -> bool {
+        self.edit.is_none() && self.shown.0 == Phase::Open && self.tracker.hover.is_none() && self.held()
+    }
+
+    /// 커서(설정 창을 쓰는 중)가 있는 화면에서 미리보기로 깨어난다.
+    fn wake_preview(&mut self, st: &AppState) {
+        if let Some((x, y)) = cursor_position() { self.wake(st, x, y); }
+    }
+
+    /// 미리보기 자리. 쓰지 않는 자리를 달라고 하면 쓰는 자리 중 첫 곳.
+    fn preview_layout(&self) -> Option<Layout> {
+        if !self.cfg.box_on() || !self.held() { return None; }
+        let places = &self.cfg.places;
+        let order: Vec<Place> = match self.edit {
+            // 편집할 종류의 자리. 켜 둔 자리를 먼저 쓰고, 다 꺼져 있어도 편집은 된다.
+            Some((k, _)) => {
+                let of = |on: bool| [Place::T, Place::B, Place::L, Place::R, Place::Tl, Place::Tr, Place::Bl, Place::Br].into_iter()
+                    .filter(move |p| p.kind() == k && places.contains(p) == on);
+                of(true).chain(of(false)).collect()
+            }
+            None => std::iter::once(self.preview.as_ref()?.place).filter(|p| places.contains(p)).chain(places.iter().copied()).collect(),
+        };
+        let ctx = self.ctx();
+        // 뜬 상자에서 고치면 그 자리에 그대로 둔다.
+        if let Some(l) = self.edit.and(self.home.as_ref()).and_then(|t| ctx.solve(t, false).ok()) { return Some(l); }
+        let mut spots = order.into_iter().filter_map(|p| {
+            let mut t = ctx.aim(p, false)?;
+            t.free = self.cfg.pos_mode == PosMode::Cursor;
+            ctx.solve(&t, false).ok()
+        });
+        let avoid = self.preview.as_ref().filter(|_| self.edit.is_none()).and_then(|p| p.avoid).zip(self.display.as_ref());
+        let Some((w, d)) = avoid else { return spots.next() };
+        let g = self.global_rect(d);
+        let hidden = |l: &Layout| [l.a, l.b].iter().map(|r| {
+            let side = |a: f64, b: f64, c: f64, d: f64| (b.min(d) - a.max(c)).max(0.0);
+            side(r[0], r[2], w[0] - g[0], w[2] - g[0]) * side(r[1], r[3], w[1] - g[1], w[3] - g[1])
+        }).sum::<f64>();
+        spots.min_by(|a, b| hidden(a).total_cmp(&hidden(b)))
+    }
+
+    /// 창 목록과 같은 좌표(주 화면 왼쪽 위 원점).
+    fn global_rect(&self, d: &DisplayInfo) -> [f64; 4] {
+        let primary = self.displays.first().map_or(d.height_pt, |p| p.height_pt);
+        let (x, y) = d.to_global(0.0, 0.0);
+        [x, primary - y, d.width_pt, d.height_pt]
+    }
+
+    /// 한 틀.
+    fn tick(&mut self, t: f64) {
+        let dt = if self.last_tick > 0.0 { (t - self.last_tick).clamp(0.0, 0.033) } else { 1.0 / 60.0 };
+        self.last_tick = t;
+        let now = now();
+        if now - self.scene_at > SCENE_EVERY && let Some(d) = &self.display {
+            self.scene = scene::scene(self.global_rect(d));
+            self.scene_at = now;
+        }
+        self.tracker.blocked = self.scene.menu_open || crate::panels::menu_tracking();
+
+        let cursor = cursor_position().and_then(|(x, y)| {
+            let (d, lx, ly) = self.screen_of(x, y)?;
+            (Some(&d.id) == self.display.as_ref().map(|d| &d.id)).then(|| (lx, ly, shared_edge(&self.displays, d, lx, ly)))
+        });
+        let at = cursor.map(|c| (c.0, c.1));
+        self.hold_on(at, now);
+        if self.home.is_some() && self.edit.is_some() && !self.held() { self.commit = Some(Press::Finish(true)); }
+        let (alt, ctrl, meta, shift) = keys::modifiers();
+        let close_delay = self.cfg.close_delay;
+        let open = self.shown.0 == Phase::Open;
+        let cursor = cursor.filter(|_| self.edit.is_none());
+        let (tracker, ctx) = self.split();
+        match cursor {
+            Some((x, y, edge)) if open || !edge => tracker.pointer(&ctx, x, y, mouse_down(), Mods { alt, ctrl, meta, shift }, now),
+            _ => tracker.leave(now, close_delay),
+        }
+        tracker.tick(&ctx, now);
+        let near = cursor.is_some_and(|(x, y, _)| ctx.zone_at(x, y, false).is_some());
+        self.settle(at);
+        self.drag_to(at);
+
+        let (phase, visible) = (self.shown.0, matches!(self.shown.0, Phase::Open | Phase::Toast));
+        if self.moving {
+            let l = self.shown.1.clone().or_else(|| self.tracker.last.as_ref().map(|l| l.1.clone()));
+            let k = l.as_ref().map(|l| l.k);
+            // 시안의 "여는 중" 판정은 내용이 보이는 단계(목표 O=1)다.
+            self.moving = self.motion.step(dt, visible, k == Some(Kind::V), k == Some(Kind::C), self.cfg.bounce, self.reduce.0);
+            if let Some(l) = &l { self.present(l, phase, visible); }
+        }
+        // 다 가라앉았고 기다리는 것도 없으면 잠든다. 키를 기다리는 중이면 가장자리에 있는 동안 깨어 있는다.
+        let waiting = self.held() && self.cfg.box_on() || self.tracker.hover.is_some() || self.tracker.peek.is_some() || self.tracker.next_deadline().is_some();
+        if phase == Phase::Closed && !self.moving && !waiting && !(near && (self.cfg.open == Open::Mod || self.tracker.mute)) { self.sleep(); }
+    }
+
+    /// 상태를 화면 목표로 옮긴다. 자리가 바뀌었을 때만 용수철과 항목 그림을 고친다.
+    fn settle(&mut self, cursor: Option<(f64, f64)>) {
+        let hover = cursor.filter(|_| self.edit.is_none()).and_then(|(x, y)| self.hit(x, y));
+        if hover != self.hover { self.hover = hover; self.moving = true; }
+        let (tracker, ctx) = self.split();
+        let (mut phase, mut layout) = tracker.want(&ctx);
+        let on = cursor.is_some_and(|(x, y)| tracker.interactive_at(x, y) || (ctx.cfg.open == Open::Click && tracker.near_bump(&ctx, x, y)));
+        let peek = tracker.peek;
+        if self.edit.is_none() { self.win.set_interactive(on); }
+        if phase == Phase::Closed && let Some(l) = self.preview_layout() {
+            // Closed로 적어 두면 클릭은 뒤로 흐르고, 가라앉을 때 쓸 모양은 남는다.
+            self.tracker.last = Some((Phase::Closed, l.clone()));
+            if self.edit.is_some() {
+                let on = self.drag.is_some() || cursor.is_some_and(|(x, y)| on_box(&l, x, y));
+                // 상자 위에서 움직이는 동안만 늘린다. 마우스를 세워 두면 가라앉는다.
+                if on && cursor != self.edit_cursor { self.held_at = now(); }
+                self.edit_cursor = cursor;
+                self.win.set_interactive(on);
+            } else {
+                self.win.set_interactive(cursor.is_some_and(|(x, y)| on_box(&l, x, y)));
+            }
+            (phase, layout) = (Phase::Open, Some(l));
+        } else if self.edit.is_some() {
+            self.win.set_interactive(false);
+        }
+        let changed = (phase, &layout) != (self.shown.0, &self.shown.1) || std::mem::take(&mut self.dirty);
+        if changed || phase == Phase::Peek {
+            let ctx = Ctx { env: &self.env, cfg: &self.cfg, layouts: &self.layouts, view: self.tracker.view, detail_rows: &self.detail_rows };
+            self.motion.retarget(&ctx, phase, layout.as_ref(), peek.as_ref());
+            self.moving = true;
+        }
+        if changed {
+            if let Some(l) = &layout {
+                let behind = self.env.dock.is_some_and(|(p, _)| match p { Place::B => l.p.bottom(), Place::L => l.p.left(), _ => l.p.right() })
+                    && self.cfg.dock_way == um_core::slime::config::DockWay::Behind;
+                self.win.set_under(behind, self.cfg.menu_way == MenuWay::Behind && l.p.top());
+            }
+            if self.shown.0 == Phase::Closed && phase != Phase::Closed { self.win.show(); }
+            let menu = self.under_menu();
+            self.shown = (phase, layout);
+            // 메뉴 글자 뒤에 놓일 때와 아닐 때 색이 다를 수 있다. 가라앉는 동안에는 그대로 둔다.
+            if phase != Phase::Closed && menu != self.under_menu() { self.painted.clear(); self.apply_look(); }
+        }
+        self.sync_close_keys();
+        if (self.moving || self.drag.is_some()) && matches!(self.shown.0, Phase::Open | Phase::Toast) { self.paint_items(); }
+    }
+
+    /// 메뉴바 글자가 상자 위에 놓이는 자리인지.
+    fn under_menu(&self) -> bool {
+        self.cfg.menu_way == MenuWay::Behind && self.shown.1.as_ref().is_some_and(|l| l.p.top())
+    }
+
+    fn look(&self) -> Look {
+        let light = || self.strip.as_ref().and_then(|s| s.1.as_ref()).map_or(!self.dark, Strip::light);
+        // 메뉴 글자색은 맥이 배경 그림에 맞춰 정하므로, 그 글자가 읽히는 쪽으로 상자 색을 맞춘다.
+        if self.under_menu() {
+            return match (light(), self.cfg.mat) {
+                (true, _) => Look::Light,
+                (false, Material::Glass | Material::Bar) if !self.reduce.1 => Look::Glass,
+                _ => Look::Solid,
+            };
+        }
+        match self.cfg.mat {
+            Material::Bar => if light() { Look::Light } else { Look::Glass },
+            Material::Glass if !self.reduce.1 => {
+                let dark = match self.cfg.tone { Tone::Auto => self.dark, Tone::Dark => true, Tone::Light => false };
+                if dark { Look::Glass } else { Look::Light }
+            }
+            _ => Look::Solid,
+        }
+    }
+
+    fn apply_look(&mut self) {
+        if self.cfg.mat == Material::Bar || self.under_menu() { self.read_strip(); }
+        let k = 1.0 - self.cfg.clear / 100.0;
+        let look = self.look();
+        // 맥 유리는 색을 옅게만 깔고 글자는 둘레 그림자로 읽히게 한다(`SlimeWindow::set_look`). 투명도가 끝(60)이면 어두운 유리는 덧칠이 없어 독과 같고, 밝은 유리는 검은 글자가 읽히게 흰색을 남긴다. 옛 맥의 흐림에는 더 짙게 깐다.
+        let glass = glass_supported();
+        let pale = 1.0 - self.cfg.clear / 60.0;
+        let (dark, light) = if glass { (0.16 * pale, 0.3 + 0.12 * pale) } else { (0.4 * k, 0.5 * k) };
+        let (fill, back, rim) = match (self.cfg.mat, look) {
+            // 뒤의 실제 화면이 비치는 유리에 메뉴바의 평균색만 물들인다.
+            (Material::Bar, _) => {
+                let dark = look != Look::Light;
+                let [r, g, b] = self.strip.as_ref().and_then(|s| s.1.as_ref()).map_or([if dark { 0.1 } else { 0.95 }; 3], Strip::mean);
+                let a = if self.reduce.1 { 1.0 } else if glass { 0.25 + 0.2 * pale } else { 0.6 * k };
+                ([r, g, b, a], if self.reduce.1 { Backdrop::None } else { Backdrop::Glass { dark } }, false)
+            }
+            (_, Look::Glass) => ([16.0 / 255.0, 18.0 / 255.0, 24.0 / 255.0, dark], Backdrop::Glass { dark: true }, !glass),
+            (Material::Glass, Look::Light) if !self.reduce.1 => ([250.0 / 255.0, 251.0 / 255.0, 253.0 / 255.0, light], Backdrop::Glass { dark: false }, !glass),
+            _ => {
+                let dark = look != Look::Light;
+                let c = if dark { 0.0 } else { 0.97 };
+                ([c, c, c, k], if self.cfg.clear > 0.0 && self.cfg.blur && !self.reduce.1 { Backdrop::Blur { dark } } else { Backdrop::None }, false)
+            }
+        };
+        self.win.set_look(fill, back, rim);
+        self.win.set_glow(self.cfg.glow / 100.0, self.cfg.glow_w);
+    }
+
+    fn read_strip(&mut self) {
+        let Some(d) = &self.display else { return };
+        let (x, y) = d.to_global(d.width_pt / 2.0, d.height_pt / 2.0);
+        let Some((path, dark)) = wallpaper::source(x, y) else { return };
+        let src = (path, dark, d.id.clone());
+        if self.strip.as_ref().is_some_and(|s| s.0 == src) { return; }
+        let strip = wallpaper::strip(&src.0, src.1, d.width_pt, d.height_pt, d.menu_h.max(24.0));
+        self.strip = Some((src, strip));
+    }
+
+    fn paint(&self) -> Paint<'_> {
+        Paint {
+            cfg: &self.cfg, fill: self.fill, look: self.look(), detail: self.tracker.view == View::Detail,
+            edit: self.edit.map(|(_, sel)| EditPaint {
+                selected: sel.and_then(|i| self.shown.1.as_ref()?.items.iter().find(|w| index(w) == Some(i)).map(|w| w.key())),
+                dragging: self.drag.as_ref().map(|d| d.key.clone()),
+            }),
+            chart_nav: self.data.as_ref().is_some_and(|d| d.ais.len() > 1),
+            hover: self.hover.clone(), wide_tools: self.cfg.header && self.shown.1.as_ref().is_some_and(|l| l.items.iter().any(|i| i.kind == ItemKind::Header && i.w >= 84.0)),
+        }
+    }
+
+    /// 모습이 바뀐 항목만 다시 그린다.
+    fn paint_items(&mut self) {
+        let (Some(l), Some(scale)) = (self.shown.1.clone(), self.display.as_ref().map(|d| d.scale)) else { return };
+        if self.painted.get("").is_none_or(|r| *r != self.revision.to_string()) {
+            self.painted.clear();
+            self.painted.insert(String::new(), self.revision.to_string());
+            self.apply_look();
+        }
+        for i in &l.items {
+            let key = i.key();
+            let hover = self.hover.as_ref().filter(|h| h.key == key);
+            let dragging = self.drag.as_ref().is_some_and(|d| d.key == key);
+            let sig = format!("{:?}{}x{}{:?}{}{:?}{hover:?}{dragging}", i.kind, i.w, i.h, (i.cw, i.ch), l.s, self.tracker.view);
+            if self.painted.get(&key) == Some(&sig) && self.win.has_item(&key) { continue; }
+            let Some(data) = &self.data else { return };
+            let s = scale * l.s;
+            let pm = draw::render_item(i, data, &self.paint(), s as f32);
+            if let Err(e) = self.win.set_item(&key, pm.data(), pm.width(), pm.height(), scale) { tracing::warn!("상자 항목 그리기 실패: {e}"); }
+            self.win.set_z(&key, if dragging { 2.0 } else { 0.0 });
+            self.painted.insert(key, sig);
+        }
+        let drop = self.drag.as_ref().and_then(|d| d.drop);
+        if let Some((_, _, w, h, ok)) = drop {
+            let sig = format!("{w}x{h}{ok}{}", l.s);
+            if self.painted.get(DROP) != Some(&sig) || !self.win.has_item(DROP) {
+                let pm = draw::render_drop(w, h, ok, self.look(), (scale * l.s) as f32);
+                if let Err(e) = self.win.set_item(DROP, pm.data(), pm.width(), pm.height(), scale) { tracing::warn!("놓을 자리 그리기 실패: {e}"); }
+                self.win.set_z(DROP, 1.0);
+                self.painted.insert(DROP.into(), sig);
+            }
+        }
+        let close = self.close_at(&l).is_some();
+        if close {
+            let hover = self.hover.as_ref().is_some_and(|h| h.key == CLOSE);
+            let sig = hover.to_string();
+            if self.painted.get(CLOSE) != Some(&sig) || !self.win.has_item(CLOSE) {
+                let pm = draw::render_close(hover, self.look(), scale as f32);
+                if let Err(e) = self.win.set_item(CLOSE, pm.data(), pm.width(), pm.height(), scale) { tracing::warn!("닫기 단추 그리기 실패: {e}"); }
+                self.win.set_z(CLOSE, 3.0);
+                self.painted.insert(CLOSE.into(), sig);
+            }
+        }
+        self.win.retain_items(|k| k == DROP && drop.is_some() || k == CLOSE && close || l.items.iter().any(|i| i.key() == k));
+    }
+
+    fn present(&self, l: &Layout, phase: Phase, visible: bool) {
+        let ctx = self.ctx();
+        let outline = self.motion.outline(&ctx, l, phase, self.reduce.0);
+        let rim = if self.cfg.mat == Material::Glass { motion::rim(&outline, ctx.work()) } else { vec![] };
+        let keys: Vec<(String, f64, f64)> = l.items.iter().filter_map(|i| {
+            let k = i.key();
+            self.motion.item_pos(&k).map(|(x, y)| (k, x, y))
+        }).collect();
+        let mut items: Vec<(&str, f64, f64)> = keys.iter().map(|(k, x, y)| (k.as_str(), *x, *y)).collect();
+        items.extend(self.drag.as_ref().and_then(|d| d.drop).map(|d| (DROP, d.0, d.1)));
+        items.extend(self.close_at(l).map(|(x, y)| (CLOSE, x, y)));
+        self.win.frame(&outline, &rim, ctx.work(), self.motion.content_alpha(l, visible), &items);
+    }
+
+    /// 머리줄이 없는 상자의 닫기 단추 자리(왼쪽 위). 화면 끝에서 먼 모퉁이에 둔다.
+    fn close_at(&self, l: &Layout) -> Option<(f64, f64)> {
+        if self.held() || l.items.iter().any(|i| matches!(i.kind, ItemKind::Header | ItemKind::Toast)) { return None; }
+        let (near, far) = (4.0, draw::CLOSE + 4.0);
+        Some((if l.p.right() { l.a[0] + near } else { l.a[2] - far }, if l.p.top() { l.a[3] - far } else { l.a[1] + near }))
+    }
+
+    fn hit(&self, x: f64, y: f64) -> Option<HoverHit> {
+        let l = self.shown.1.as_ref().filter(|_| self.shown.0 == Phase::Open)?;
+        if self.close_at(l).is_some_and(|(cx, cy)| x >= cx && y >= cy && x < cx + draw::CLOSE && y < cy + draw::CLOSE) {
+            return Some(HoverHit { key: CLOSE.into(), action: Some(Action::Close), row: None });
+        }
+        let p = self.paint();
+        // 머리줄 단추가 자세히 화면 위에 있으므로 뒤에 놓인 것부터 본다.
+        l.items.iter().rev().find_map(|i| {
+            let (x, y) = ((x - l.ox) / l.s - i.x, (y - l.oy) / l.s - i.y);
+            draw::hit(i, &p, x, y).or_else(|| draw::detail_hit(i, self.data.as_ref()?, &self.cfg, x, y))
+        })
+    }
+
+    fn press(&mut self, x: f64, y: f64, right: bool) -> Press {
+        let was_open = self.tracker.hover.is_some();
+        let r = self.press_at(x, y, right);
+        if was_open && self.tracker.hover.is_none() { self.closed_at = now(); }
+        r
+    }
+
+    fn press_at(&mut self, x: f64, y: f64, right: bool) -> Press {
+        if self.ticker.is_none() { return Press::Pass; }
+        let Some((lx, ly)) = self.display.as_ref().and_then(|d| d.to_local(x, y).or_else(|| d.to_local(x, y - 0.5))) else {
+            close_if_open(self);
+            return Press::Pass;
+        };
+        if right && self.shown.1.as_ref().is_some_and(|l| on_box(l, lx, ly)) { return Press::Close; }
+        if let Some((kind, _)) = self.edit { return self.edit_press(kind, lx, ly); }
+        // 설정 창이 보여 주는 상자는 누르면 닫힌다.
+        if self.previewing() && self.shown.1.as_ref().is_some_and(|l| on_box(l, lx, ly)) {
+            self.held_at = f64::NEG_INFINITY;
+            return Press::Handled;
+        }
+        if self.tracker.interactive_at(lx, ly) {
+            self.tracker.touch(now());
+            let action = self.hit(lx, ly).and_then(|h| h.action);
+            // 항목은 떼었을 때 움직인다. 꾹 누르면 배치를 고친다.
+            if let Some(i) = self.item_at(lx, ly) {
+                self.hold = Some(Hold { at: now(), x: lx, y: ly, i, action });
+                return Press::Handled;
+            }
+            return action.map_or(Press::Handled, Press::Act);
+        }
+        let now = now();
+        let was_peek = self.tracker.peek.is_some();
+        let (tracker, ctx) = self.split();
+        let near = tracker.near_bump(&ctx, lx, ly);
+        // 돌기를 누르면 열고, 상자 바깥을 누르면 닫는다. 바깥 클릭은 원래 앱에도 그대로 간다.
+        if was_peek && !near && ctx.cfg.open == Open::Click { return Press::Pass; }
+        if tracker.press(&ctx, lx, ly, now) && was_peek { Press::Handled } else { Press::Pass }
+    }
+
+    /// 열린 상자에서 이 자리에 있는 배치 항목.
+    fn item_at(&self, x: f64, y: f64) -> Option<usize> {
+        let l = self.shown.1.as_ref().filter(|_| self.shown.0 == Phase::Open)?;
+        let (x, y) = ((x - l.ox) / l.s, (y - l.oy) / l.s);
+        l.items.iter().find(|w| x >= w.x && y >= w.y && x < w.x + w.w && y < w.y + w.h).and_then(index)
+    }
+
+    /// 누르고 있는 항목을 살핀다. 떼면 원래 할 일, 오래 누르면 그 자리에서 고치기 시작.
+    fn hold_on(&mut self, cursor: Option<(f64, f64)>, now: f64) {
+        let Some(h) = &self.hold else { return };
+        let near = cursor.is_some_and(|(x, y)| (x - h.x).hypot(y - h.y) < PRESS_SLOP);
+        if near && mouse_down() && now - h.at < PRESS_HOLD { return self.tracker.touch(now); }
+        let Some(h) = self.hold.take().filter(|_| near) else { return };
+        if !mouse_down() {
+            self.commit = h.action.map(Press::Act);
+        } else if let (Some(t), Some(l)) = (self.tracker.hover, &self.shown.1) {
+            // 사각형 꼭짓점은 가로 배치를 함께 쓴다.
+            let rect = self.cfg.cshape == um_core::slime::config::CornerShape::Rect;
+            let kind = if rect && l.k == Kind::C { Kind::H } else { l.k };
+            (self.home, self.grab) = (Some(t), Some((h.i, h.x, h.y)));
+            self.commit = Some(Press::Begin(kind, h.i));
+        }
+    }
+
+    /// 가리킨 항목이 보일 AI를 앞뒤로 넘긴다.
+    fn turn_chart(&mut self, st: &AppState, step: isize) {
+        let Some(d) = &self.data else { return };
+        let Some(item) = self.hover.as_ref().and_then(|h| self.shown.1.as_ref()?.items.iter().find(|i| i.key() == h.key)) else { return };
+        let Some(next) = d.turn(item, step) else { return };
+        self.views.insert(item.key(), next);
+        self.load(st);
+        self.moving = true;
+    }
+
+    /// 편집 중에 누름: 빼기, 길이 바꾸기, 끌기 시작. 상자 바깥은 원래 앱으로 흘린다.
+    fn edit_press(&mut self, kind: Kind, x: f64, y: f64) -> Press {
+        let own = self.home.is_some();
+        let Some(l) = self.shown.1.as_ref().filter(|l| on_box(l, x, y)) else { return if own { Press::Finish(false) } else { Press::Pass } };
+        if own && self.hit(x, y).and_then(|h| h.action) == Some(Action::Close) { return Press::Finish(true); }
+        let hit = l.items.iter().rev().find_map(|w| Some((index(w)?, w.key(), draw::edit_hit(w, (x - l.ox) / l.s - w.x, (y - l.oy) / l.s - w.y)?)));
+        let Some((i, key, hit)) = hit else { return Press::Handled };
+        match hit {
+            EditHit::Remove => return Press::Edit(Act::Op(Op::Remove { i })),
+            EditHit::Resize if kind == Kind::C => return Press::Edit(Act::Op(Op::Cycle { i })),
+            _ => {}
+        }
+        let at = self.motion.item_pos(&key).unwrap_or((x, y));
+        self.drag = Some(Drag { i, key, resize: hit == EditHit::Resize, from: (x, y), at, op: None, drop: None });
+        self.moving = true;
+        Press::Edit(Act::Select(i))
+    }
+
+    /// 끄는 항목을 커서에 붙이고 놓을 자리를 정한다. 손을 떼면 `commit`에 남긴다.
+    fn drag_to(&mut self, cursor: Option<(f64, f64)>) {
+        if self.edit.is_some() && let Some((i, x, y)) = self.grab.take() && mouse_down()
+            && let Some(key) = self.shown.1.as_ref().and_then(|l| l.items.iter().find(|w| index(w) == Some(i))).map(|w| w.key()) {
+            let at = self.motion.item_pos(&key).unwrap_or((x, y));
+            self.drag = Some(Drag { i, key, resize: false, from: (x, y), at, op: None, drop: None });
+        }
+        if self.drag.is_none() { return; }
+        self.moving = true;
+        if !mouse_down() {
+            self.commit = self.drag.take().and_then(|d| d.op).map(|op| Press::Edit(Act::Op(op)));
+            self.dirty = true;
+            return;
+        }
+        let (Some((x, y)), Some(l), Some((kind, _)), Some(d)) = (cursor, &self.shown.1, self.edit, &mut self.drag) else { return };
+        let (dx, dy) = (x - d.from.0, y - d.from.1);
+        if !d.resize && let Some(q) = self.motion.items.get_mut(&d.key) { *q = (Spring::new(d.at.0 + dx), Spring::new(d.at.1 + dy)); }
+        // 살짝 누른 것은 고르기만 한다.
+        if d.drop.is_none() && dx.hypot(dy) < 4.0 { return; }
+        let at = |ix: f64, iy: f64, w, h, ok| Some((l.ox + ix * l.s, l.oy + iy * l.s, w, h, ok));
+        if kind == Kind::C {
+            let far = |w: &um_core::slime::layout::Item| (l.ox + (w.x + w.w / 2.0) * l.s - x).hypot(l.oy + (w.y + w.h / 2.0) * l.s - y);
+            let Some((to, w)) = l.items.iter().filter_map(|w| Some((index(w)?, w))).min_by(|a, b| far(a.1).total_cmp(&far(b.1))) else { return };
+            d.op = (to != d.i).then_some(Op::Order { i: d.i, to });
+            d.drop = at(w.x, w.y, w.w, w.h, true);
+            return;
+        }
+        let room = if d.resize { self.layouts.clone() } else { edit::roomy(self.layouts.clone()) };
+        let g = room.get(kind);
+        let (Some(c), Some(w)) = (g.w.get(d.i), l.items.iter().find(|w| index(w) == Some(d.i))) else { return };
+        let sz = cell_size(self.cfg.ring_size);
+        let (sx, sy) = (sz.cw + G, sz.ch + G);
+        let p = edit::plan(kind, g, d.i, (dx / l.s / sx).round() as i32, (dy / l.s / sy).round() as i32, d.resize);
+        d.op = (p.ok && (p.x, p.y, p.w, p.h) != (c.x, c.y, c.w, c.h)).then_some(if d.resize { Op::Resize { i: d.i, dw: p.w - c.w, dh: p.h - c.h } } else { Op::Place { i: d.i, x: p.x, y: p.y, w: p.w, h: p.h } });
+        d.drop = at(w.x + (p.x - c.x) as f64 * sx, w.y + (p.y - c.y) as f64 * sy, p.w as f64 * sx - G, p.h as f64 * sy - G, p.ok);
+    }
+
+    fn set_view(&mut self, v: View) {
+        let (t, ctx) = self.split();
+        if t.set_view(&ctx, v) { self.revision += 1; self.moving = true; }
+    }
+
+    fn sync_hotkey(&mut self) {
+        let want = (self.cfg.hot_on && self.cfg.box_on()).then_some(self.cfg.hotkey);
+        if want == self.hotkey.as_ref().map(|h| h.0) { return; }
+        self.hotkey = None;
+        let Some(k) = want else { return };
+        let combo = match k { Hotkey::Ctrl => Combo::CTRL_OPT_U, Hotkey::Alt => Combo::OPT_SPACE, Hotkey::Tick => Combo::CTRL_TICK };
+        let app = self.app.clone();
+        match HotKey::register(combo, move || toggle(&app)) {
+            Some(h) => self.hotkey = Some((k, h)),
+            None => tracing::warn!("상자 단축키를 등록하지 못했습니다(다른 앱이 쓰는 중): {k:?}"),
+        }
+    }
+
+    /// 닫는 키는 상자가 열려 있을 때만 받는다.
+    fn sync_close_keys(&mut self) {
+        let open = self.ticker.is_some() && (self.previewing() || self.home.is_some() && self.held() || self.tracker.last.as_ref().is_some_and(|l| l.0 == Phase::Open));
+        if open == self.close_keys { return; }
+        self.close_keys = open;
+        if !open { self.esc = None; self.delete = None; return; }
+        if self.cfg.esc_on && self.esc.is_none() { self.esc = HotKey::register(Combo::ESC, close); }
+        if self.cfg.del_on && self.delete.is_none() && keys::can_listen() { self.delete = Some(DeleteWatch::start(close)); }
+    }
+
+    fn sleep(&mut self) {
+        self.win.hide();
+        self.ticker = None;
+        self.painted.clear();
+        self.data = None;
+        self.hover = None;
+        self.drag = None;
+        self.views.clear();
+        self.hold = None;
+        self.sync_close_keys();
+    }
+
+    fn reset(&mut self) {
+        self.tracker = Tracker::default();
+        self.motion = Motion::default();
+        self.shown = (Phase::Closed, None);
+        self.moving = false;
+        self.display = None;
+        self.sleep();
+    }
+}
+
+fn close_if_open(s: &mut Slime) {
+    if s.tracker.hover.is_some() { let (t, ctx) = s.split(); t.close_now(&ctx); }
+}
+
+/// 배치에서 몇 번째 항목인지. 머리줄 같은 것은 None.
+fn index(i: &um_core::slime::layout::Item) -> Option<usize> {
+    if let ItemKind::Widget { index, .. } = i.kind { Some(index) } else { None }
+}
+
+fn on_box(l: &Layout, x: f64, y: f64) -> bool {
+    [l.a, l.b].iter().any(|r| x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])
+}

@@ -158,6 +158,35 @@ pub fn ui_locallogs_set(app: AppHandle, action: String, arg: Value) -> Result<()
     Ok(())
 }
 
+/// 오늘과 어제의 토큰 합계(솟는 상자). 기록 읽기를 켜지 않았으면 None. 훑는 중이라 잠겨 있으면 기다리지 않는다.
+#[cfg(target_os = "macos")]
+pub fn today_tokens(app: &AppHandle) -> Option<(i64, i64)> {
+    let ll = app.state::<LocalLogs>();
+    let guard = ll.store.try_lock().ok()?;
+    let store = guard.as_ref()?;
+    if !Source::ALL.iter().any(|s| store.is_enabled(*s).unwrap_or(false)) { return None; }
+    let now = chrono::Utc::now().timestamp() as f64;
+    let today = um_core::analytics::start_of_day(&Local, now);
+    let yesterday = um_core::analytics::start_of_day(&Local, today - 3600.0);
+    let sum = |from, to| store.totals(Range { from, to }, None).map(|t| t.total()).unwrap_or(0);
+    Some((sum(today, now + 1.0), sum(yesterday, today)))
+}
+
+/// 지난 7일(오늘 포함)의 날짜별, 모델별 토큰(솟는 상자). 켜지 않았거나 잠겨 있으면 None.
+#[cfg(target_os = "macos")]
+pub fn week_tokens(app: &AppHandle, from: f64) -> Option<(Vec<Group>, Vec<Group>)> {
+    let ll = app.state::<LocalLogs>();
+    let guard = ll.store.try_lock().ok()?;
+    let store = guard.as_ref()?;
+    if !Source::ALL.iter().any(|s| store.is_enabled(*s).unwrap_or(false)) { return None; }
+    let r = Range { from, to: chrono::Utc::now().timestamp() as f64 + 1.0 };
+    let tz = Local::now().offset().fix().local_minus_utc() as i64;
+    let mut models = relabel_models(store.by_model(r, None).unwrap_or_default());
+    models.retain(|g| !g.key.is_empty() && g.totals.total() > 0);
+    models.sort_by_key(|g| std::cmp::Reverse(g.totals.total()));
+    Some((store.by_day(r, None, tz).unwrap_or_default(), models))
+}
+
 /// 토큰 통계(분석 창 "토큰" 보기, 계획서 8-3). `range` = day1|day3|week|month, `source` = claude|codex|agy(없으면 전체).
 #[tauri::command]
 pub fn ui_tokens(app: AppHandle, range: String, source: Option<String>) -> Value {

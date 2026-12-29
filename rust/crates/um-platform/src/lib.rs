@@ -19,6 +19,8 @@ mod win;
 pub use mac::overlay::OverlayStrip;
 #[cfg(target_os = "macos")]
 pub use mac::panel::InfoPanel;
+#[cfg(target_os = "macos")]
+pub use mac::{corners, keys, scene, slime, wallpaper};
 #[cfg(windows)]
 pub use win::overlay::{OverlayStrip, keep_strips_on_top, raise_strips};
 #[cfg(windows)]

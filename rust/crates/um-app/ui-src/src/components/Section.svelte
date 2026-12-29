@@ -2,13 +2,23 @@
   // 설정 묶음 상자(Swift `section(_:_)`).
   import type { Snippet } from 'svelte';
   import InfoTip from './InfoTip.svelte';
-  let { title = '', help = '', children }: { title?: string; help?: string; children: Snippet } = $props();
+  import Icon from '../analytics/Icon.svelte';
+  let { title = '', help = '', note = '', bare = false, fold = false, children }: { title?: string; help?: string; note?: string; bare?: boolean; fold?: boolean; children: Snippet } = $props();
 </script>
 
-<section class="mac">
+{#if fold}
+<!-- 가끔 쓰는 묶음은 접어 둔다. 설정 찾기로 들어오면 펼친다. -->
+<details class="fold" data-label={title} class:bare>
+  <summary>{title}{#if help}<InfoTip text={help} />{/if}<Icon name="chevron.down" size={16} /></summary>
+  <div class="body">{@render children()}</div>
+</details>
+{:else}
+<section class="mac settings-section" data-label={title} class:bare>
   {#if title}<h3>{title}{#if help}<InfoTip text={help} />{/if}</h3>{/if}
+  {#if note}<p class="section-note">{note}</p>{/if}
   <div class="body">{@render children()}</div>
 </section>
+{/if}
 
 <style>
   section { margin: 0 0 14px; }

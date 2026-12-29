@@ -36,7 +36,7 @@
 {/snippet}
 
 <section class="card">
-  <h2><Icon name="table" size={15} />{t('analytics.detail')}</h2>
+  <h2><Icon name="table" size={16} />{t('analytics.detail')}</h2>
   <p class="desc">{t('analytics.detailDesc')}</p>
   {#if empty}
     <p class="none">{t('analytics.itemsNone')}</p>
@@ -47,7 +47,7 @@
         <tbody>
           {#each groups as g (g.id)}
             {#if groups.length > 1}
-              <tr class="group"><td colspan="8" style:color={g.color}>{g.name}</td></tr>
+              <tr class="group"><td colspan="8">{g.name}</td></tr>
             {/if}
             {#each g.rows as r (r.name)}{@render line(r)}{/each}
           {/each}
@@ -58,20 +58,20 @@
 </section>
 
 <style>
-  .card { display: flex; flex-direction: column; gap: 8px; padding: 16px; background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); min-width: 0; }
-  h2 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 13px; font-weight: 600; }
-  .desc { margin: 0; font-size: var(--fs-small); color: var(--fg2); }
+  .card { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; min-width: 0; background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); }
+  h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
+  .desc { margin: 0; font-size: 12px; line-height: 20px; color: var(--muted); }
   .none { margin: 0; padding: 8px 0; color: var(--fg2); }
   .scroll { overflow-x: auto; }
-  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: var(--fs-small); font-variant-numeric: tabular-nums; }
-  th { text-align: left; font-weight: 600; color: var(--fg2); padding: 0 14px 6px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
-  td { padding: 4px 14px 4px 0; white-space: nowrap; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 4px 16px 8px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  td { padding: 6px 16px 6px 0; white-space: nowrap; }
   tbody tr:first-child td { padding-top: 8px; }
-  .group td { font-size: 12px; font-weight: 600; padding-top: 10px; }
+  .group td { font-size: 13px; font-weight: 600; padding-top: 12px; }
   .name { min-width: 170px; }
   .name span { vertical-align: middle; }
-  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
-  .now { display: inline-flex; align-items: center; gap: 6px; }
+  .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }
+  .now { display: inline-flex; align-items: center; gap: 8px; }
   .track { display: inline-block; width: 50px; height: 6px; border-radius: 3px; overflow: hidden; }
   .track span { display: block; height: 100%; border-radius: 3px; }
   .hit { color: var(--warn); }

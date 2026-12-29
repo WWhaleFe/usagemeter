@@ -3,4 +3,5 @@
 pub mod border;
 pub mod icon;
 pub mod panel;
+pub mod slime;
 pub mod text;

@@ -37,7 +37,7 @@ async function component(file) {
   return output;
 }
 const Layout = (await import(pathToFileURL(await component(path.join(root, 'src/components/BAiLayout.svelte'))))).default;
-const Partition = (await import(pathToFileURL(await component(path.join(root, 'src/settings/tabs/Partition.svelte'))))).default;
+const Partition = (await import(pathToFileURL(await component(path.join(root, 'src/settings/pages/Partition.svelte'))))).default;
 
 function fixture(menu = true, dock = true) {
   const node = (right, level) => ({ right, level });

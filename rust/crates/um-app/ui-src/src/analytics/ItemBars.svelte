@@ -20,8 +20,8 @@
 <style>
   .bars { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-around; gap: 6px; overflow: auto; }
   .row { display: grid; grid-template-columns: minmax(48px, 30%) 1fr auto; align-items: center; gap: 8px; min-height: 22px; }
-  .name { font-size: var(--fs-small); color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .name { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .track { display: block; height: 16px; min-width: 0; }
   .bar { display: block; height: 100%; min-width: 2px; border-radius: 3px; }
-  .val { font-size: 10px; color: var(--fg2); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .val { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 </style>

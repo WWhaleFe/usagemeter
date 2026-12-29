@@ -1,6 +1,8 @@
 <script lang="ts">
   // 로컬 사용 기록(토큰 통계) 설정(계획서 8장, 결정 D4: 기본 꺼짐, 언제든 바꿀 수 있음).
   // 소스별 켜기·끄기, 프로젝트 이름 숨기기, 마지막 수집 시각, 수집한 기록 지우기.
+  // bare: 설정 화면에서는 화면 제목이 같은 말이라 묶음 제목을 뺀다.
+  let { bare = false }: { bare?: boolean } = $props();
   import { invoke } from '@tauri-apps/api/core';
   import { listen } from '@tauri-apps/api/event';
   import { onMount } from 'svelte';
@@ -21,10 +23,10 @@
 </script>
 
 {#if ll}
-  <Section title={t('locallogs.title')} help={t('help.localLogs')}>
+  <Section title={bare ? '' : t('locallogs.title')} help={t('help.localLogs')}>
     <span class="caption">{t('locallogs.desc')}</span>
     {#each ll.sources as s (s.id)}
-      <Toggle label={t('locallogs.source.' + s.id) + (s.found ? '' : ' (-)')} checked={s.enabled} disabled={!s.found && !s.enabled} onchange={(v) => set('source', { id: s.id, enabled: v })} />
+      <Toggle label={t('locallogs.source.' + s.id)} note={s.found ? undefined : t('set.localMissing')} checked={s.enabled} disabled={!s.found && !s.enabled} onchange={(v) => set('source', { id: s.id, enabled: v })} />
     {/each}
     <Toggle label={t('locallogs.hideProjects')} help={t('help.hideProjects')} checked={ll.hideProjects} onchange={(v) => set('hideProjects', { on: v })} />
     <div class="row">

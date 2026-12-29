@@ -11,6 +11,7 @@
   import palette from '../lib/palette.json';
   import Card from '../analytics/Card.svelte';
   import ChartBox from '../analytics/ChartBox.svelte';
+  import Icon from '../analytics/Icon.svelte';
   import Segmented from '../components/Segmented.svelte';
   import { niceTicks, fmtMD } from '../analytics/util';
 
@@ -137,7 +138,7 @@
   const heat = $derived((kind === 'all' ? d?.weekdayHour : d?.weekdayHourNoCache) ?? []);
   const heatMax = $derived(Math.max(1, ...heat.flat()));
   const ramp = palette.sequential;
-  const heatColor = (v: number) => (v <= 0 ? 'var(--control)' : ramp[Math.min(ramp.length - 1, Math.floor(Math.sqrt(v / heatMax) * (ramp.length - 1) + 0.5))]);
+  const heatColor = (v: number) => (v <= 0 ? 'var(--seg)' : ramp[Math.min(ramp.length - 1, Math.floor(Math.sqrt(v / heatMax) * (ramp.length - 1) + 0.5))]);
   const weekdayNames = $derived(Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(ui.s?.lang ?? 'ko', { weekday: 'short' }).format(new Date(2026, 10, 16 + i))));
   const anyOn = $derived(ll?.sources.some((s) => s.enabled) ?? false);
   const kinds = $derived([{ value: 'all', label: t('tokens.kindAll') }, { value: 'nocache', label: t('tokens.kindNoCache') }]);
@@ -147,13 +148,13 @@
 <div class="filters">
   <div class="chips">
     {#each [null, 'claude', 'codex', 'agy'] as s (s ?? 'all')}
-      <button class:on={source === s} onclick={() => (source = s)}>{s ? t('locallogs.source.' + s) : t('tokens.all')}</button>
+      <button class="chip" class:on={source === s} aria-pressed={source === s} onclick={() => (source = s)}>{s ? t('locallogs.source.' + s) : t('tokens.all')}</button>
     {/each}
   </div>
   {#if !d?.agy}<div class="kind"><Segmented options={kinds} value={kind} onchange={(v) => (kind = v)} /></div>{/if}
 </div>
-<p class="notice caption"><span aria-hidden="true">ⓘ</span>{d?.agy ? t('tokens.agyNote') : t('tokens.geminiNo')}</p>
-{#if kind === 'nocache' && !d?.agy}<p class="notice caption"><span aria-hidden="true">ⓘ</span>{t('tokens.kindDesc')}</p>{/if}
+<p class="notice caption"><Icon name="info" size={16} />{d?.agy ? t('tokens.agyNote') : t('tokens.geminiNo')}</p>
+{#if kind === 'nocache' && !d?.agy}<p class="notice caption"><Icon name="info" size={16} />{t('tokens.kindDesc')}</p>{/if}
 
 {#if !anyOn}
   <p class="empty">{t('tokens.off')}</p>
@@ -180,8 +181,8 @@
   <Card title={t(d.agy ? 'tokens.byModelReq' : 'tokens.byModel')} desc={t('tokens.trendDesc')} icon="bars2" height={290}>
     <ChartBox>
       {#snippet children(w: number, h: number)}
-        {@const pw = w - 4 - 44}
-        {@const ph = h - 18 - 6}
+        {@const pw = w - 4 - 52}
+        {@const ph = h - 20 - 6}
         {@const slot = pw / slots.length}
         {@const bw = Math.max(2, Math.min(24, slot * 0.62))}
         <svg width={w} height={h} role="img" aria-label={t(d?.agy ? 'tokens.byModelReq' : 'tokens.byModel')}>
@@ -302,7 +303,7 @@
       <ChartBox>
         {#snippet children(w: number, h: number)}
           {@const pw = w - 4 - 40}
-          {@const ph = h - 18 - 6}
+          {@const ph = h - 20 - 6}
           {@const tx = (tt: number) => ML + ((tt - t0) / Math.max(1, t1 - t0)) * pw}
           {@const ty = (v: number) => MT + ph * (1 - v / 100)}
           <svg width={w} height={h} role="img" aria-label={t('tokens.codexLimits')}>
@@ -328,22 +329,16 @@
 <style>
   .filters { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
   .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-  .chips button { display: inline-flex; align-items: center; gap: 5px; min-height: 0; padding: 3px 10px; border-radius: 999px; font-size: var(--fs-small); background: color-mix(in srgb, var(--fg2) 10%, transparent); border: 1px solid transparent; color: var(--fg2); box-shadow: none; }
-  .chips button::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: color-mix(in srgb, var(--fg2) 40%, transparent); }
-  .chips button:hover { background: color-mix(in srgb, var(--fg2) 16%, transparent); }
-  .chips button.on { color: var(--fg); background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: color-mix(in srgb, var(--accent) 50%, transparent); }
-  .chips button.on::before { background: var(--accent); }
-  .kind { width: 220px; }
-  .notice { display: flex; gap: 6px; align-items: baseline; margin: 0; }
+  .notice { display: flex; gap: 8px; align-items: center; margin: 0; }
   .empty { min-height: 220px; display: grid; place-items: center; text-align: center; white-space: pre-line; margin: 0; padding: 24px; color: var(--fg2); background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); }
 
   .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
   .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .tile { background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); padding: 14px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
-  .tt { font-size: var(--fs-small); color: var(--fg2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile b { font-size: 22px; line-height: 26px; font-weight: 700; }
+  .tile { background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .tt { font-size: 13px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile b { font-size: 24px; line-height: 32px; font-weight: 700; }
 
-  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
   svg :global(.grid) { stroke: var(--grid); stroke-width: 1; }
@@ -352,14 +347,14 @@
   .col:hover :global(.hit) { fill: color-mix(in srgb, var(--fg) 6%, transparent); }
   .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 
-  .legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: var(--fs-small); color: var(--fg2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 20px; color: var(--text2); }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; flex: none; }
   .ln-key { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
 
   /* 순위 가로 막대: 이름 · 막대(가는 8px) · 값 · 비율. 값은 열로 맞춘다. */
   .ranked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .ranked li { display: grid; grid-template-columns: minmax(90px, 38%) minmax(40px, 1fr) 56px 36px; gap: 10px; align-items: center; font-size: var(--fs-small); }
+  .ranked li { display: grid; grid-template-columns: minmax(90px, 38%) minmax(40px, 1fr) 56px 36px; gap: 10px; align-items: center; font-size: 12px; }
   .name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .track { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 8%, transparent); overflow: hidden; }
   .fill { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
@@ -369,11 +364,11 @@
   .foot { margin: 6px 0 0; }
   .sub { grid-column: 1 / -1; margin-top: -4px; }
 
-  .heat { display: grid; grid-template-columns: 26px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
-  .wd, .hx { font-size: 10px; color: var(--fg2); }
+  .heat { display: grid; grid-template-columns: 28px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
+  .wd, .hx { font-size: 12px; color: var(--muted); }
   .hx { white-space: nowrap; overflow: visible; }
   .cell { height: 14px; border-radius: 2px; }
-  .scale { display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: 10px; color: var(--fg2); }
+  .scale { display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: 12px; color: var(--muted); }
   .scale i { width: 14px; height: 8px; border-radius: 2px; }
   .scale span { margin: 0 3px; }
 </style>

@@ -80,6 +80,8 @@ pub struct DisplayInfo {
     pub is_primary: bool,
     pub notch: Option<Notch>,
     pub taskbar: Option<Taskbar>,
+    /// macOS 메뉴바 높이(자동 숨김·전체 화면이면 0). Windows는 0.
+    pub menu_h: f64,
     /// OS 좌표의 화면 원점. macOS = 전역 AppKit pt(왼쪽 아래), Windows = 가상 화면 물리 px(왼쪽 위).
     origin: (f64, f64),
 }
@@ -131,7 +133,7 @@ impl DisplayInfo {
 
     #[cfg(test)]
     pub(crate) fn for_test(origin: (f64, f64), w: f64, h: f64, scale: f64) -> Self {
-        Self { id: "t".into(), name: "t".into(), legacy_id: None, model_key: None, width_pt: w, height_pt: h, scale, is_builtin: false, is_primary: true, notch: None, taskbar: None, origin }
+        Self { id: "t".into(), name: "t".into(), legacy_id: None, model_key: None, width_pt: w, height_pt: h, menu_h: 0.0, scale, is_builtin: false, is_primary: true, notch: None, taskbar: None, origin }
     }
 }
 
@@ -218,6 +220,7 @@ mod imp {
                 is_builtin: num.is_some_and(|n| objc2_core_graphics::CGDisplayIsBuiltin(n)),
                 is_primary: i == 0,
                 notch,
+                menu_h: (f.origin.y + f.size.height - v.origin.y - v.size.height).max(0.0),
                 taskbar: Some(Taskbar::from_visible_frame(
                     [f.origin.x, f.origin.y, f.size.width, f.size.height],
                     [v.origin.x, v.origin.y, v.size.width, v.size.height], fallback)),
@@ -351,6 +354,7 @@ mod imp {
                 is_primary: mi.monitorInfo.dwFlags & MONITORINFOF_PRIMARY != 0,
                 notch: None,
                 taskbar,
+                menu_h: 0.0,
                 origin: (r.left as f64, r.top as f64),
             });
         }

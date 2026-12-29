@@ -21,6 +21,7 @@ pub mod model;
 pub mod notify_rules;
 pub mod segments;
 pub mod settings;
+pub mod slime;
 pub mod types;
 pub mod update;
 

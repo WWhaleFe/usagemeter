@@ -35,6 +35,11 @@ pub struct AppState {
     /// 이력에서 되살린 마지막 값. 그 AI의 첫 실시간 결과가 오면 지운다.
     pub seeds: BTreeMap<String, UsageSnapshot>,
     pub hide_overlay: bool,
+    /// 솟는 상자(3.0) 설정. 2.3으로 되돌려도 남도록 `slime.json`에 따로 둔다.
+    pub slime: um_core::slime::config::SlimeConfig,
+    /// 상자 배치를 고치는 중이면 그 상태(저장하지 않는다).
+    #[cfg(target_os = "macos")]
+    pub slime_edit: Option<crate::slime_edit::SlimeEdit>,
     pub history: Option<HistoryDb>,
     /// 저장 프리셋(최대 10개)과 "기본 상태"(설정 창에서 저장·되돌리기).
     pub presets: Vec<SavedPreset>,
@@ -63,6 +68,9 @@ impl AppState {
             providers: BTreeMap::new(),
             seeds: BTreeMap::new(),
             hide_overlay: false,
+            slime: Default::default(),
+            #[cfg(target_os = "macos")]
+            slime_edit: None,
             history: None,
             presets: vec![],
             default_snapshot: None,
@@ -83,6 +91,9 @@ impl AppState {
         let _ = std::fs::create_dir_all(dir.join("displays"));
         let first_run = !dir.join("settings.json").exists();
         let mut st = Self::new(dir.clone());
+        // 쓰던 사람은 테두리 선과 상자를 함께, 새로 설치하면 상자만으로 시작한다.
+        let known_user = !first_run || um_core::settings::default_swift_plist_path().is_some_and(|p| p.exists());
+        st.slime = read_slime(&dir, known_user);
         if first_run {
             st.import_swift();
         } else {
@@ -224,6 +235,9 @@ impl AppState {
                 let _ = std::fs::write(self.dir.join("displays").join(format!("{}.json", um_platform::display::file_id(id))), t);
             }
         }
+        if let Ok(t) = serde_json::to_string_pretty(&self.slime) {
+            let _ = std::fs::write(self.dir.join("slime.json"), t);
+        }
         // Swift는 UserDefaults JSON을 사용한다. 가져온 스냅샷 형식을 그대로 보존한다(OverlaySettings.swift:1348-1357).
         let presets = serde_json::json!({"presets": self.presets, "default": self.default_snapshot});
         let _ = std::fs::write(self.dir.join("presets.json"), presets.to_string());
@@ -350,7 +364,29 @@ fn read_json(p: &Path) -> Option<Settings> {
     Settings::from_json(&std::fs::read_to_string(p).ok()?).ok()
 }
 
+/// 상자 설정을 읽는다. 읽을 수 없는 파일은 지우지 않고 옆으로 옮겨 둔다.
+fn read_slime(dir: &Path, known_user: bool) -> um_core::slime::config::SlimeConfig {
+    use um_core::slime::config::{Mode, SlimeConfig};
+    let path = dir.join("slime.json");
+    let mut c = match std::fs::read_to_string(&path).map(|t| serde_json::from_str::<SlimeConfig>(&t)) {
+        Ok(Ok(c)) => c,
+        Ok(Err(e)) => {
+            tracing::warn!("slime.json을 읽지 못해 기본값을 씁니다: {e}");
+            let _ = std::fs::rename(&path, dir.join("slime.json.bad"));
+            SlimeConfig::default()
+        }
+        Err(_) => SlimeConfig { mode: if known_user { Mode::Both } else { Mode::Box }, ..Default::default() },
+    };
+    // Windows 상자는 아직 없다(계획서: 맥 먼저).
+    if cfg!(windows) { c.mode = Mode::Line; }
+    c.normalize();
+    c
+}
+
 pub fn data_dir() -> PathBuf {
+    // 개발용: UM_DATA_DIR로 쓰던 자료와 떨어진 폴더에서 띄운다.
+    #[cfg(debug_assertions)]
+    if let Some(p) = std::env::var_os("UM_DATA_DIR") { return PathBuf::from(p); }
     directories::BaseDirs::new()
         .map(|b| b.data_dir().join(DATA_DIR_NAME))
         .unwrap_or_else(|| PathBuf::from(DATA_DIR_NAME))
@@ -373,6 +409,22 @@ mod tests {
         assert_eq!(st.displays["화면"].provider_order, st.main.provider_order);
         assert_eq!(st.displays["화면"].account_name(&id), "업무");
         assert_eq!(st.settings_for_display("화면").extra_accounts, [id]);
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn 상자_설정은_쓰던_사람과_새_사람의_시작이_다르고_깨진_파일은_남긴다() {
+        use um_core::slime::config::Mode;
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("target").join("parity-tests").join(crate::menu::new_id());
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(read_slime(&dir, true).mode, Mode::Both);
+        assert_eq!(read_slime(&dir, false).mode, Mode::Box);
+        std::fs::write(dir.join("slime.json"), r#"{"mode":"line","clear":900}"#).unwrap();
+        let c = read_slime(&dir, false);
+        assert_eq!((c.mode, c.clear), (Mode::Line, 60.0));
+        std::fs::write(dir.join("slime.json"), "{").unwrap();
+        read_slime(&dir, false);
+        assert_eq!(std::fs::read_to_string(dir.join("slime.json.bad")).unwrap(), "{");
     }
 
     #[test]

@@ -5,8 +5,8 @@
 
   let { series, since, now }: { series: Series[]; since: number; now: number } = $props();
   const ticks = $derived(timeTicks(since, now));
-  const ML = 10, MR = 36;
-  const MB = 18, MT = 6;
+  const ML = 10, MR = 44;
+  const MB = 20, MT = 6;
 </script>
 
 <div class="wrap">
@@ -43,7 +43,7 @@
   .wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 6px; }
   .grid { stroke: var(--grid); stroke-width: 1; }
   .grid.v { stroke-dasharray: 2 3; }
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 10px; color: var(--fg2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 20px; color: var(--text2); }
   .legend span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
-  .legend i { width: 7px; height: 7px; border-radius: 50%; }
+  .legend i { width: 8px; height: 8px; border-radius: 50%; }
 </style>

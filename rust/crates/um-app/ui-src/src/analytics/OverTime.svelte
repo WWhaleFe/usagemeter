@@ -41,8 +41,8 @@
     if (d.getHours() === 0) return fmtMD(d);
     return d.getHours() % labelH === 0 ? tn('analytics.hourFmt', d.getHours()) : '';
   }
-  const ML = 6, MR = 30;
-  const MB = 18, MT = 6;
+  const ML = 6, MR = 36;
+  const MB = 20, MT = 6;
 </script>
 
 <ChartBox>

@@ -1,8 +1,8 @@
 {
   "acct.geminiExperimental": [
-    "· 실험적 - /usage 화면을 읽어오는 방식이라 구글 UI가 바뀌면 조회가 깨질 수 있어요",
-    "· Experimental - reads the /usage page, so it may break if Google changes its UI",
-    "· 実験的 - /usage画面を読み取る方式のため、GoogleのUI変更で取得が壊れる場合があります"
+    "실험적 - /usage 화면을 읽어오는 방식이라 구글 UI가 바뀌면 조회가 깨질 수 있어요",
+    "Experimental - reads the /usage page, so it may break if Google changes its UI",
+    "実験的 - /usage画面を読み取る方式のため、GoogleのUI変更で取得が壊れる場合があります"
   ],
   "acct.loggedIn": [
     "로그인됨",
@@ -510,9 +510,9 @@
     "この画面の枠線設定で、接続中の他のすべての画面の枠線を上書きします。"
   ],
   "display.desc": [
-    "선·화면 분할·배치·모서리·노치 탭은 선택한 화면에만 적용됩니다. 언어·메뉴바·AI 색 등은 모든 화면 공통입니다.",
-    "The Line, Partition, Layout, Corner and Notch tabs apply only to the selected display. Language, menu bar, AI colors and other options are shared.",
-    "線・画面分割・配置・角・ノッチのタブは選択した画面にのみ適用されます。言語・メニューバー・AIの色などは全画面共通です。"
+    "선 모양과 선 배치는 선택한 화면에만 적용됩니다. 언어·메뉴바·AI 색 등은 모든 화면 공통입니다.",
+    "Line style and Line layout apply only to the selected display. Language, menu bar, AI colors and other options are shared.",
+    "線のスタイルと線の配置は選択した画面にのみ適用されます。言語・メニューバー・AIの色などは全画面共通です。"
   ],
   "display.editing": [
     "편집할 화면",
@@ -1125,9 +1125,9 @@
     "· リセット前 ⚠"
   ],
   "part.desc": [
-    "경계선을 켜면 아래 배치에서 각 AI가 감쌀 영역을 고를 수 있습니다. 붙은 영역을 함께 선택하면 합쳐진 둘레로 그려집니다. 모서리 곡률은 '모서리 곡률' 탭(전역) 또는 AI별 '곡률 개별 설정'에서 꼭짓점마다 조절하며, 경계선 끝에도 그대로 적용됩니다(위 영역=위로, 아래 영역=아래로 둥글게).",
-    "With a line enabled, pick which zones each AI wraps below. Selecting adjacent zones merges them into one outline. Corner radii are set per-vertex in the Corners tab (global) or per-AI via 'Custom corner radii' - they also apply to line ends (upper zone = curves up, lower = down).",
-    "境界線を有効にすると、下の配置で各AIが囲む領域を選べます。隣接する領域を同時に選ぶと結合した外周になります。角の丸みは「角の丸み」タブ（全体）またはAIごとの「丸み個別設定」で頂点ごとに調整でき、境界線の端にも適用されます（上の領域=上へ、下=下へ）。"
+    "경계선을 켜면 '선 배치' 화면에서 각 AI가 감쌀 영역을 고를 수 있습니다. 붙은 영역을 함께 고르면 하나로 합쳐집니다. 모서리는 '모서리 곡률' 화면이나 AI별 '곡률 개별 설정'에서 조절합니다.",
+    "With a line on, pick which zones each AI wraps on the Line layout page. Adjacent zones merge into one outline. Adjust corners on the Corner radius page or per AI with 'Custom corner radii'.",
+    "境界線をオンにすると、線の配置の画面で各AIが囲む領域を選べます。隣り合う領域は一つにまとまります。角は「角の丸み」の画面かAIごとの「丸み個別設定」で調整します。"
   ],
   "part.dockHeight": [
     "Dock 경계 거리 (가장자리에서, pt)",
@@ -1160,9 +1160,9 @@
     "メニューバー境界線"
   ],
   "preset.displayNote": [
-    "다른 화면을 편집 중이면 불러온 프리셋은 그 화면의 테두리에만 적용되고, 저장 시에는 그 화면의 테두리가 저장됩니다.",
-    "While editing another display, loading a preset changes only that display's border, and saving stores that display's border.",
-    "他の画面を編集中は、読み込んだプリセットはその画面の枠線にのみ適用され、保存時はその画面の枠線が保存されます。"
+    "다른 화면을 편집 중이면 불러온 설정은 그 화면의 테두리에만 적용되고, 저장 시에는 그 화면의 테두리가 저장됩니다.",
+    "While editing another display, loading saved settings changes only that display's border, and saving stores that display's border.",
+    "他の画面を編集中は、読み込んだ設定はその画面の枠線にのみ適用され、保存時はその画面の枠線が保存されます。"
   ],
   "preset.dockWrap": [
     "Dock 감싸개",
@@ -1185,9 +1185,9 @@
     "メニューバー包み"
   ],
   "preset.newName": [
-    "새 프리셋 이름",
-    "New preset name",
-    "新しいプリセット名"
+    "새 설정 이름",
+    "Name for these settings",
+    "新しい設定の名前"
   ],
   "preset.save": [
     "저장",
@@ -1350,9 +1350,9 @@
     "画面分割（横の境界線）"
   ],
   "sec.presets": [
-    "프리셋 (최대 %d개)",
-    "Presets (max %d)",
-    "プリセット（最大%d個）"
+    "저장한 설정 (최대 %d개)",
+    "Saved settings (max %d)",
+    "保存した設定（最大%d個）"
   ],
   "sec.preview": [
     "미리보기",
@@ -1375,24 +1375,24 @@
     "角の丸み（領域別）"
   ],
   "seg.hBottom": [
-    "하단 ─",
-    "Bottom ─",
-    "下 ─"
+    "하단 선",
+    "Bottom line",
+    "下の線"
   ],
   "seg.hDock": [
-    "Dock선 ─",
-    "Dock line ─",
-    "Dock線 ─"
+    "Dock선",
+    "Dock line",
+    "Dock線"
   ],
   "seg.hMenu": [
-    "메뉴바선 ─",
-    "Menu line ─",
-    "メニュー線 ─"
+    "메뉴바선",
+    "Menu line",
+    "メニュー線"
   ],
   "seg.hTop": [
-    "상단 ─",
-    "Top ─",
-    "上 ─"
+    "상단 선",
+    "Top line",
+    "上の線"
   ],
   "seg.lDock": [
     "좌·Dock │",
@@ -1520,9 +1520,9 @@
     "GitHub Sponsorsを開く"
   ],
   "support.thanks": [
-    "감사합니다! 🙇",
-    "Thank you! 🙇",
-    "ありがとうございます！🙇"
+    "감사합니다",
+    "Thank you",
+    "ありがとうございます"
   ],
   "tab.corner": [
     "모서리 곡률",

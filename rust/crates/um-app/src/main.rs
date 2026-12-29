@@ -17,6 +17,14 @@ mod native_color;
 mod notifications;
 mod overlay;
 mod panels;
+#[cfg(target_os = "macos")]
+mod widgets;
+#[cfg(target_os = "macos")]
+mod slime;
+#[cfg(target_os = "macos")]
+mod slime_data;
+#[cfg(target_os = "macos")]
+mod slime_edit;
 mod state;
 #[cfg(all(windows, feature = "store"))]
 mod store_update;
@@ -36,6 +44,7 @@ use tauri::image::Image;
 use tauri::tray::TrayIconBuilder;
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconEvent};
 use tauri::{AppHandle, Manager};
+use um_core::slime::config::TrayDo;
 use um_core::i18n::tr;
 use um_core::model::UsageSnapshot;
 use um_providers::agy::AgyParser;
@@ -207,6 +216,8 @@ fn redraw(app: &AppHandle) {
         let st = st.lock().unwrap();
         let _ = panels::reset_hover();
         OVERLAY.with(|o| o.borrow_mut().redraw(&st));
+        #[cfg(target_os = "macos")]
+        slime::refresh(&st);
         update_tray(&h, &st);
         drop(st);
         panels::refresh_hover(&h);
@@ -222,10 +233,11 @@ fn update_tray(app: &AppHandle, st: &AppState) {
         return;
     };
     {
-        let mode = st.main.tray_click_mode;
+        let menu = |left| cfg!(target_os = "macos") && panels::tray_does(st, left) == TrayDo::Menu;
+        let (left, right) = (menu(true), menu(false));
         let _ = tray.with_inner_tray_icon(move |t| {
-            t.set_show_menu_on_left_click(cfg!(target_os = "macos") && !mode.opens_card(true));
-            t.set_show_menu_on_right_click(cfg!(target_os = "macos") && !mode.opens_card(false));
+            t.set_show_menu_on_left_click(left);
+            t.set_show_menu_on_right_click(right);
         });
         panels::refresh_cards(st);
     }
@@ -628,8 +640,14 @@ fn main() {
                                 TrayIconEvent::Move { rect, .. } => panels::tray_hover(app, tray_rect(app, &rect), true),
                                 TrayIconEvent::Leave { rect, .. } => panels::tray_hover(app, tray_rect(app, &rect), false),
                                 TrayIconEvent::Click { button, button_state, rect, .. } if matches!(button, MouseButton::Left | MouseButton::Right) => {
-                                    let mode = shared(app).lock().unwrap().main.tray_click_mode;
-                                    let card = mode.opens_card(button == MouseButton::Left);
+                                    let st = shared(app);
+                                    let does = panels::tray_does(&st.lock().unwrap(), button == MouseButton::Left);
+                                    #[cfg(target_os = "macos")]
+                                    if does == TrayDo::Box {
+                                        if button_state == MouseButtonState::Up { slime::tray_click(app, tray_rect(app, &rect)); }
+                                        return;
+                                    }
+                                    let card = does == TrayDo::Card;
                                     if card && button_state == MouseButtonState::Up {
                                         panels::toggle_card(app, tray_rect(app, &rect));
                                     } else if !card {
@@ -639,7 +657,8 @@ fn main() {
                                         if button_state == MouseButtonState::Up {
                                             let app = app.clone();
                                             let rect = tray_rect(&app, &rect);
-                                            let _ = tray.app_handle().run_on_main_thread(move || panels::show_menu(&app, rect, mode == um_core::settings::TrayClickMode::Together));
+                                            let together = panels::menu_with_card(&st.lock().unwrap());
+                                            let _ = tray.app_handle().run_on_main_thread(move || panels::show_menu(&app, rect, together));
                                         }
                                     }
                                 }
@@ -650,6 +669,10 @@ fn main() {
                     .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
                     .build(app)?;
                 panels::init(app.handle());
+                #[cfg(target_os = "macos")]
+                { slime::init(app.handle()); widgets::init(app.handle()); }
+                #[cfg(all(target_os = "macos", debug_assertions))]
+                slime::script::start(app.handle());
             }
             // 작업 표시줄이 앞으로 오면 테두리 띠를 다시 그 위로 올린다.
             #[cfg(windows)]
@@ -750,6 +773,8 @@ fn main() {
                         if OVERLAY.with(|o| o.borrow_mut().check_displays()) {
                             shared(&h2).lock().unwrap().sync_displays(&um_platform::display::displays());
                             panels::refresh_displays();
+                            #[cfg(target_os = "macos")]
+                            slime::refresh_displays();
                             ipc::changed(&h2);
                         }
                     });

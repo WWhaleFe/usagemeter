@@ -8,8 +8,8 @@
   // 시각별 쌓기 합(%p).
   const tot = $derived(Array.from({ length: 24 }, (_, h) => series.reduce((a, s) => a + (s.hours[h] ?? 0) * 100, 0)));
   const scale = $derived(niceTicks(Math.max(...tot)));
-  const ML = 6, MR = 30;
-  const MB = 18, MT = 6;
+  const ML = 6, MR = 36;
+  const MB = 20, MT = 6;
 </script>
 
 <ChartBox>

@@ -10,6 +10,8 @@ pub enum MouseKind {
     Move,
     /// 아무 버튼이나 눌림(패널 바깥 클릭으로 닫기용).
     Down,
+    /// 오른쪽 버튼이 눌림(맥만 구분한다).
+    RightDown,
 }
 
 pub struct MouseMonitor {
@@ -34,7 +36,7 @@ impl MouseMonitor {
             | NSEventMask::RightMouseDown;
         let kind = |e: NonNull<NSEvent>| {
             let t = unsafe { e.as_ref() }.r#type();
-            if t == NSEventType::LeftMouseDown || t == NSEventType::RightMouseDown { MouseKind::Down } else { MouseKind::Move }
+            match t { NSEventType::LeftMouseDown => MouseKind::Down, NSEventType::RightMouseDown => MouseKind::RightDown, _ => MouseKind::Move }
         };
         let g = f.clone();
         let global = RcBlock::new(move |e: NonNull<NSEvent>| {
