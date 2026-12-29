@@ -693,7 +693,7 @@ impl Slime {
 
     fn paint(&self) -> Paint<'_> {
         Paint {
-            cfg: &self.cfg, fill: self.fill, look: self.look(), detail: self.tracker.view == View::Detail,
+            cfg: &self.cfg, words: self.data.as_ref().map_or(&draw::NO_WORDS, |d| &d.words), fill: self.fill, look: self.look(), detail: self.tracker.view == View::Detail,
             edit: self.edit.map(|(_, sel)| EditPaint {
                 selected: sel.and_then(|i| self.shown.1.as_ref()?.items.iter().find(|w| index(w) == Some(i)).map(|w| w.key())),
                 dragging: self.drag.as_ref().map(|d| d.key.clone()),

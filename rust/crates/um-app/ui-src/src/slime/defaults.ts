@@ -43,6 +43,8 @@ export const defaults = {
   "trayLeft": "menu",
   "trayRight": "box",
   "trayInfo": false,
+  "headBtn": "icon",
+  "toolBtn": "icon",
   "vSame": true,
   "trayHover": false,
   "itemColors": ["#4ab4b7", "#4a82e8", "#dab2f4", "#f0a3c0", "#a9cf6a"],

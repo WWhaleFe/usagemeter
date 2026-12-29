@@ -17,7 +17,9 @@ export const pageData: PageData[] = [
     ]},
     {"title":"sl.091","rows":[
       {"type":"rng","key":"bounce","label":"sl.092","help":"sl.093","options":[0,100,5,"%"]},
-      {"type":"sw","key":"header","label":"sl.094","help":"sl.095"}
+      {"type":"sw","key":"header","label":"sl.094","help":"sl.095"},
+      {"type":"seg","key":"headBtn","label":"sl.headBtn","help":"sl.headBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]],"condition":32},
+      {"type":"seg","key":"toolBtn","label":"sl.toolBtn","help":"sl.toolBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]]}
     ]}
   ]},
   { "id":"ringShape", "title":"set.page.ringShape", "desc":"set.desc.ringShape", "sections":[
@@ -156,4 +158,5 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>, device: string)=>s.warn&&(s.rings==='both'||s.rings==='all'),
 (s: Record<string, any>, device: string)=>s.mainColor,
 (s: Record<string, any>, device: string)=>s.mat!=='solid'&&device!=='win'&&s.glow>0,
-(s: Record<string, any>, device: string)=>s.mat!=='solid'&&device!=='win'];
+(s: Record<string, any>, device: string)=>s.mat!=='solid'&&device!=='win',
+(s: Record<string, any>)=>s.header];

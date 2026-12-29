@@ -4708,5 +4708,55 @@
     "위·아래 배치의 항목을 세로로 다시 놓습니다. 여기서 직접 고치면 꺼지고 따로 저장됩니다",
     "Restacks the top and bottom items vertically. Editing here turns this off and saves it separately",
     "上下の配置の項目を縦に並べ直します。ここで直接編集するとオフになり、別に保存されます"
+  ],
+  "slime.btnSettings": [
+    "설정",
+    "Settings",
+    "設定"
+  ],
+  "slime.btnRefresh": [
+    "새로고침",
+    "Refresh",
+    "更新"
+  ],
+  "slime.btnAnalytics": [
+    "분석",
+    "Analytics",
+    "分析"
+  ],
+  "slime.btnLines": [
+    "테두리 선",
+    "Lines",
+    "枠線"
+  ],
+  "sl.headBtn": [
+    "윗줄 단추 모양",
+    "Header button style",
+    "上部ボタンの表示"
+  ],
+  "sl.headBtnNote": [
+    "한눈에·자세히, 설정, 닫기. 글자가 들어가지 않을 만큼 좁은 상자에서는 아이콘으로 나옵니다",
+    "Glance and detail, settings, close. Boxes too narrow for text show icons",
+    "一覧・詳細、設定、閉じる。文字が入らない狭いボックスではアイコンになります"
+  ],
+  "sl.toolBtn": [
+    "단추 묶음 모양",
+    "Button group style",
+    "ボタン群の表示"
+  ],
+  "sl.toolBtnNote": [
+    "새로고침, 분석, 설정 등이 모인 항목",
+    "The item with refresh, analytics, settings and more",
+    "更新、分析、設定などをまとめた項目"
+  ],
+  "sl.btnIcon": [
+    "아이콘",
+    "Icons",
+    "アイコン"
+  ],
+  "sl.btnText": [
+    "글자",
+    "Text",
+    "文字"
   ]
 }

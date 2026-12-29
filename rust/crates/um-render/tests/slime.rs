@@ -123,6 +123,7 @@ fn data() -> SlimeData {
 fn paint(cfg: &SlimeConfig) -> Paint<'_> {
     Paint {
         cfg,
+        words: &NO_WORDS,
         fill: BarFillMode::Used,
         look: Look::Solid,
         detail: false,
@@ -383,17 +384,17 @@ fn hit는_단추_네_개와_틈을_구분한다() {
         assert_eq!(hit(&it, &p, 76.0, 24.0), None);
         assert_eq!(hit(&it, &p, f64::NAN, 24.0), None);
     }
-    for w in [84.0, 149.0, 189.0, 190.0, 229.0, 230.0, 400.0] {
+    for w in [84.0, 149.0, 164.0, 216.0, 400.0] {
         let hd = item(ItemKind::Header, w, 28.0, 0, 0);
         assert_eq!(
             hit(&hd, &p, w - 14.0, 14.0).unwrap().action,
             Some(Action::Close)
         );
         assert_eq!(
-            hit(&hd, &p, w - 46.0, 14.0).unwrap().action,
+            hit(&hd, &p, w - 42.0, 14.0).unwrap().action,
             Some(Action::Settings)
         );
-        if w < 190.0 {
+        if w < 118.0 {
             p.detail = true;
             assert_eq!(
                 hit(&hd, &p, 14.0, 14.0).unwrap().action,
@@ -406,7 +407,7 @@ fn hit는_단추_네_개와_틈을_구분한다() {
                 Some(Action::Glance)
             );
             assert_eq!(
-                hit(&hd, &p, 80.0, 14.0).unwrap().action,
+                hit(&hd, &p, 44.0, 14.0).unwrap().action,
                 Some(Action::Detail)
             );
         }
@@ -1102,4 +1103,42 @@ fn 새_위젯은_자료가_없어도_모든_크기에서_그려진다() {
             }
         }
     }
+}
+
+#[test]
+fn 단추_모양은_폭이_아니라_설정을_따른다() {
+    // 단추마다 (하는 일, 폭)을 왼쪽부터 읽는다.
+    let read = |cfg: &SlimeConfig, w: f64, detail: bool| {
+        let p = Paint { detail, ..paint(cfg) };
+        let hd = item(ItemKind::Header, w, 28.0, 0, 0);
+        let mut out: Vec<(Action, f64)> = vec![];
+        for x in 0..w as i32 {
+            let Some(a) = hit(&hd, &p, x as f64 + 0.5, 14.0).and_then(|h| h.action) else { continue };
+            match out.last_mut() { Some(l) if l.0 == a => l.1 += 1.0, _ => out.push((a, 1.0)) }
+        }
+        out
+    };
+    let mut cfg = SlimeConfig::default();
+    let names = |v: &[(Action, f64)]| v.iter().map(|b| b.0).collect::<Vec<_>>();
+    let all = [Action::Glance, Action::Detail, Action::Settings, Action::Close];
+    // 세로의 한눈에(162)와 자세히(214), 가로(374) 모두 같은 아이콘 네 개.
+    for w in [122.0, 162.0, 214.0, 374.0] {
+        for detail in [false, true] {
+            let got = read(&cfg, w, detail);
+            assert_eq!(names(&got), all, "{w}");
+            assert!(got.iter().all(|b| b.1 == 28.0));
+        }
+    }
+    cfg.head_btn = BtnLook::Text;
+    assert_eq!(names(&read(&cfg, 374.0, false)), all);
+    for w in [162.0, 214.0] {
+        assert_eq!(names(&read(&cfg, w, false)), [Action::Detail, Action::Settings, Action::Close]);
+        assert_eq!(names(&read(&cfg, w, true)), [Action::Glance, Action::Settings, Action::Close]);
+    }
+    assert!(read(&cfg, 162.0, false)[0].1 > 28.0);
+    cfg.tool_btn = BtnLook::Text;
+    let it = widget(Widget::Tools, 76.0, 80.0, 1, 1);
+    let p = paint(&cfg);
+    let got: Vec<_> = [10.0, 30.0, 50.0, 70.0].map(|y| hit(&it, &p, 38.0, y).unwrap().action.unwrap()).into();
+    assert_eq!(got, [Action::Detail, Action::Analytics, Action::Refresh, Action::Settings]);
 }

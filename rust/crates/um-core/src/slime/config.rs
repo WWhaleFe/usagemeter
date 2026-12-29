@@ -66,6 +66,8 @@ choice!(DockWay { Behind, Above, Cover, Side, Hide });
 choice!(MenuWay { Cover, Behind, Below, Hide });
 choice!(Material { Solid, Bar, Glass });
 choice!(Tone { Auto, Dark, Light });
+choice!(/// 단추를 그림으로 보일지 글자로 보일지.
+    BtnLook { Icon, Text });
 choice!(/// 단축키로 여는 곳.
     HotAt { Fixed, Mouse, Near });
 choice!(ModKey { Alt, Ctrl, Meta, Shift });
@@ -260,6 +262,9 @@ pub struct SlimeConfig {
     pub tray_left: TrayDo,
     pub tray_right: TrayDo,
     pub tray_info: bool,
+    /// 윗줄 단추와 "단추 묶음" 항목의 모양.
+    pub head_btn: BtnLook,
+    pub tool_btn: BtnLook,
     /// 왼쪽·오른쪽 상자에 위·아래 상자와 같은 정보를 담는다. 세로 배치를 직접 고치면 꺼진다.
     pub v_same: bool,
     pub tray_hover: bool,
@@ -284,7 +289,7 @@ impl Default for SlimeConfig {
             ring_color: RingColor::Ai, ai_colors: BTreeMap::new(), detail_color: DetailColor::Ring, hover_color: true, card_view: CardView::Glance, main_color: true,
             item_colors: ["#4ab4b7", "#4a82e8", "#dab2f4", "#f0a3c0", "#a9cf6a"].map(String::from).to_vec(), my_colors: vec![],
             color: "#ffffff".into(), sub_mode: SubMode::Dark, sub_amt: 45.0, sub1: "#4ab4b7".into(), sub2: "#4a82e8".into(),
-            warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left: TrayDo::Menu, tray_right: TrayDo::Box, tray_info: false, v_same: true, tray_hover: false, layouts: None,
+            warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left: TrayDo::Menu, tray_right: TrayDo::Box, tray_info: false, head_btn: BtnLook::Icon, tool_btn: BtnLook::Icon, v_same: true, tray_hover: false, layouts: None,
         }
     }
 }

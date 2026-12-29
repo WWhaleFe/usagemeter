@@ -63,8 +63,15 @@ fn no_name(no: No) -> &'static str {
         No::Empty => "빈 상자",
     }
 }
+/// 머리줄은 둥근 모서리에 잘리지 않게 시안(12, 4)보다 안으로 들였다.
+fn mock(i: &Item) -> Item {
+    if i.kind != ItemKind::Header {
+        return i.clone();
+    }
+    Item { x: 12., y: 4., w: i.w + (i.x - 12.) * 2., ..i.clone() }
+}
 fn value(l: &Layout) -> Value {
-    json!({"p":l.p,"k":l.k,"ell":l.ell,"a":l.a,"b":l.b,"ea":l.ea,"eb":l.eb,"fa":l.fa,"fb":l.fb,"s":l.s,"ox":l.ox,"oy":l.oy,"gap":l.gap,"isl":l.isl,"neck":l.neck,"wy":l.wy,"items":l.items.iter().map(|i|{let index=if let ItemKind::Widget{index,..}=&i.kind{Some(*index)}else{None};json!([i.key(),i.cw,i.ch,i.x,i.y,i.w,i.h,index])}).collect::<Vec<_>>()})
+    json!({"p":l.p,"k":l.k,"ell":l.ell,"a":l.a,"b":l.b,"ea":l.ea,"eb":l.eb,"fa":l.fa,"fb":l.fb,"s":l.s,"ox":l.ox,"oy":l.oy,"gap":l.gap,"isl":l.isl,"neck":l.neck,"wy":l.wy,"items":l.items.iter().map(|i|{let i=&mock(i);let index=if let ItemKind::Widget{index,..}=&i.kind{Some(*index)}else{None};json!([i.key(),i.cw,i.ch,i.x,i.y,i.w,i.h,index])}).collect::<Vec<_>>()})
 }
 fn compare(a: &Value, b: &Value, path: &str, eps: f64) {
     match (a, b) {
@@ -237,8 +244,13 @@ fn 사십_프레임의_용수철이_같다() {
                 .chain([m.e, m.f, m.o, m.g])
                 .collect();
         for item in &l.items {
-            let q = m.items.get(&item.key()).unwrap();
-            values.extend([q.0, q.1]);
+            let (mut x, mut y) = *m.items.get(&item.key()).unwrap();
+            let old = mock(item);
+            for (q, d) in [(&mut x, item.x - old.x), (&mut y, item.y - old.y)] {
+                q.x -= d * l.s;
+                q.t -= d * l.s;
+            }
+            values.extend([x, y]);
         }
         let values: Vec<_> = values.iter().map(|q| [q.x, q.v, q.t]).collect();
         compare(

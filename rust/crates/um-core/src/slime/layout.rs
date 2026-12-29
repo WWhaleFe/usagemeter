@@ -331,6 +331,12 @@ impl Ctx<'_> {
             h,
         }
     }
+    /// 윗줄 단추. 끝 단추(둥글기 8)가 상자의 둥근 모서리에서 5pt 떨어지게 안으로 들인다.
+    fn header(&self, w: f64) -> Item {
+        let r = self.radius();
+        let x = if r > 14. { r - 8. - (2. * r - 27.).sqrt() } else { 0. }.max(12.);
+        Self::special(ItemKind::Header, x, 6., w - x * 2., 28.)
+    }
     // 배치와 닫힌 자리를 시안 순서대로 만든다.
     #[allow(clippy::too_many_arguments)]
     fn pack(
@@ -462,7 +468,7 @@ impl Ctx<'_> {
                 })
                 .collect();
         if head {
-            items.push(Self::special(ItemKind::Header, 12., 4., cw - 24., 28.));
+            items.push(self.header(cw));
         }
         (cw, ch, items)
     }
@@ -529,7 +535,7 @@ impl Ctx<'_> {
                 chh,
                 vec![
                     Self::special(ItemKind::Detail, 0., 0., cw, chh),
-                    Self::special(ItemKind::Header, 12., 4., cw - 24., 28.),
+                    self.header(cw),
                 ],
             )
         } else {
@@ -1046,7 +1052,7 @@ impl Ctx<'_> {
                 s,
                 vec![
                     Self::special(ItemKind::Detail, 0., 0., ww, hh),
-                    Self::special(ItemKind::Header, 12., 4., ww - 24., 28.),
+                    self.header(ww),
                 ],
             )
         } else if self.cfg.cshape == CornerShape::Rect {

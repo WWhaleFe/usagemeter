@@ -79,7 +79,7 @@ export interface SlimeCfg {
   hoverColor: boolean;
   cardView: 'glance' | 'detail';
   hotAway: boolean;
-  trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; trayHover: boolean;
+  trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; headBtn: 'icon' | 'text'; toolBtn: 'icon' | 'text'; trayHover: boolean;
   mainColor: boolean;
   myColors: { name: string; colors: Record<string, any> }[];
   color: string;

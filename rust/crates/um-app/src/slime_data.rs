@@ -250,7 +250,8 @@ fn gather(app: &AppHandle, st: &AppState, views: &HashMap<String, String>, all: 
 
     let Stats { days, heat, token_days, models } = stats(app, st, &ais, now_s, all);
     SlimeData { days, heat, token_days, models, trends, main, views: views.clone(), reset, pace, tokens, toast: None, ais, words: Words {
-        glance: t("slime.glance"), detail: t("slime.detail"), retrying: t("slime.retrying"), five: t("slime.fiveHour"), weekly: t("slime.weekly"),
+        glance: t("slime.glance"), detail: t("slime.detail"), settings: t("slime.btnSettings"), close: t("sl.036"), refresh: t("slime.btnRefresh"), analytics: t("slime.btnAnalytics"), lines: t("slime.btnLines"),
+        retrying: t("slime.retrying"), five: t("slime.fiveHour"), weekly: t("slime.weekly"),
         day: t("slime.day"), hour: t("cd.hour"), minute: t("cd.min"),
         all: t("slime.allAis"), all_wide: format!("{} {range}", t("slime.allAis")), ago: tf("slime.agoFmt", lang, &range), now: t("slime.now"),
         week_pace: t("slime.weekPace"), spare: t("slime.spareFmt"), ahead: t("slime.aheadFmt"), even: t("slime.even"), days: t("slime.days"), today: t("slime.today"),

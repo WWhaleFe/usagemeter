@@ -99,6 +99,11 @@ pub struct ModelShare {
 pub struct Words {
     pub glance: String,
     pub detail: String,
+    pub settings: String,
+    pub close: String,
+    pub refresh: String,
+    pub analytics: String,
+    pub lines: String,
     pub retrying: String,
     pub five: String,
     pub weekly: String,
@@ -124,11 +129,35 @@ pub struct Words {
     pub logs_off: String,
 }
 
+/// 자료를 만들기 전에 쓰는 글.
+pub static NO_WORDS: std::sync::LazyLock<Words> = std::sync::LazyLock::new(Words::default);
+
+impl Words {
+    /// 단추에 적을 글.
+    fn action(&self, a: Action) -> &str {
+        match a {
+            Action::Glance => &self.glance,
+            Action::Detail => &self.detail,
+            Action::Settings => &self.settings,
+            Action::Close => &self.close,
+            Action::Refresh => &self.refresh,
+            Action::Analytics => &self.analytics,
+            Action::Lines => &self.lines,
+            Action::ChartPrev | Action::ChartNext => "",
+        }
+    }
+}
+
 impl Default for Words {
     fn default() -> Self {
         Self {
             glance: "한눈에".into(),
             detail: "자세히".into(),
+            settings: "설정".into(),
+            close: "닫기".into(),
+            refresh: "새로고침".into(),
+            analytics: "분석".into(),
+            lines: "테두리 선".into(),
             retrying: "다시 시도 중".into(),
             five: "5시간".into(),
             weekly: "주간".into(),
@@ -260,6 +289,7 @@ pub struct EditPaint {
 
 pub struct Paint<'a> {
     pub cfg: &'a SlimeConfig,
+    pub words: &'a Words,
     pub fill: BarFillMode,
     pub look: Look,
     pub detail: bool,
@@ -1063,45 +1093,49 @@ struct Button {
     label: bool,
 }
 
+/// 머리줄 단추. 모양은 폭이 아니라 설정(`head_btn`)만 따른다. 글자가 들어가지 않는 좁은 상자에서만 아이콘으로 바꾼다.
+fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
+    use Action::*;
+    let toggle = if p.detail { Glance } else { Detail };
+    let place = |left: &[(Action, f64)], right: &[(Action, f64)], label| {
+        let mut out = Vec::new();
+        let mut x = 0.0;
+        for &(action, width) in left {
+            out.push(Button { action, r: [x, 0.0, width, 28.0], label });
+            x += width + 2.0;
+        }
+        x = w - right.iter().map(|b| b.1).sum::<f64>();
+        for &(action, width) in right {
+            out.push(Button { action, r: [x, 0.0, width, 28.0], label });
+            x += width;
+        }
+        out
+    };
+    if p.cfg.head_btn == BtnLook::Text {
+        let text = |a| width(p.words.action(a), 13.0, 500);
+        // 세로 상자의 두 화면(폭이 다름)이 같은 모양이 되게 넉넉할 때만 둘 다 적는다.
+        let both = [Glance, Detail, Settings, Close].map(|a| (a, text(a) + 16.0));
+        if w >= 240.0 && both.iter().map(|b| b.1).sum::<f64>() + 10.0 <= w {
+            return place(&both[..2], &both[2..], true);
+        }
+        let three = [toggle, Settings, Close];
+        let pad = ((w - three.iter().map(|a| text(*a)).sum::<f64>()) / 6.0).min(8.0);
+        if pad >= 3.0 {
+            let b = three.map(|a| (a, text(a) + pad * 2.0));
+            return place(&b[..1], &b[1..], true);
+        }
+    }
+    let right = [(Settings, 28.0), (Close, 28.0)];
+    match w {
+        w if w >= 118.0 => place(&[(Glance, 28.0), (Detail, 28.0)], &right, false),
+        w if w >= 84.0 => place(&[(toggle, 28.0)], &right, false),
+        _ => place(&[(Settings, 28.0)], &[(Close, 28.0)], false),
+    }
+}
+
 fn buttons(item: &Item, p: &Paint<'_>) -> Vec<Button> {
     if matches!(item.kind, ItemKind::Header) {
-        let w = item.w;
-        let b = |action, x, width, label| Button {
-            action,
-            r: [x, 0.0, width, 28.0],
-            label,
-        };
-        if w < 84.0 {
-            return vec![
-                b(Action::Settings, 0.0, 28.0, false),
-                b(Action::Close, w - 28.0, 28.0, false),
-            ];
-        }
-        if w < 190.0 {
-            return vec![
-                b(
-                    if p.detail {
-                        Action::Glance
-                    } else {
-                        Action::Detail
-                    },
-                    0.0,
-                    28.0,
-                    false,
-                ),
-                b(Action::Settings, w - 56.0, 28.0, false),
-                b(Action::Close, w - 28.0, 28.0, false),
-            ];
-        }
-        // hit에는 데이터 인자가 없으므로 시안의 한글 탭 폭을 공유한다.
-        let tab = width("한눈에", 13.0, 500) + 20.0;
-        let mut out = vec![
-            b(Action::Glance, 0.0, tab, true),
-            b(Action::Detail, tab + 4.0, tab, true),
-        ];
-        out.push(b(Action::Settings, w - 60.0, 28.0, false));
-        out.push(b(Action::Close, w - 28.0, 28.0, false));
-        out
+        header(item.w, p)
     } else if matches!(
         item.kind,
         ItemKind::Widget {
@@ -1124,6 +1158,14 @@ fn buttons(item: &Item, p: &Paint<'_>) -> Vec<Button> {
                 Action::Settings,
             ]
         };
+        if p.cfg.tool_btn == BtnLook::Text {
+            let h = item.h / 4.0;
+            return actions
+                .into_iter()
+                .enumerate()
+                .map(|(i, action)| Button { action, r: [0.0, i as f64 * h, item.w, h], label: true })
+                .collect();
+        }
         let gap = if p.cfg.ring_size == RingSize::Xs {
             0.0
         } else {
@@ -1219,7 +1261,8 @@ fn icon(c: &mut Canvas, action: Action, x: f64, y: f64, color: Rgba) {
         }
         Action::Refresh => "M20 11a8 8 0 1 0-2 6M20 5v6h-6",
         Action::Analytics => "M5 20v-8M12 20V5M19 20v-5",
-        Action::Detail | Action::Glance => "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+        Action::Glance => "M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0",
+        Action::Detail => "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
         Action::Lines => "M4 9h16",
         Action::ChartPrev => "M14 7l-5 5 5 5",
         Action::ChartNext => "M10 7l5 5-5 5",
@@ -1254,7 +1297,7 @@ fn icon(c: &mut Canvas, action: Action, x: f64, y: f64, color: Rgba) {
     }
 }
 
-fn tools(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
+fn tools(c: &mut Canvas, item: &Item, p: &Paint<'_>) {
     let pal = Palette::new(p.look);
     for b in buttons(item, p) {
         let hovered = p.edit.is_none()
@@ -1263,7 +1306,7 @@ fn tools(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
                 .is_some_and(|h| h.key == item.key() && h.action == Some(b.action));
         let active = match b.action {
             Action::Glance => {
-                matches!(item.kind, ItemKind::Header) && if b.label { !p.detail } else { p.detail }
+                matches!(item.kind, ItemKind::Header) && !p.detail
             }
             Action::Detail => matches!(item.kind, ItemKind::Header) && p.detail,
             _ => false,
@@ -1284,22 +1327,11 @@ fn tools(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
             c.rect(b.r, 8.0, back);
         }
         if b.label {
-            let label = if b.action == Action::Glance {
-                &data.words.glance
-            } else {
-                &data.words.detail
-            };
-            let label = ellipsize(label, b.r[2] - 20.0, 13.0, 500);
-            c.text(
-                &label,
-                b.r[0] + (b.r[2] - width(&label, 13.0, 500)) / 2.0,
-                14.0,
-                13.0,
-                500,
-                color,
-            );
+            let size = if b.r[3] < 28.0 { 12.0 } else { 13.0 };
+            let label = ellipsize(p.words.action(b.action), b.r[2], size, 500);
+            c.text(&label, b.r[0] + (b.r[2] - width(&label, size, 500)) / 2.0, b.r[1] + b.r[3] / 2.0, size, 500, color);
         } else {
-            icon(c, b.action, b.r[0] + 6.0, b.r[1] + 6.0, color);
+            icon(c, b.action, b.r[0] + (b.r[2] - 16.0) / 2.0, b.r[1] + 6.0, color);
         }
     }
 }
@@ -2025,7 +2057,7 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
         c.rect([0.0, 0.0, item.w, item.h], 12.0, bg);
     }
     match &item.kind {
-        ItemKind::Header => tools(&mut c, item, data, p),
+        ItemKind::Header => tools(&mut c, item, p),
         ItemKind::Detail => detail(&mut c, item, data, p),
         ItemKind::Toast => toast(&mut c, item, data, p),
         ItemKind::Widget { t, ai, .. } => match t {
@@ -2065,7 +2097,7 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
                 chart_nav(&mut c, item, p);
             }
             Widget::Tokens => text_tile(&mut c, item, &data.tokens, p),
-            Widget::Tools => tools(&mut c, item, data, p),
+            Widget::Tools => tools(&mut c, item, p),
             Widget::Limits | Widget::Week | Widget::Days | Widget::Heat => {
                 card(&mut c, item, p);
                 if let Some(a) = data.seen(item) {
