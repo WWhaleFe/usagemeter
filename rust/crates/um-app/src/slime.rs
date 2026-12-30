@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use tauri::{AppHandle, Manager};
-use um_core::slime::config::{CardView, DockWay, Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, Tone};
+use um_core::slime::config::{DockWay, Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, TapMark, TapShape, Tone};
 use um_core::slime::edit::{self, Op};
 use um_core::slime::layout::{Ctx, Env, G, ItemKind, Layout, Target, View, cell_size};
 use um_core::slime::motion::{self, Motion, Phase, Spring};
@@ -31,6 +31,7 @@ const SCENE_EVERY: f64 = 0.25;
 const DROP: &str = "drop";
 const CLOSE: &str = "close";
 const DONE: &str = "done";
+const TAP: &str = "tap";
 /// 편집 닫기 단추와 상자 사이(pt).
 const DONE_GAP: f64 = 12.0;
 /// 편집을 끝낸 뒤 고친 상자를 적어도 이만큼 보여 준다(초).
@@ -311,7 +312,9 @@ fn run(app: &AppHandle, p: Press) {
 
 fn act(app: &AppHandle, a: Action) {
     match a {
-        Action::Glance | Action::Detail => { with(|s| s.set_view(if a == Action::Detail { View::Detail } else { View::Glance })); }
+        Action::Glance => { with(|s| s.set_view(View::Glance)); }
+        Action::Detail => { with(|s| s.set_view(View::Detail)); }
+        Action::Simple => { with(|s| s.set_view(View::Simple)); }
         Action::Close => close(),
         Action::Settings => { close(); crate::windows::open(app, "settings"); }
         Action::Analytics => { close(); crate::windows::open(app, "analytics"); }
@@ -493,7 +496,7 @@ impl Slime {
         self.layouts = edit::snug(crate::slime_edit::current(st));
         if let Some(d) = &self.display { self.env = env_of(d, &self.cfg, hot_corners(st)); }
         self.data = Some(data);
-        self.tracker.base = if self.cfg.open_view == CardView::Detail { View::Detail } else { View::Glance };
+        self.tracker.base = self.cfg.open_view.into();
         // 닫혀 있을 때만 바꾼다. 열린 상자의 화면과 편집 중인 배치는 그대로 둔다.
         if self.tracker.hover.is_none() && self.edit.is_none() { self.tracker.view = self.tracker.base; }
         self.revision += 1;
@@ -659,7 +662,9 @@ impl Slime {
             if let Some(l) = &layout {
                 let behind = self.env.dock.is_some_and(|(p, _)| match p { Place::B => l.p.bottom(), Place::L => l.p.left(), _ => l.p.right() })
                     && self.cfg.dock_way == DockWay::Behind && !self.cfg.floats();
-                self.win.set_under(behind, self.cfg.menu_way == MenuWay::Behind && !self.cfg.floats() && l.p.top());
+                // 눌러서 여는 버튼은 Dock과 메뉴바보다 위에 둔다. 아래에 두면 그 자리의 Dock 앱이나 메뉴도 함께 눌린다.
+                let tap = phase == Phase::Peek && self.cfg.open == Open::Click;
+                self.win.set_under(behind && !tap, self.cfg.menu_way == MenuWay::Behind && !self.cfg.floats() && l.p.top() && !tap);
             }
             if self.shown.0 == Phase::Closed && phase != Phase::Closed { self.win.show(); }
             let menu = self.under_menu();
@@ -668,6 +673,9 @@ impl Slime {
             if phase != Phase::Closed && menu != self.under_menu() { self.painted.clear(); self.apply_look(); }
         }
         self.sync_close_keys();
+        let catch = (self.shown.0 == Phase::Peek && on).then_some(cursor).flatten();
+        self.win.set_catch(catch.map(|(x, y)| [x - 6.0, y - 6.0, x + 6.0, y + 6.0]));
+        if self.shown.0 == Phase::Peek { self.paint_tap(); }
         if (self.moving || self.drag.is_some()) && matches!(self.shown.0, Phase::Open | Phase::Toast) { self.paint_items(); }
     }
 
@@ -736,7 +744,7 @@ impl Slime {
 
     fn paint(&self) -> Paint<'_> {
         Paint {
-            cfg: &self.cfg, words: self.data.as_ref().map_or(&draw::NO_WORDS, |d| &d.words), fill: self.fill, look: self.look(), detail: self.tracker.view == View::Detail,
+            cfg: &self.cfg, words: self.data.as_ref().map_or(&draw::NO_WORDS, |d| &d.words), fill: self.fill, look: self.look(), view: self.tracker.view,
             edit: self.edit.map(|(_, sel)| EditPaint {
                 selected: sel.and_then(|i| self.shown.1.as_ref()?.items.iter().find(|w| index(w) == Some(i)).map(|w| w.key())),
                 dragging: self.drag.as_ref().map(|d| d.key.clone()),
@@ -802,6 +810,25 @@ impl Slime {
         self.win.retain_items(|k| k == DONE && done || k == DROP && drop.is_some() || k == CLOSE && close || l.items.iter().any(|i| i.key() == k));
     }
 
+    /// 버튼 안에 그릴 그림. 얇은 버튼에는 자리가 없고, 화살표는 그 자체가 그림이다.
+    fn tap_mark(&self) -> Option<draw::TapArt> {
+        if self.cfg.open != Open::Click { return None; }
+        match (self.cfg.tap_shape, self.cfg.tap_mark) {
+            (TapShape::Thin | TapShape::Arrow, _) | (_, TapMark::None) => None,
+            (_, TapMark::Arrow) => Some(draw::TapArt::Arrow),
+            (_, TapMark::Dots) => Some(draw::TapArt::Dots),
+        }
+    }
+
+    fn paint_tap(&mut self) {
+        let (Some(art), Some((_, dir)), Some(scale)) = (self.tap_mark(), self.motion.tap_mark(), self.display.as_ref().map(|d| d.scale)) else { return };
+        let sig = format!("{art:?}{dir:?}{}{:?}", self.cfg.tap_size, self.look());
+        if self.painted.get(TAP) == Some(&sig) && self.win.has_item(TAP) { return; }
+        let pm = draw::render_tap(art, dir, self.look(), (scale * self.cfg.tap_size / 100.0) as f32);
+        if let Err(e) = self.win.set_item(TAP, pm.data(), pm.width(), pm.height(), scale) { tracing::warn!("버튼 그림 그리기 실패: {e}"); }
+        self.painted.insert(TAP.into(), sig);
+    }
+
     fn present(&self, l: &Layout, phase: Phase, visible: bool) {
         let ctx = self.ctx();
         let mut outline = self.motion.outline(&ctx, l, phase, self.reduce.0);
@@ -816,7 +843,14 @@ impl Slime {
         items.extend(self.drag.as_ref().and_then(|d| d.drop).map(|d| (DROP, d.0, d.1)));
         items.extend(self.close_at(l).map(|(x, y)| (CLOSE, x, y)));
         items.extend(done.map(|r| (DONE, r[0], r[1])));
-        self.win.frame(&outline, &rim, ctx.work(), self.motion.content_alpha(l, visible), &items);
+        let mut alpha = self.motion.content_alpha(l, visible);
+        // 버튼은 열리지 않고 물러날 때까지 그림을 달고 있는다.
+        if let Some(((x, y), _)) = self.motion.tap_mark().filter(|_| self.tap_mark().is_some()) {
+            let half = draw::TAP_ART * self.cfg.tap_size / 200.0;
+            items = vec![(TAP, x - half, y - half)];
+            alpha = 1.0;
+        }
+        self.win.frame(&outline, &rim, ctx.work(), alpha, &items);
     }
 
     /// 머리줄이 없는 상자의 닫기 단추 자리(왼쪽 위). 화면 끝에서 먼 모퉁이에 둔다.
@@ -920,8 +954,7 @@ impl Slime {
         if !mouse_down() {
             self.commit = h.action.map(Press::Act);
         } else if let (Some(t), Some(l)) = (self.tracker.hover, &self.shown.1) {
-            // 사각형 꼭짓점과 떨어진 상자는 가로 배치를 함께 쓴다.
-            let kind = if self.cfg.corner_as_h() && l.k == Kind::C { Kind::H } else { l.k };
+            let kind = self.cfg.board(l.k);
             (self.home, self.grab) = (Some(t), Some((h.i, h.x, h.y)));
             self.commit = Some(Press::Begin(kind, h.i));
         }

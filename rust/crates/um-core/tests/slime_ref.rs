@@ -929,27 +929,98 @@ fn 떨어진_상자까지_가는_동안_닫히지_않고_닫으면_처음_화면
     });
 }
 #[test]
-fn 다른_가장자리로_가는_때는_설정을_따른다() {
+fn 다른_가장자리에_멈추면_따라간다() {
     with_ctx(|c| {
-        for (follow_by, moves) in [(FollowBy::Rest, true), (FollowBy::Edge, false)] {
-            let cfg = SlimeConfig { follow_by, ..c.cfg.clone() };
-            let c = Ctx { cfg: &cfg, ..*c };
-            let mut t = Tracker::default();
-            open(&mut t, &c);
-            // 화면을 가로질러 왼쪽 끝으로 간다. 닿은 순간에는 그대로 있고, 멈춰 있으면 설정대로다.
-            t.pointer(&c, 700., 600., false, Mods::default(), 1.);
-            t.pointer(&c, 1., 600., false, Mods::default(), 1.5);
-            assert_eq!(t.want(&c).1.unwrap().p, Place::T);
-            t.pointer(&c, 1., 600., false, Mods::default(), 1.8);
-            assert_eq!(t.want(&c).1.unwrap().p == Place::L, moves);
-            // 가장자리를 떠나지 않고 돌아가면 어느 쪽이든 바로 따라온다.
-            let mut t = Tracker::default();
-            open(&mut t, &c);
-            for (i, (x, y)) in [(700., 1.), (400., 1.), (100., 1.), (1., 100.), (1., 400.), (1., 600.)].into_iter().enumerate() {
-                t.pointer(&c, x, y, false, Mods::default(), 1. + i as f64 * 0.1);
-                t.want(&c);
-            }
-            assert_eq!(t.want(&c).1.unwrap().p, Place::L);
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        // 화면을 가로질러 왼쪽 끝으로 간다. 닿은 순간에는 그대로 있고, 멈춰 있으면 따라온다.
+        t.pointer(c, 700., 600., false, Mods::default(), 1.);
+        t.pointer(c, 1., 600., false, Mods::default(), 1.5);
+        assert_eq!(t.want(c).1.unwrap().p, Place::T);
+        t.pointer(c, 1., 600., false, Mods::default(), 1.8);
+        assert_eq!(t.want(c).1.unwrap().p, Place::L);
+        // 가장자리를 떠나지 않고 돌아가면 바로 따라온다.
+        let mut t = Tracker::default();
+        open(&mut t, c);
+        for (i, (x, y)) in [(700., 1.), (400., 1.), (100., 1.), (1., 100.), (1., 400.), (1., 600.)].into_iter().enumerate() {
+            t.pointer(c, x, y, false, Mods::default(), 1. + i as f64 * 0.1);
+            t.want(c);
         }
+        assert_eq!(t.want(c).1.unwrap().p, Place::L);
     });
+}
+#[test]
+fn 여는_버튼은_상자_모양과_상관없이_마우스가_닿은_화면_끝에_있다() {
+    let r = [0., 910., 1512., 982.];
+    let env = Env { dock: Some((Place::B, r)), ..screen() };
+    let layouts = Layouts::base(&["a".into(), "b".into(), "c".into()]);
+    for box_form in [BoxForm::Slime, BoxForm::Float] {
+        for dock_way in [DockWay::Behind, DockWay::Above, DockWay::Cover] {
+            for (tap_form, tap_shape) in [TapForm::Slime, TapForm::Float].into_iter().flat_map(|f| [TapShape::Long, TapShape::Round, TapShape::Thin, TapShape::Arrow].map(|s| (f, s))) {
+                let cfg = SlimeConfig { box_form, dock_way, tap_form, tap_shape, open: Open::Click, ..Default::default() };
+                let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2] };
+                for (x, y) in [(500., 981.), (1., 500.), (1511., 500.), (300., 1.), (756., 1.), (1., 1.), (150., 1.), (1., 150.), (1511., 981.)] {
+                    let mut t = Tracker::default();
+                    t.pointer(&c, x, y, false, Mods::default(), 0.);
+                    let (phase, l) = t.want(&c);
+                    let l = l.unwrap();
+                    let what = format!("{box_form:?} {dock_way:?} {tap_form:?} {tap_shape:?} {x},{y}");
+                    assert_eq!(phase, Phase::Peek, "{what}");
+                    // 화면 끝에 닿은 채로도 눌린다.
+                    assert!(t.near_bump(&c, x, y), "{what}");
+                    let mut m = Motion::default();
+                    m.retarget(&c, phase, Some(&l), t.peek.as_ref());
+                    for _ in 0..120 { m.step(1. / 60., false, l.k == Kind::V, l.k == Kind::C, 0., false); }
+                    let o = m.outline(&c, &l, phase, true);
+                    let b = o.iter().flatten().fold([f64::MAX, f64::MAX, f64::MIN, f64::MIN], |b, p| [b[0].min(p.0), b[1].min(p.1), b[2].max(p.0), b[3].max(p.1)]);
+                    let far = (b[0] - x).max(x - b[2]).max(0.).hypot((b[1] - y).max(y - b[3]).max(0.));
+                    // 노치 뒤에서는 노치 옆으로 비킨다.
+                    let notch = x == 756. && y == 1.;
+                    // 꼭짓점에서는 버튼이 화면 밖으로 나가지 않게 조금 물러난다.
+                    let corner = x.min(1512. - x).max(y.min(982. - y)) < 2.;
+                    assert!(far < if notch { 200. } else if corner { 30. } else { 10. }, "{what} 거리 {far}");
+                    assert!(t.press(&c, x, y, 1.), "{what}");
+                }
+            }
+        }
+    }
+}
+#[test]
+fn 세로로_바꾸지_않으면_옆면에도_가로_배치가_나온다() {
+    let env = screen();
+    let layouts = Layouts::base(&["a".into(), "b".into(), "c".into()]);
+    for box_form in [BoxForm::Slime, BoxForm::Float] {
+        let cfg = SlimeConfig { box_form, v_turn: false, ..Default::default() };
+        for view in [View::Glance, View::Detail] {
+            let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &[3, 3, 2] };
+            let at = |p: Place| {
+                let l = c.solve(&c.aim(p, false).unwrap(), false).unwrap();
+                assert!(l.a[0] >= 0. && l.a[2] <= env.w && l.a[1] >= 0. && l.a[3] <= env.h, "{p:?} {:?}", l.a);
+                l.items.iter().map(|i| (i.key(), i.x, i.y, i.w, i.h)).collect::<Vec<_>>()
+            };
+            assert_eq!(at(Place::L), at(Place::T));
+            assert_eq!(at(Place::R), at(Place::T));
+        }
+    }
+}
+#[test]
+fn 간단히_보기는_모든_자리에서_작고_같은_모양이다() {
+    let env = screen();
+    let layouts = Layouts::base(&["a".into(), "b".into(), "c".into(), "d".into()]);
+    for box_form in [BoxForm::Slime, BoxForm::Float] {
+        for header in [true, false] {
+            let cfg = SlimeConfig { box_form, header, ..Default::default() };
+            let mut c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Simple, detail_rows: &[3, 3, 2, 1] };
+            let at = |c: &Ctx<'_>, p: Place| c.solve(&c.aim(p, false).unwrap(), false).unwrap();
+            let want = at(&c, Place::T).items;
+            assert_eq!(want.len(), 1 + header as usize);
+            for p in [Place::B, Place::L, Place::R, Place::Tl, Place::Br] {
+                assert_eq!(at(&c, p).items, want, "{p:?}");
+            }
+            let small = at(&c, Place::T).a;
+            c.view = View::Glance;
+            let big = at(&c, Place::T).a;
+            assert!(small[2] - small[0] < big[2] - big[0] && small[3] - small[1] < big[3] - big[1]);
+        }
+    }
 }

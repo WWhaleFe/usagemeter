@@ -15,6 +15,7 @@ export const multi: Info[] = [
   { t: 'heat', label: 'sl.w.heat', note: 'sl.w.heatNote' }
 ];
 export const single: Info[] = [
+  { t: 'simple', label: 'sl.w.simple', note: 'sl.w.simpleNote' },
   { t: 'trends', label: 'sl.w.trends', note: 'sl.w.trendsNote' },
   { t: 'bars', label: 'sl.w.bars', note: 'sl.w.barsNote' },
   { t: 'resets', label: 'sl.w.resets', note: 'sl.w.resetsNote' },

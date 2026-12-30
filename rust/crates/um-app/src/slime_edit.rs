@@ -119,9 +119,8 @@ pub fn command(app: &AppHandle, arg: Value) -> Result<Value, String> {
     {
         let st = crate::shared(app);
         let mut st = st.lock().unwrap();
-        // 사각형 꼭짓점과 떨어진 상자는 가로 배치를 함께 쓴다.
-        let rect = st.slime.corner_as_h();
-        let kind = || serde_json::from_value::<Kind>(arg["kind"].clone()).map(|k| if rect && k == Kind::C { Kind::H } else { k }).map_err(|e| e.to_string());
+        let cfg = st.slime.clone();
+        let kind = || serde_json::from_value::<Kind>(arg["kind"].clone()).map(|k| cfg.board(k)).map_err(|e| e.to_string());
         match arg["cmd"].as_str().unwrap_or_default() {
             "start" => { tidy(&mut st); st.slime_edit = Some(SlimeEdit { kind: kind()?, sel: Some(0), hist: vec![] }); }
             "kind" => { let k = kind()?; if let Some(e) = &mut st.slime_edit { (e.kind, e.sel) = (k, Some(0)); } }

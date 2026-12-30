@@ -357,6 +357,9 @@ impl SlimeWindow {
         if let Some(i) = self.items.get(key) { quiet(|| i.layer.setZPosition(z)); }
     }
 
+    /// 투명한 곳의 클릭도 받을 자리. 맥은 `set_interactive`만으로 창 전체가 받는다.
+    pub fn set_catch(&mut self, _r: Option<[f64; 4]>) {}
+
     pub fn has_item(&self, key: &str) -> bool { self.items.contains_key(key) }
 
     /// 클릭을 받을지(커서가 상자 위) 뒤 창으로 흘릴지.

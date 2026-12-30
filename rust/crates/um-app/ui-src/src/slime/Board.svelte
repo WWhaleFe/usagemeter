@@ -94,6 +94,7 @@
             {:else if c.t === 'trend'}<path d="M5 2v20h56M9 8h12l8 5 9-3 9 6 12-3" />
             {:else if c.t === 'trends'}<path d="M3 5h14l8 5 9-3 9 6 18-3M3 14l14 3 8-4 9 6 9-2 18 4" />
             {:else if c.t === 'bars'}<path d="M4 6h16M4 12h10M4 18h13" />
+            {:else if c.t === 'simple'}<path d="M4 9h6M14 9h6M4 15h6M14 15h6" />
             {:else if c.t === 'reset'}<path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4" />
             {:else if c.t === 'pace'}<path d="M4 17a9 9 0 1 1 16 0M12 14l4-5" />
             {:else if c.t === 'detail'}<path d="M4 4h9M4 12h16M4 20h10" /><path class="track" d="M14 20h6" />

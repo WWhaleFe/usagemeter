@@ -212,7 +212,7 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
         ("tray", "tray.clickMode", true, vec![
             ("menuLeft", "tray.menuLeft", c.tray_left == TrayDo::Menu && c.tray_right != TrayDo::Menu), ("popLeft", "tray.popLeft", c.tray_left != TrayDo::Menu)]),
         ("card", "hover.view", line, vec![
-            ("glance", "slime.glance", c.card_view == CardView::Glance), ("detail", "slime.detail", c.card_view == CardView::Detail)]),
+            ("glance", "slime.glance", c.card_view == CardView::Glance), ("detail", "slime.detail", c.card_view == CardView::Detail), ("simple", "slime.simple", c.card_view == CardView::Simple)]),
         ("color", "menu.color", true, vec![
             ("ai", "menu.colorAi", c.main_color && c.ring_color == RingColor::Ai), ("one", "menu.colorOne", c.main_color && c.ring_color == RingColor::One),
             ("white", "menu.colorWhite", !c.main_color)]),

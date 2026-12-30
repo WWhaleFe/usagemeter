@@ -13,7 +13,7 @@ export interface Provider {
 }
 export type SlimePlace = 't' | 'b' | 'l' | 'r' | 'tl' | 'tr' | 'bl' | 'br' | 'm';
 export type TrayDo = 'menu' | 'card' | 'box';
-export interface SlimeCell { t: 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models' | 'detail'; ai?: string; x?: number; y?: number; w: number; h?: number }
+export interface SlimeCell { t: 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models' | 'detail' | 'simple'; ai?: string; x?: number; y?: number; w: number; h?: number }
 export interface SlimeGrid { c: number; r: number; w: SlimeCell[] }
 export interface SlimeLayouts { h: SlimeGrid; v: SlimeGrid; c: SlimeGrid }
 export interface SlimeCfg {
@@ -77,11 +77,11 @@ export interface SlimeCfg {
   detailColor: 'ring' | 'ai' | 'shade' | 'item' | 'sub';
   itemColors: string[];
   hoverColor: boolean;
-  cardView: 'glance' | 'detail';
-  followBy: 'edge' | 'rest';
-  boxForm: 'slime' | 'float'; floatGap: number; openView: 'glance' | 'detail';
+  cardView: 'glance' | 'detail' | 'simple';
+  tapForm: 'slime' | 'float'; tapShape: 'long' | 'round' | 'thin' | 'arrow'; tapMark: 'none' | 'arrow' | 'dots'; tapSize: number; tapGap: number;
+  boxForm: 'slime' | 'float'; floatGap: number; openView: 'glance' | 'detail' | 'simple';
   hotAway: boolean;
-  trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; headBtn: 'icon' | 'text'; toolBtn: 'icon' | 'text'; trayHover: boolean;
+  trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; vTurn: boolean; headBtn: 'icon' | 'text'; toolBtn: 'icon' | 'text'; trayHover: boolean;
   mainColor: boolean;
   myColors: { name: string; colors: Record<string, any> }[];
   color: string;

@@ -12,12 +12,13 @@ const extra: Record<string,string[]> = {
   place: [labels['ㄱ자로 꺾기'],labels['사각형']],
   bars: [...choices.menu.map(x => x.name),...choices.dock.map(x => x.name)],
   shape: ['sl.formSlime','sl.formFloat'],
+  open: ['sl.tapLong','sl.tapRound','sl.tapThin','sl.tapArrow'],
   look: ['slime.matSolid','slime.matBar','slime.matGlass'],
   ringColor: [labels['메인 고리 색']]
 };
 const layoutFind = [
   '어느 자리의 상자',
-  ].map(s => labels[s]).concat(['sl.boardTitle', 'sl.include', 'sl.multi', 'sl.itemAi', ...[...multi, ...single].flatMap(o => [o.label, o.note]), 'sl.itemSize', 'sl.boxCells', 'sl.wholeSize', 'sl.chartTitle', 'sl.chartAi', 'sl.chartRange', 'sl.162']);
+  ].map(s => labels[s]).concat(['sl.boardTitle', 'sl.vTurn', 'sl.include', 'sl.multi', 'sl.itemAi', ...[...multi, ...single].flatMap(o => [o.label, o.note]), 'sl.itemSize', 'sl.boxCells', 'sl.wholeSize', 'sl.chartTitle', 'sl.chartAi', 'sl.chartRange', 'sl.162']);
 const names = (group: string) => presets[group].map(p => p.n);
 function view(id: string, group: Page['group'], cards = '', cardsTitle = ''): Page {
   const p = pageData.find(p => p.id === id)!;

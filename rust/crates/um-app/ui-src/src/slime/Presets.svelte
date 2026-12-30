@@ -39,7 +39,7 @@
     const o = view(p.s);
     if (group === 'ai') return aiArt(o);
     if (group === 'detail') return detailArt(o);
-    if (group === 'form') return `<svg width="120" height="80" viewBox="0 0 96 56">${formArt[p.a || 'slime']}</svg>`;
+    if (group === 'form' || p.a) return `<svg width="120" height="80" viewBox="0 0 96 56">${formArt[p.a || 'slime']}</svg>`;
     if (group === 'ring' || group === 'color') return ring(0, group === 'ring' ? 54 : 46,o,fill) + (group === 'color' ? ring(2,46,o,fill) : '');
     if (o.mode === 'line') return `<svg width="120" height="80" viewBox="0 0 96 56">${formArt.line}</svg>`;
     const bg = o.mat === 'glass' ? (o.tone === 'light' ? '#d2d6d9' : '#303841') : o.mat === 'bar' ? '#36434e' : '#000';

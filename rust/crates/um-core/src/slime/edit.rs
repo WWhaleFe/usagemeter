@@ -9,7 +9,7 @@ pub fn limits(t: Widget) -> [i32; 4] {
     match t {
         Widget::Ring => [1, 1, 2, 2],
         Widget::Tools => [1, 1, 1, 1],
-        Widget::Reset | Widget::Pace | Widget::Tokens => [1, 1, 3, 2],
+        Widget::Reset | Widget::Pace | Widget::Tokens | Widget::Simple => [1, 1, 3, 2],
         _ => [1, 1, 6, 3],
     }
 }
@@ -249,7 +249,7 @@ fn first_size(t: Widget, k: Kind) -> (i32, i32) {
     match (t, k) {
         (Widget::Trend | Widget::Trends | Widget::Heat | Widget::Detail, Kind::H) => (3, 2),
         (Widget::Trend | Widget::Trends | Widget::Bars | Widget::Heat | Widget::Detail, Kind::V) => (2, 2),
-        (Widget::Chart, Kind::V) => (1, 1),
+        (Widget::Chart | Widget::Simple, Kind::V) => (1, 1),
         _ if t.graph() => (2, 1),
         _ => (1, 1),
     }

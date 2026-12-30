@@ -43,7 +43,7 @@
   const symbol = $derived(MAC_NAMES[name] ?? name);
   const fallback = $derived(P[name] ?? P[Object.keys(MAC_NAMES).find((k) => MAC_NAMES[k] === name) ?? ''] ?? ({
     'chart.bar.xaxis': P.bars, 'clock.fill': P.clock,
-    'chevron.up': 'm6 15 6-6 6 6', 'chevron.down': 'm6 9 6 6 6-6',
+    'chevron.up': 'm6 15 6-6 6 6', 'chevron.down': 'm6 9 6 6 6-6', 'chevron.right': 'm9 6 6 6-6 6', 'chevron.left': 'm15 6-6 6 6 6',
   } as Record<string, string>)[name] ?? P.info);
   let mask = $state<string | null>(null);
   $effect(() => {

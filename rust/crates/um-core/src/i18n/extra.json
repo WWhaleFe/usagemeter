@@ -1550,9 +1550,9 @@
     "端に触れたらすぐ"
   ],
   "slime.openClick": [
-    "돌기를 눌러서",
-    "On clicking the bump",
-    "突起をクリック"
+    "버튼을 눌러서",
+    "On clicking the button",
+    "ボタンをクリック"
   ],
   "slime.openMod": [
     "⌥를 누른 채 대면",
@@ -1670,9 +1670,9 @@
     "最初に表示する画面"
   ],
   "sl.openViewNote": [
-    "상자를 열 때마다 이 화면부터 나옵니다. 윗줄 단추로 언제든 바꿔 볼 수 있습니다",
-    "The box always opens with this view. Switch anytime with the header buttons",
-    "ボックスを開くたびにこの画面から始まります。上部のボタンでいつでも切り替えられます"
+    "상자를 열 때마다 이 화면부터 나옵니다. 윗줄 단추로 언제든 바꿔 볼 수 있습니다. 간단히는 이름과 %만 모은 고정 화면입니다",
+    "The box always opens with this view. Switch anytime with the header buttons. Simple is a fixed view with only names and %",
+    "ボックスを開くたびにこの画面から始まります。上部のボタンでいつでも切り替えられます。シンプルは名前と%だけの固定画面です"
   ],
   "sl.corners": [
     "모서리",
@@ -1728,26 +1728,6 @@
     "비치지 않는 바탕, 흰 글자",
     "Opaque background, white text",
     "透けない背景、白い文字"
-  ],
-  "sl.followBy": [
-    "따라오는 때",
-    "When to follow",
-    "追従するとき"
-  ],
-  "sl.followByNote": [
-    "모서리에 멈추면: 마우스를 어디로 움직이든 다른 모서리에서 멈추면 그리로 옵니다. 모서리를 따라갈 때만: 모서리에서 떼지 않고 움직일 때만 따라옵니다",
-    "At any edge: the box comes wherever the pointer stops on an edge. Along the edge only: it follows only while the pointer stays on the edge",
-    "端で止まったとき: どう動かしても別の端で止まればそこへ来ます。端に沿うときだけ: 端から離さずに動かす間だけ追従します"
-  ],
-  "sl.followRest": [
-    "모서리에 멈추면",
-    "At any edge",
-    "端で止まったとき"
-  ],
-  "sl.followEdge": [
-    "모서리를 따라갈 때만",
-    "Along the edge only",
-    "端に沿うときだけ"
   ],
   "tray.menuLeft": [
     "왼쪽 클릭 메뉴, 오른쪽 클릭 팝업",
@@ -2059,6 +2039,241 @@
     "Name & tags",
     "名前・タグ"
   ],
+  "sl.tap": [
+    "여는 버튼",
+    "Open button",
+    "開くボタン"
+  ],
+  "sl.tapForm": [
+    "버튼 자리",
+    "Button position",
+    "ボタンの位置"
+  ],
+  "sl.tapFormNote": [
+    "어느 쪽이든 마우스가 닿은 화면 끝에 나오고, 화면 끝을 눌러도 열립니다. 상자 모양과는 따로 고릅니다",
+    "Either way it appears where the pointer meets the edge, and clicking the edge itself also opens the box. This is separate from the box shape",
+    "どちらもマウスが触れた画面端に出て、画面端を押しても開きます。ボックスの形とは別に選びます"
+  ],
+  "sl.tapSlime": [
+    "화면 끝에 붙이기",
+    "Joined to the edge",
+    "画面端につける"
+  ],
+  "sl.tapFloat": [
+    "살짝 띄우기",
+    "Slightly detached",
+    "少し離す"
+  ],
+  "sl.tapMark": [
+    "버튼 안 그림",
+    "Mark on the button",
+    "ボタン内の絵"
+  ],
+  "sl.tapArrow": [
+    "화살표",
+    "Arrow",
+    "矢印"
+  ],
+  "sl.tapArrowNote": [
+    "상자가 나올 쪽을 가리킵니다",
+    "Points to where the box opens",
+    "ボックスが出る方向を指します"
+  ],
+  "sl.tapDots": [
+    "점 셋",
+    "Three dots",
+    "点3つ"
+  ],
+  "sl.tapSize": [
+    "버튼 크기",
+    "Button size",
+    "ボタンの大きさ"
+  ],
+  "sl.tapLong": [
+    "길쭉하게",
+    "Long",
+    "長め"
+  ],
+  "sl.tapLongNote": [
+    "눈에 잘 띄는 막대",
+    "A bar that is easy to spot",
+    "目につきやすいバー"
+  ],
+  "sl.tapRound": [
+    "동그랗게",
+    "Round",
+    "丸形"
+  ],
+  "sl.tapRoundNote": [
+    "짧고 둥근 단추",
+    "A short, round button",
+    "短くて丸いボタン"
+  ],
+  "sl.tapThin": [
+    "길고 얇게",
+    "Long and thin",
+    "細長く"
+  ],
+  "sl.tapThinNote": [
+    "화면을 거의 가리지 않는 선",
+    "A line that hides very little",
+    "画面をほとんど隠さない線"
+  ],
+  "rel.title": [
+    "함께 정하는 설정",
+    "Works together with",
+    "一緒に決める設定"
+  ],
+  "rel.note": [
+    "다른 화면에 있지만 이 화면에 영향을 주는 설정입니다. 어디서 바꿔도 같은 값이 바뀝니다",
+    "These live on other pages but affect this one. Changing them here or there changes the same value",
+    "別の画面にありますが、この画面に影響する設定です。どこで変えても同じ値が変わります"
+  ],
+  "rel.go": [
+    "화면 열기",
+    "Open page",
+    "画面を開く"
+  ],
+  "rel.back": [
+    "%@ 화면으로 돌아가기",
+    "Back to %@",
+    "%@に戻る"
+  ],
+  "rel.oneRing": [
+    "고리를 하나만 그리고 있어 겹치는 방법과 보조 고리 설정은 나오지 않습니다",
+    "Only one ring is drawn, so overlap and secondary ring settings are hidden",
+    "リングを1本だけ描いているため、重ね方と補助リングの設定は表示されません"
+  ],
+  "rel.noMain": [
+    "메인 색을 꺼 두어 상자가 흰색 계열로 나옵니다. 켜야 여기서 고른 색이 상자에 보입니다",
+    "The main color is off, so the box is drawn in whites. Turn it on to see these colors in the box",
+    "メインの色がオフのため、ボックスは白系で表示されます。オンにするとここで選んだ色が見えます"
+  ],
+  "rel.oneColor": [
+    "고리를 한 가지 색으로 칠하고 있어 AI별 색이 상자에 바로 보이지 않습니다",
+    "Rings use a single color, so per-AI colors do not show in the box",
+    "リングを1色で塗っているため、AI別の色はボックスにすぐには表示されません"
+  ],
+  "rel.ownColors": [
+    "상자는 따로 고른 AI별 색을 쓰고 있어 여기서 대표색을 바꿔도 상자는 그대로일 수 있습니다",
+    "The box has its own AI colors, so changing colors here may not affect the box",
+    "ボックスは別に選んだAI別の色を使っているため、ここで変えてもボックスはそのままの場合があります"
+  ],
+  "rel.noMouse": [
+    "마우스로는 열지 않게 해 두어 이 자리에 마우스를 대도 상자가 나오지 않습니다",
+    "Opening by mouse is off, so the box does not appear at these places on hover",
+    "マウスでは開かない設定のため、ここにマウスを合わせてもボックスは出ません"
+  ],
+  "rel.float": [
+    "떨어진 상자를 쓰고 있어 꼭짓점 모양과 카메라 영역 설정은 나오지 않습니다",
+    "The floating box does not use corner shape or camera area settings",
+    "離れたボックスを使っているため、角の形とカメラ領域の設定は表示されません"
+  ],
+  "rel.noWay": [
+    "마우스와 단축키로 여는 방법이 모두 꺼져 있습니다. 메뉴바 아이콘을 눌러야만 열 수 있습니다",
+    "Both mouse and shortcut are off. The box opens only from the menu bar icon",
+    "マウスとショートカットがどちらもオフです。メニューバーのアイコンからのみ開けます"
+  ],
+  "rel.fixed": [
+    "정한 곳에서만 솟게 해 두어 같은 가장자리 안에서는 마우스를 따라오지 않습니다",
+    "The box rises only at a set position, so it does not follow the pointer along the same edge",
+    "決めた位置でだけ出る設定のため、同じ端の中ではマウスについてきません"
+  ],
+  "rel.trayLine": [
+    "선만 보이게 해 두어 솟는 상자를 골라도 정보 카드가 열립니다",
+    "Only lines are shown, so the info card opens even if you choose the rising box",
+    "線だけを表示する設定のため、ボックスを選んでも情報カードが開きます"
+  ],
+  "sl.k.float": [
+    "떨어진 유리",
+    "Floating glass",
+    "離れたガラス"
+  ],
+  "sl.k.floatNote": [
+    "화면 끝에서 떨어져 뜨는 유리 상자",
+    "A glass box detached from the edge",
+    "画面端から離れて浮かぶガラス"
+  ],
+  "sl.f.long": [
+    "막대 눌러 열기",
+    "Click a bar",
+    "バーを押して開く"
+  ],
+  "sl.f.round": [
+    "동그란 버튼",
+    "Round button",
+    "丸いボタン"
+  ],
+  "sl.f.roundNote": [
+    "살짝 떠 있는 버튼을 누릅니다",
+    "Click a slightly detached button",
+    "少し浮いたボタンを押します"
+  ],
+  "sl.f.arrow": [
+    "화살표 버튼",
+    "Arrow button",
+    "矢印ボタン"
+  ],
+  "sl.f.arrowNote": [
+    "떠 있는 화살표를 누릅니다",
+    "Click a floating arrow",
+    "浮かぶ矢印を押します"
+  ],
+  "sl.f.near": [
+    "가까운 가장자리",
+    "Nearest edge",
+    "近い端"
+  ],
+  "sl.f.nearNote": [
+    "단축키로 마우스와 가까운 변에",
+    "By shortcut, on the edge nearest the pointer",
+    "ショートカットでマウスに近い端に"
+  ],
+  "sl.m.shine": [
+    "빛나는 유리",
+    "Bright-edged glass",
+    "輝くガラス"
+  ],
+  "sl.m.shineNote": [
+    "테두리 빛이 넓게 번집니다",
+    "Light spreads widely from the edge",
+    "縁の光が広くにじみます"
+  ],
+  "sl.m.barNote": [
+    "메뉴바와 이어진 것처럼 보입니다",
+    "Looks like part of the menu bar",
+    "メニューバーとつながって見えます"
+  ],
+  "sl.vTurn": [
+    "왼쪽·오른쪽에서 세로로 바꾸기",
+    "Stack vertically on the left and right",
+    "左右では縦に並べる"
+  ],
+  "sl.vTurnNote": [
+    "끄면 왼쪽과 오른쪽에서도 위·아래와 같은 가로 배치가 그대로 나옵니다",
+    "When off, the left and right use the same horizontal layout as the top and bottom",
+    "オフにすると、左右でも上下と同じ横の配置のまま表示します"
+  ],
+  "sl.vAll": [
+    "위·아래·왼쪽·오른쪽",
+    "All edges",
+    "上下左右"
+  ],
+  "slime.simple": [
+    "간단히",
+    "Simple",
+    "シンプル"
+  ],
+  "sl.w.simple": [
+    "간단히 보기",
+    "Simple view",
+    "シンプル表示"
+  ],
+  "sl.w.simpleNote": [
+    "모든 AI의 이름과 %만 작게 모아",
+    "Just the name and % of every AI, packed small",
+    "すべてのAIの名前と%だけを小さくまとめて"
+  ],
   "slime.editDone": [
     "편집 닫기",
     "Done editing",
@@ -2305,9 +2520,9 @@
     "すぐに開く"
   ],
   "sl.006": [
-    "돌기를 눌러 열기",
-    "Click the tab to open",
-    "突起をクリックして開く"
+    "버튼을 눌러 열기",
+    "Click the button to open",
+    "ボタンをクリックして開く"
   ],
   "sl.007": [
     "키를 누른 채일 때만",
@@ -3095,9 +3310,9 @@
     "クリックして開く"
   ],
   "sl.169": [
-    "실수로 열리지 않게",
-    "Prevent accidental opening",
-    "誤って開くのを防ぐ"
+    "동그란 버튼을 눌러야 열려 실수가 없습니다",
+    "Opens from a round button, so never by accident",
+    "丸いボタンを押して開くので誤操作がありません"
   ],
   "sl.170": [
     "고리만, 가장 작은 상자",
@@ -3108,11 +3323,6 @@
     "어두운 유리",
     "Dark glass",
     "暗いガラス"
-  ],
-  "sl.172": [
-    "뒤가 비치는 하늘색",
-    "Translucent sky blue",
-    "背景が透ける空色"
   ],
   "sl.173": [
     "말랑하게",
@@ -3189,16 +3399,6 @@
     "Glass box opened with a shortcut",
     "ショートカットで開くガラスのボックス"
   ],
-  "sl.188": [
-    "키 누르고 대기",
-    "Hold a key and hover",
-    "キーを押して合わせる"
-  ],
-  "sl.189": [
-    "⌥를 누른 채 댈 때만",
-    "Only while holding ⌥ and hovering",
-    "⌥を押して合わせたときだけ"
-  ],
   "sl.190": [
     "색약 배려",
     "Color vision friendly",
@@ -3209,25 +3409,15 @@
     "Distinguish by segments and numbers as well as color",
     "色だけでなく区切りと数字でも区別"
   ],
-  "sl.192": [
-    "슬라임 상자",
-    "Slime box",
-    "スライムボックス"
-  ],
   "sl.193": [
     "대면 바로 솟습니다",
     "Rises immediately on hover",
     "合わせるとすぐ上がります"
   ],
-  "sl.194": [
-    "누르는 슬라임 상자",
-    "Clickable slime box",
-    "押すスライムボックス"
-  ],
   "sl.195": [
-    "돌기를 눌러야 열립니다",
-    "Opens only when the tab is clicked",
-    "突起を押すと開きます"
+    "버튼을 눌러야 열립니다",
+    "Opens only when the button is clicked",
+    "ボタンを押すと開きます"
   ],
   "sl.196": [
     "키를 누른 채 대기",
@@ -3258,31 +3448,6 @@
     "단축키로 마우스 옆에",
     "Open beside pointer with a shortcut",
     "ショートカットでマウスの横に"
-  ],
-  "sl.202": [
-    "2.3과 같은 모습",
-    "Same as 2.3",
-    "2.3と同じ外観"
-  ],
-  "sl.203": [
-    "선과 상자 함께",
-    "Lines with box",
-    "線とボックスを併用"
-  ],
-  "sl.204": [
-    "선은 늘, 상자는 댈 때",
-    "Lines always, box on hover",
-    "線は常時、ボックスは合わせたとき"
-  ],
-  "sl.205": [
-    "선과 단축키",
-    "Lines with shortcut",
-    "線とショートカット"
-  ],
-  "sl.206": [
-    "선은 늘, 상자는 단축키로",
-    "Lines always, box by shortcut",
-    "線は常時、ボックスはショートカットで"
   ],
   "sl.207": [
     "메인이 바깥",
@@ -3573,11 +3738,6 @@
     "맥 유리, 검은 글자",
     "Mac glass with black text",
     "Macのガラス、黒い文字"
-  ],
-  "sl.268": [
-    "메뉴바·작업 표시줄 색",
-    "Menu bar or taskbar color",
-    "メニューバー・タスクバーの色"
   ],
   "sl.271": [
     "고리, 추이, 단추",

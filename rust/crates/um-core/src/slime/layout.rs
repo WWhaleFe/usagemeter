@@ -1,13 +1,33 @@
 //! 자리 계산(시안의 `solve`·`corner`·`tile`·`block`·`floating`).
 
 use super::Rect;
-use super::config::{Kind, Place, Widget};
+use super::config::{BtnLook, CardView, Kind, Place, Widget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum View {
     #[default]
     Glance,
     Detail,
+    /// 모든 AI의 이름과 %만. 배치를 고치지 않는다.
+    Simple,
+}
+
+impl From<CardView> for View {
+    fn from(v: CardView) -> Self {
+        match v {
+            CardView::Glance => Self::Glance,
+            CardView::Detail => Self::Detail,
+            CardView::Simple => Self::Simple,
+        }
+    }
+}
+
+/// 간단히 보기에서 AI 한 칸의 높이(아래 간격 포함)와 간격.
+pub const SIMPLE: (f64, f64) = (44., 8.);
+
+/// 간단히 보기에서 이름이 들어가는 폭을 지키는 가장 적은 줄 수.
+pub fn simple_rows(n: usize, w: f64) -> usize {
+    (1..n).find(|r| w / n.div_ceil(*r) as f64 >= 46.).unwrap_or(n.max(1))
 }
 
 /// 화면 상태. 앱이 `DisplayInfo`에서 만들어 넘긴다.
@@ -67,6 +87,7 @@ pub enum ItemKind {
     },
     Header,
     Detail,
+    Simple,
     Toast,
 }
 
@@ -107,10 +128,12 @@ impl Item {
                     Widget::TokenDays => "tokenDays",
                     Widget::Models => "models",
                     Widget::Detail => "detail",
+                    Widget::Simple => "simple",
                 }
             ),
             ItemKind::Header => "hd".into(),
             ItemKind::Detail => "dt".into(),
+            ItemKind::Simple => "sm".into(),
             ItemKind::Toast => "ts".into(),
         }
     }
@@ -143,6 +166,7 @@ pub struct Layout {
     pub wy: Option<f64>,
 }
 use super::config::{
+    Open, TapForm, TapShape,
     Avoid, Cell, CornerShape, DockWay, IslandEdge, IslandWay, Layouts, Material, MenuWay, PosMode,
     RingSize, SlimeConfig,
 };
@@ -198,6 +222,25 @@ fn dodge(c: f64, len: f64, bounds: (f64, f64), ob: (f64, f64), hide: bool, u: f6
             b
         })
     }
+}
+/// 상자가 열리기 전에 화면 끝에 보이는 버튼. 좁은 사각형 둘(ㄱ자가 아니면 같다)로 나타낸다.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Tap {
+    pub a: Rect,
+    pub b: Rect,
+    /// 화면 밖으로 물러난 자리. 없으면 상자가 닫힐 때의 자리를 쓴다.
+    pub out: Option<Rect>,
+    /// 화면 끝과 이어지는 자락, 모서리 반지름(없으면 상자의 것).
+    pub flare: f64,
+    pub radius: Option<f64>,
+    /// 화면 끝에서 떨어져 있는지, 화살표 모양인지.
+    pub free: bool,
+    pub arrow: bool,
+    /// 화면 안쪽 방향과 두께(그림을 놓을 자리).
+    pub dir: (f64, f64),
+    pub thick: f64,
+    /// 붙을 수 있는 자리. 없으면 상자와 같다.
+    pub work: Option<Rect>,
 }
 pub struct Ctx<'a> {
     pub env: &'a Env,
@@ -296,6 +339,31 @@ impl Ctx<'_> {
                     + 12. * n as f64,
             )
         }
+    }
+    /// 배치 없이 정해진 화면(자세히, 간단히)의 크기와 항목.
+    fn whole(&self, k: Kind) -> (f64, f64, Vec<Item>) {
+        if self.view == View::Simple {
+            return self.simple(self.cfg.header);
+        }
+        let (w, h) = self.detail_size(k);
+        (w, h, vec![Self::special(ItemKind::Detail, 0., 0., w, h), self.header(w)])
+    }
+    /// 간단히 보기는 어느 자리에서나 같은 모양이다. 윗줄 단추가 다 들어가는 폭까지만 줄인다.
+    fn simple(&self, head: bool) -> (f64, f64, Vec<Item>) {
+        let n = self.detail_rows.len();
+        let mut w = PX * 2. + n.clamp(1, 6) as f64 * 56.;
+        if head {
+            let bar = if self.cfg.head_btn == BtnLook::Text { 268. } else { 148. };
+            w = w.max(bar + self.header(0.).x * 2.);
+        }
+        let top = if head { HD + 4. } else { PT };
+        let inner = w - PX * 2.;
+        let h = simple_rows(n, inner) as f64 * SIMPLE.0 - SIMPLE.1;
+        let mut items = vec![Self::special(ItemKind::Simple, PX, top, inner, h)];
+        if head {
+            items.push(self.header(w));
+        }
+        (w, top + h + PT, items)
     }
     fn px(&self, n: i32) -> f64 {
         n as f64 * (cell_size(self.cfg.ring_size).cw + G) - G
@@ -440,6 +508,9 @@ impl Ctx<'_> {
             item.y = 4. - HD;
             return (w, h + 4. - HD, vec![item]);
         }
+        if self.view == View::Simple {
+            return self.simple(false);
+        }
         let mut l = self.layouts.clone();
         l.h.w.retain(|c| c.t != Widget::Tools);
         let l = super::edit::snug(l);
@@ -478,7 +549,7 @@ impl Ctx<'_> {
         if self.cfg.floats() {
             return Ok(self.apart(tg, toast));
         }
-        let simple = toast || self.view == View::Detail;
+        let simple = toast || self.view != View::Glance;
         if k == Kind::C && !simple {
             // 사각형은 위·아래 상자와 같은 배치를 써서, 옮겨 갈 때 내용이 뒤섞이지 않는다.
             let rect = self.cfg.cshape == CornerShape::Rect;
@@ -532,11 +603,10 @@ impl Ctx<'_> {
         }
         let (cw, ch, items) = if toast {
             (316., 84., vec![Self::special(ItemKind::Toast, 0., 0., 316., 84.)])
-        } else if self.view == View::Detail {
-            let (cw, ch) = self.detail_size(k);
-            (cw, ch, vec![Self::special(ItemKind::Detail, 0., 0., cw, ch), self.header(cw)])
+        } else if self.view != View::Glance {
+            self.whole(self.cfg.board(k))
         } else {
-            self.grid(if k == Kind::C { Kind::H } else { k }, self.cfg.header)
+            self.grid(self.cfg.board(k), self.cfg.header)
         };
         let s = 1f64.min((z[2] - z[0]) / cw).min((z[3] - z[1]) / ch);
         let (w, h) = (cw * s, ch * s);
@@ -568,7 +638,7 @@ impl Ctx<'_> {
             self.notch_box(),
             self.cfg.flare,
         );
-        let simple = toast || self.view == View::Detail;
+        let simple = toast || self.view != View::Glance;
         let head = self.cfg.header;
         let (cw, chh, items) = if toast {
             (
@@ -577,17 +647,9 @@ impl Ctx<'_> {
                 vec![Self::special(ItemKind::Toast, 0., 0., 316., 84.)],
             )
         } else if simple {
-            let (cw, chh) = self.detail_size(k);
-            (
-                cw,
-                chh,
-                vec![
-                    Self::special(ItemKind::Detail, 0., 0., cw, chh),
-                    self.header(cw),
-                ],
-            )
+            self.whole(self.cfg.board(k))
         } else {
-            self.grid(if k == Kind::C { Kind::H } else { k }, head)
+            self.grid(self.cfg.board(k), head)
         };
         let behind = self.cfg.dock_way == DockWay::Behind;
         if k == Kind::C {
@@ -660,7 +722,7 @@ impl Ctx<'_> {
             }
         }
         let (mut len, mut dep) = if vert { (chh, cw) } else { (cw, chh) };
-        let mut depth_scale = if vert { 1. } else { (w[3] - w[1] - 20.) / dep };
+        let mut depth_scale = if vert { w[2] - w[0] - 20. } else { w[3] - w[1] - 20. } / dep;
         if behind && let Some((ds, d)) = self.env.dock {
             let room = match (p, ds) {
                 (Place::T, Place::B) => d[1] - w[1] - 8. - self.pad_t(),
@@ -1091,18 +1153,10 @@ impl Ctx<'_> {
                 _ => {}
             }
         }
-        let (ww, hh, s, items) = if self.view == View::Detail {
-            let (ww, hh) = self.detail_size(Kind::H);
+        let (ww, hh, s, items) = if self.view != View::Glance {
+            let (ww, hh, items) = self.whole(Kind::H);
             let s = 1f64.min((z[3] - z[1]) / hh).min((z[2] - z[0]) / ww);
-            (
-                ww,
-                hh,
-                s,
-                vec![
-                    Self::special(ItemKind::Detail, 0., 0., ww, hh),
-                    self.header(ww),
-                ],
-            )
+            (ww, hh, s, items)
         } else if self.cfg.cshape == CornerShape::Rect {
             let (ww, hh, items) = self.grid(Kind::H, self.cfg.header);
             let s = 1f64.min((z[3] - z[1]) / hh).min((z[2] - z[0]) / ww);
@@ -1120,7 +1174,7 @@ impl Ctx<'_> {
         let r = [x, y, x + w, y + h];
         let mut l = self.pack(
             Place::M,
-            if self.view == View::Detail {
+            if self.view != View::Glance {
                 Kind::H
             } else {
                 Kind::C
@@ -1164,6 +1218,92 @@ impl Ctx<'_> {
             }
         }
         None
+    }
+    /// 화면 끝에 보일 버튼. 눌러서 열 때는 상자 모양이나 Dock과 상관없이 마우스가 닿은 화면 끝에 둔다.
+    pub fn tap(&self, l: &Layout, tx: f64, ty: f64) -> Tap {
+        let dir = |p: Place| {
+            let (x, y) = (f64::from(p.left()) - f64::from(p.right()), f64::from(p.top()) - f64::from(p.bottom()));
+            let n = x.hypot(y).max(1.);
+            (x / n, y / n)
+        };
+        if self.cfg.open != Open::Click || l.isl.is_some() {
+            let (a, b) = self.bump(l, tx, ty);
+            return Tap { a, b, out: None, flare: 44., radius: None, free: false, arrow: false, dir: dir(l.p), thick: 20., work: None };
+        }
+        let (cfg, k) = (self.cfg, self.cfg.tap_size / 100.);
+        let arrow = cfg.tap_shape == TapShape::Arrow;
+        let free = cfg.tap_form == TapForm::Float;
+        // 반 길이, 두께, 자락, 모서리.
+        let (half, d, flare, radius) = match (cfg.tap_shape, free) {
+            (TapShape::Long, false) => (42., 20., 44., None),
+            (TapShape::Long, true) => (38., 20., 1., None),
+            (TapShape::Round, false) => (24., 24., 16., Some(24. * k)),
+            (TapShape::Round, true) => (15., 30., 1., None),
+            (TapShape::Thin, false) => (72., 6., 10., Some(6. * k)),
+            (TapShape::Thin, true) => (72., 6., 1., None),
+            (TapShape::Arrow, false) => (20., 13., 1., None),
+            (TapShape::Arrow, true) => (14., 15., 1., None),
+        };
+        let (half, d) = (half * k, d * k);
+        let slime = !cfg.floats();
+        let work = [
+            0.,
+            if slime && cfg.menu_way == MenuWay::Below { self.env.menu_h } else { 0. },
+            self.env.w,
+            self.env.h - if self.env.windows { self.env.task_h } else { 0. },
+        ];
+        // 꼭짓점 상자도 버튼은 마우스가 닿은 변에 둔다.
+        let (dx, dy) = (tx.min(self.env.w - tx), ty.min(self.env.h - ty));
+        let side = match l.p {
+            p if !p.is_corner() => p,
+            p if dy <= dx => if p.top() { Place::T } else { Place::B },
+            p => if p.left() { Place::L } else { Place::R },
+        };
+        let flat = side.kind() == Kind::H;
+        let (lf, tp) = (l.p.left(), l.p.top());
+        // 붙은 버튼은 꼭짓점 가까이에서 두 변에 함께 걸친다.
+        if l.p.is_corner() && !free && !arrow && dx.max(dy) < 66. * k {
+            let e = if cfg.tap_shape == TapShape::Round { d } else { half * 1.5714285714285714 };
+            let arm = |w: f64, h: f64| [
+                if lf { -EXT } else { work[2] - w },
+                if tp { work[1] - EXT } else { work[3] - h },
+                if lf { w } else { work[2] + EXT },
+                if tp { work[1] + h } else { work[3] + EXT },
+            ];
+            let legacy = slime && cfg.tap_shape == TapShape::Long;
+            return Tap { a: arm(e, d), b: arm(d, e), out: (!legacy).then(|| arm(-4., -4.)), flare, radius, free, arrow, dir: dir(l.p), thick: d, work: Some(work) };
+        }
+        let (lo, hi) = if flat { (0., self.env.w) } else { (work[1], work[3]) };
+        let mut c = if flat { tx } else { ty };
+        if slime && !l.p.is_corner() {
+            let r = if flat { (l.a[0], l.a[2]) } else { (l.b[1], l.b[3]) };
+            c = clamp(c, r.0 + 20., r.1 - 20.);
+        }
+        if free || arrow {
+            let m = half + if free { cfg.tap_gap } else { 0. };
+            c = clamp(c, lo + m, hi - m);
+        }
+        // 노치 뒤에 숨지 않게 가까운 옆으로 비킨다.
+        if side == Place::T && let Some((nw, _)) = self.env.notch {
+            let (mid, far) = (self.env.w / 2., nw / 2. + half + 8.);
+            if (c - mid).abs() < far { c = if c < mid { mid - far } else { mid + far }; }
+        }
+        // 변에서 안쪽으로 `u`부터 `v`까지.
+        let band = |u: f64, v: f64| match side {
+            Place::T => [c - half, work[1] + u, c + half, work[1] + v],
+            Place::B => [c - half, work[3] - v, c + half, work[3] - u],
+            Place::L => [u, c - half, v, c + half],
+            _ => [work[2] - v, c - half, work[2] - u, c + half],
+        };
+        let (a, out) = if free {
+            (band(cfg.tap_gap, cfg.tap_gap + d), band(-d - 6., -6.))
+        } else if arrow {
+            (band(0., d), band(-d - 6., -6.))
+        } else {
+            (band(-EXT, d), band(-EXT, -4.))
+        };
+        let legacy = slime && !free && cfg.tap_shape == TapShape::Long && !l.p.is_corner() && l.gap == 0.;
+        Tap { a, b: a, out: (!legacy).then_some(out), flare, radius, free, arrow, dir: dir(side), thick: d, work: Some(work) }
     }
     pub fn bump(&self, l: &Layout, tx: f64, ty: f64) -> (Rect, Rect) {
         let w = self.work();

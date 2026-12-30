@@ -1,7 +1,7 @@
 //! 외부 시계(초)로 여닫는 마우스 상태 기계.
 use super::{
     Rect,
-    config::{CloseBy, FollowBy, HotAt, ModKey, Mode, Open, Place},
+    config::{CloseBy, HotAt, ModKey, Mode, Open, Place},
     layout::{Ctx, Layout, TOUCH, Target, View, clamp, in_rect},
     motion::Phase,
 };
@@ -211,7 +211,21 @@ impl Tracker {
         let Some(t) = self.peek else {
             return false;
         };
-        let (a, b) = ctx.bump(l, t.x, t.y);
+        // 화면 끝에 닿아 있으면 버튼이 옆으로 비켜 있어도 누른 것으로 본다.
+        if ctx.cfg.open == Open::Click && ctx.zone_at(x, y, false).is_some() {
+            return true;
+        }
+        let tap = ctx.tap(l, t.x, t.y);
+        if ctx.cfg.open == Open::Click {
+            // 버튼에서 가까운 화면 끝까지만 받는다. 그 옆의 Dock과 메뉴는 그대로 누를 수 있다.
+            let far = |v: f64, d: f64, edge: f64| if d > 0. { v.min(0.) } else if d < 0. { v.max(edge) } else { v };
+            let reach = |q: Rect| {
+                let (dx, dy) = tap.dir;
+                [far(q[0], dx.max(0.), 0.), far(q[1], dy.max(0.), 0.), far(q[2], dx.min(0.), ctx.env.w), far(q[3], dy.min(0.), ctx.env.h)]
+            };
+            return in_rect(reach(tap.a), x, y, 8.) || in_rect(reach(tap.b), x, y, 8.);
+        }
+        let (a, b) = (tap.a, tap.b);
         let f = |q: Rect| {
             [
                 q[0].min(if l.p.left() { 0. } else { 1e9 }),
@@ -286,7 +300,7 @@ impl Tracker {
                 }
                 // 가장자리를 떠나지 않았거나, 다른 가장자리에 가서 멈췄다.
                 let come = now - self.edge_at < EDGE_GAP
-                    || ctx.cfg.follow_by == FollowBy::Rest && now - self.still.1 >= ctx.cfg.delay as f64 / 1000.;
+                    || now - self.still.1 >= ctx.cfg.delay as f64 / 1000.;
                 if let Some(g) = g.filter(|_| come) {
                     self.edge_at = now;
                     let n = Self::tow(&c, g, l);

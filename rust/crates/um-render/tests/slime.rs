@@ -3,7 +3,7 @@ use um_core::{
     settings::BarFillMode,
     slime::{
         config::*,
-        layout::{Item, ItemKind},
+        layout::{Item, ItemKind, View},
     },
     types::Rgba,
 };
@@ -126,7 +126,7 @@ fn paint(cfg: &SlimeConfig) -> Paint<'_> {
         words: &NO_WORDS,
         fill: BarFillMode::Used,
         look: Look::Solid,
-        detail: false,
+        view: View::Glance,
         hover: None,
         wide_tools: false,
         chart_nav: false,
@@ -395,12 +395,12 @@ fn hit는_단추_네_개와_틈을_구분한다() {
             Some(Action::Settings)
         );
         if w < 118.0 {
-            p.detail = true;
+            p.view = View::Simple;
             assert_eq!(
                 hit(&hd, &p, 14.0, 14.0).unwrap().action,
                 Some(Action::Glance)
             );
-            p.detail = false;
+            p.view = View::Glance;
         } else {
             assert_eq!(
                 hit(&hd, &p, 14.0, 14.0).unwrap().action,
@@ -625,7 +625,7 @@ fn 요청하면_확정_시안_미리보기를_png로_저장한다() {
         let p = Paint { chart_nav: true, ..paint(&cfg) };
         composite(&items, &d, &p, 15.0 * (cw + 8.0) + 8.0, 18.0 * (ch + 8.0), [0.0, 0.0, 0.0, 1.0]).save_png(dir.join(format!("{name}.png"))).unwrap();
         let mut items = Vec::new();
-        for (row, t) in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models, Widget::Detail].into_iter().enumerate() {
+        for (row, t) in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models, Widget::Detail, Widget::Simple].into_iter().enumerate() {
             let mut x = 8.0;
             for (c, r) in [(1, 1), (2, 1), (3, 1), (2, 2), (3, 2), (4, 3)] {
                 if t == Widget::Reset && r > 2 { continue; }
@@ -634,11 +634,12 @@ fn 요청하면_확정_시안_미리보기를_png로_저장한다() {
                 x += w + 8.0;
             }
         }
-        composite(&items, &d, &p, 15.0 * (cw + 8.0) + 8.0, 27.0 * (ch + 8.0), [0.0, 0.0, 0.0, 1.0]).save_png(dir.join(format!("{name}-new.png"))).unwrap();
+        composite(&items, &d, &p, 15.0 * (cw + 8.0) + 8.0, 30.0 * (ch + 8.0), [0.0, 0.0, 0.0, 1.0]).save_png(dir.join(format!("{name}-new.png"))).unwrap();
     }
     for (name, kind, w, h) in [
         ("detail", ItemKind::Detail, 400.0, 340.0),
         ("detail-vertical", ItemKind::Detail, 240.0, 600.0),
+        ("simple", ItemKind::Simple, 224.0, 36.0),
         ("toast", ItemKind::Toast, 316.0, 84.0),
     ] {
         let mut items = vec![item(kind, w, h, 0, 0)];
@@ -653,7 +654,7 @@ fn 요청하면_확정_시안_미리보기를_png로_저장한다() {
             &items,
             &d,
             &Paint {
-                detail: name.starts_with("detail"),
+                view: if name.starts_with("detail") { View::Detail } else { View::Glance },
                 ..paint(&cfg)
             },
             w,
@@ -1094,13 +1095,13 @@ fn 새_위젯은_자료가_없어도_모든_크기에서_그려진다() {
     let empty = SlimeData { ais: full.ais.clone(), ..Default::default() };
     for size in [RingSize::M, RingSize::S, RingSize::Xs] {
         let cfg = SlimeConfig { ring_size: size, ..Default::default() };
-        for t in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models, Widget::Detail] {
+        for t in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models, Widget::Detail, Widget::Simple] {
             for (c, r) in [(1, 1), (2, 1), (6, 3)] {
                 let it = widget(t, c as f64 * 64.0 - 8.0, r as f64 * 64.0 - 8.0, c, r);
                 let a = render_item(&it, &full, &paint(&cfg), 1.0);
                 let b = render_item(&it, &empty, &paint(&cfg), 1.0);
                 assert!(a.pixels().iter().any(|p| p.alpha() > 0), "{t:?}");
-                if !matches!(t, Widget::Limits | Widget::Week | Widget::Resets | Widget::Detail) { assert_ne!(a.data(), b.data(), "{t:?}"); }
+                if !matches!(t, Widget::Limits | Widget::Week | Widget::Resets | Widget::Detail | Widget::Simple) { assert_ne!(a.data(), b.data(), "{t:?}"); }
             }
         }
     }
@@ -1109,8 +1110,8 @@ fn 새_위젯은_자료가_없어도_모든_크기에서_그려진다() {
 #[test]
 fn 단추_모양은_폭이_아니라_설정을_따른다() {
     // 단추마다 (하는 일, 폭)을 왼쪽부터 읽는다.
-    let read = |cfg: &SlimeConfig, w: f64, detail: bool| {
-        let p = Paint { detail, ..paint(cfg) };
+    let read = |cfg: &SlimeConfig, w: f64, view: View| {
+        let p = Paint { view, ..paint(cfg) };
         let hd = item(ItemKind::Header, w, 28.0, 0, 0);
         let mut out: Vec<(Action, f64)> = vec![];
         for x in 0..w as i32 {
@@ -1121,22 +1122,23 @@ fn 단추_모양은_폭이_아니라_설정을_따른다() {
     };
     let mut cfg = SlimeConfig::default();
     let names = |v: &[(Action, f64)]| v.iter().map(|b| b.0).collect::<Vec<_>>();
-    let all = [Action::Glance, Action::Detail, Action::Settings, Action::Close];
-    // 세로의 한눈에(162)와 자세히(214), 가로(374) 모두 같은 아이콘 네 개.
+    let all = [Action::Glance, Action::Detail, Action::Simple, Action::Settings, Action::Close];
+    // 세로의 한눈에(162)와 자세히(214), 가로(374) 모두 같은 아이콘 다섯 개. 좁으면 폭만 줄어든다.
     for w in [122.0, 162.0, 214.0, 374.0] {
-        for detail in [false, true] {
-            let got = read(&cfg, w, detail);
+        for view in [View::Glance, View::Detail, View::Simple] {
+            let got = read(&cfg, w, view);
             assert_eq!(names(&got), all, "{w}");
-            assert!(got.iter().all(|b| b.1 == 28.0));
+            assert!(got.iter().all(|b| if w > 148.0 { b.1 == 28.0 } else { b.1 >= 22.0 }));
         }
     }
     cfg.head_btn = BtnLook::Text;
-    assert_eq!(names(&read(&cfg, 374.0, false)), all);
-    for w in [162.0, 214.0] {
-        assert_eq!(names(&read(&cfg, w, false)), [Action::Detail, Action::Settings, Action::Close]);
-        assert_eq!(names(&read(&cfg, w, true)), [Action::Glance, Action::Settings, Action::Close]);
+    for w in [214.0, 374.0] {
+        assert_eq!(names(&read(&cfg, w, View::Glance)), all, "{w}");
     }
-    assert!(read(&cfg, 162.0, false)[0].1 > 28.0);
+    for (view, next) in [(View::Glance, Action::Detail), (View::Detail, Action::Simple), (View::Simple, Action::Glance)] {
+        assert_eq!(names(&read(&cfg, 162.0, view)), [next, Action::Settings, Action::Close]);
+    }
+    assert!(read(&cfg, 162.0, View::Glance)[0].1 > 28.0);
     cfg.tool_btn = BtnLook::Text;
     let it = widget(Widget::Tools, 76.0, 80.0, 1, 1);
     let p = paint(&cfg);

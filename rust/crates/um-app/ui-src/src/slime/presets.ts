@@ -1,32 +1,45 @@
 export interface Preset { n: string; d: string; a?: string; lay?: string; s?: Record<string, any> }
+const glass = { mat: 'glass', tone: 'dark', clear: 60 };
+/** 한 벌에 드는 값 전부. 앞서 고른 벌의 값이 남지 않게 프리셋마다 모두 채운다. 솟는 자리와 단축키 글쇠는 사람마다 달라 넣지 않는다. */
+const kit = (s: Record<string, any>) => ({
+  mode: 'box', open: 'hover', hotOn: true, hotAt: 'fixed', openView: 'glance', header: true,
+  boxForm: 'slime', floatGap: 12, menuWay: 'cover', dockWay: 'behind', fitR: true, radius: 28, flare: 20, bounce: 55,
+  tapForm: 'slime', tapShape: 'long', tapMark: 'none', tapSize: 100, tapGap: 6,
+  mat: 'solid', tone: 'auto', clear: 0, blur: true, glow: 40, glowW: 9,
+  rings: 'both', main: 'fiveHour', mainPos: 'out', ov: 'sep', shape: 'full', th: 5, thSub: 60, cap: 'round', dir: 'cw', rtrack: true, pace: false, center: 'num', under: 'name', ringSize: 'm',
+  mainColor: true, ringColor: 'ai', aiColors: {}, hoverColor: true, detailColor: 'ring', subMode: 'dark', subAmt: 45, warn: true, warnSub: true, w75: '#ffab2e', w90: '#ff5a4f',
+  ...s
+});
+/** 여는 방법. 상자와 선 가운데 무엇을 보일지는 건드리지 않는다. */
+const tap = (s: Record<string, any>) => ({ open: 'click', tapSize: 100, tapGap: 6, tapMark: 'none', ...s });
 export const presets: Record<string, Preset[]> = {
   "kit": [
-    {"n":"slime.sizeM","d":"sl.163","lay":"base","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","aiColors":{},"ringColor":"ai","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#ffffff","fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.164","d":"sl.165","lay":"base","s":{"menuWay":"cover","mode":"line","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","aiColors":{},"ringColor":"ai","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.166","d":"sl.167","lay":"base","s":{"menuWay":"cover","mode":"both","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","aiColors":{},"ringColor":"ai","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.168","d":"sl.169","lay":"tools","s":{"menuWay":"cover","mode":"box","open":"click","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#ffffff","fitR":false,"mat":"solid","clear":0,"blur":true,"radius":22,"flare":14,"bounce":0}},
-    {"n":"slime.sizeS","d":"sl.170","lay":"rings","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"fiveHour","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":8,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#ffffff","fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.171","d":"sl.172","lay":"time","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":2.5,"thSub":100,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#8ec5f0","fitR":true,"mat":"glass","tone":"dark","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.173","d":"sl.174","lay":"rings","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"over","shape":"full","th":8,"thSub":40,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#f0a3c0","fitR":false,"mat":"solid","clear":0,"blur":true,"radius":34,"flare":36,"bounce":90}},
-    {"n":"sl.121","d":"sl.175","lay":"tools","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"gauge","th":6,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"light","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#4ab4b7","fitR":false,"mat":"solid","clear":0,"blur":true,"radius":22,"flare":14,"bounce":0}},
-    {"n":"sl.176","d":"sl.177","lay":"time","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":6,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":true,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#e3cfa6","fitR":false,"mat":"solid","clear":0,"blur":true,"radius":22,"flare":14,"bounce":0}},
-    {"n":"sl.178","d":"sl.179","lay":"focus","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"all","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":4,"thSub":90,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#ee6c75","fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.180","d":"sl.181","lay":"all","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"all","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":4,"thSub":90,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"custom","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#4ab4b7","sub1":"#4a82e8","sub2":"#dab2f4","fitR":false,"mat":"solid","clear":0,"blur":true,"radius":10,"flare":0,"bounce":15}},
-    {"n":"sl.182","d":"sl.183","lay":"base","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#ffffff","fitR":true,"mat":"glass","tone":"light","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.184","d":"sl.185","lay":"tools","s":{"menuWay":"below","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":2.5,"thSub":100,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#ffffff","fitR":true,"mat":"bar","clear":0,"blur":true,"radius":24,"flare":22,"bounce":45}},
-    {"n":"sl.186","d":"sl.187","lay":"base","s":{"menuWay":"cover","mode":"box","open":"off","closeBy":"leave","hotOn":true,"hotAt":"mouse","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#8ec5f0","fitR":true,"mat":"glass","tone":"dark","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.188","d":"sl.189","lay":"tools","s":{"menuWay":"cover","mode":"box","open":"mod","closeBy":"leave","hotOn":true,"hotAt":"fixed","modKey":"alt","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f","color":"#ffffff","fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.190","d":"sl.191","lay":"base","s":{"menuWay":"cover","mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed","rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"seg","th":6,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num","detailColor":"ring","ringColor":"one","subMode":"dark","subAmt":45,"warn":true,"w75":"#f0e442","w90":"#d55e00","color":"#56b4e9","fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}}
+    { n: 'slime.sizeM', d: 'sl.163', lay: 'base', s: kit({}) },
+    { n: 'sl.166', d: 'sl.167', lay: 'base', s: kit({ mode: 'both' }) },
+    { n: 'sl.164', d: 'sl.165', lay: 'base', s: kit({ mode: 'line' }) },
+    { n: 'sl.168', d: 'sl.169', a: 'pressRound', lay: 'tools', s: kit({ open: 'click', tapForm: 'float', tapShape: 'round', tapMark: 'arrow' }) },
+    { n: 'sl.171', d: 'sl.264', lay: 'base', s: kit({ ...glass }) },
+    { n: 'sl.182', d: 'sl.183', lay: 'base', s: kit({ ...glass, tone: 'light' }) },
+    { n: 'sl.k.float', d: 'sl.k.floatNote', lay: 'tools', s: kit({ ...glass, boxForm: 'float', tapForm: 'float' }) },
+    { n: 'sl.184', d: 'sl.185', lay: 'tools', s: kit({ mat: 'bar', menuWay: 'below', th: 4 }) },
+    { n: 'slime.sizeS', d: 'sl.170', lay: 'rings', s: kit({ rings: 'fiveHour', th: 8, ringSize: 's' }) },
+    { n: 'sl.176', d: 'sl.177', lay: 'time', s: kit({ pace: true, th: 6, under: 'time' }) },
+    { n: 'sl.178', d: 'sl.179', lay: 'focus', s: kit({ rings: 'all', th: 4, thSub: 90 }) },
+    { n: 'sl.180', d: 'sl.181', lay: 'all', s: kit({ rings: 'all', th: 4, thSub: 90 }) },
+    { n: 'sl.121', d: 'sl.175', lay: 'tools', s: kit({ shape: 'gauge', th: 6, ringColor: 'one', color: '#4ab4b7', subMode: 'light', fitR: false, radius: 22, flare: 14, bounce: 0 }) },
+    { n: 'sl.173', d: 'sl.174', lay: 'rings', s: kit({ ov: 'over', th: 8, thSub: 40, ringColor: 'one', color: '#f0a3c0', fitR: false, radius: 34, flare: 36, bounce: 90 }) },
+    { n: 'sl.186', d: 'sl.187', a: 'mouse', lay: 'base', s: kit({ ...glass, open: 'off', hotAt: 'mouse' }) },
+    { n: 'sl.190', d: 'sl.191', lay: 'base', s: kit({ shape: 'seg', th: 6, ringColor: 'one', color: '#56b4e9', w75: '#f0e442', w90: '#d55e00' }) }
   ],
   "form": [
-    {"n":"sl.192","d":"sl.193","a":"slime","s":{"mode":"box","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed"}},
-    {"n":"sl.194","d":"sl.195","a":"press","s":{"mode":"box","open":"click","closeBy":"leave","hotOn":true,"hotAt":"fixed"}},
-    {"n":"sl.196","d":"sl.197","a":"mod","s":{"mode":"box","open":"mod","closeBy":"leave","hotOn":true,"hotAt":"fixed","modKey":"alt"}},
-    {"n":"sl.198","d":"sl.199","a":"keys","s":{"mode":"box","open":"off","closeBy":"leave","hotOn":true,"hotAt":"fixed"}},
-    {"n":"sl.200","d":"sl.201","a":"mouse","s":{"mode":"box","open":"off","closeBy":"leave","hotOn":true,"hotAt":"mouse"}},
-    {"n":"sl.164","d":"sl.202","a":"line","s":{"mode":"line"}},
-    {"n":"sl.203","d":"sl.204","a":"both","s":{"mode":"both","open":"hover","closeBy":"leave","hotOn":true,"hotAt":"fixed"}},
-    {"n":"sl.205","d":"sl.206","a":"both","s":{"mode":"both","open":"off","closeBy":"leave","hotOn":true,"hotAt":"fixed"}}
+    { n: 'sl.005', d: 'sl.193', a: 'slime', s: { open: 'hover' } },
+    { n: 'sl.f.long', d: 'sl.195', a: 'press', s: tap({ tapForm: 'slime', tapShape: 'long' }) },
+    { n: 'sl.f.round', d: 'sl.f.roundNote', a: 'pressRound', s: tap({ tapForm: 'float', tapShape: 'round', tapMark: 'arrow' }) },
+    { n: 'sl.f.arrow', d: 'sl.f.arrowNote', a: 'pressArrow', s: tap({ tapForm: 'float', tapShape: 'arrow' }) },
+    { n: 'sl.196', d: 'sl.197', a: 'mod', s: { open: 'mod', modKey: 'alt' } },
+    { n: 'sl.198', d: 'sl.199', a: 'keys', s: { open: 'off', hotOn: true, hotAt: 'fixed' } },
+    { n: 'sl.f.near', d: 'sl.f.nearNote', a: 'near', s: { open: 'off', hotOn: true, hotAt: 'near' } },
+    { n: 'sl.200', d: 'sl.201', a: 'mouse', s: { open: 'off', hotOn: true, hotAt: 'mouse' } }
   ],
   "ring": [
     {"n":"slime.sizeM","d":"sl.207","s":{"rings":"both","main":"fiveHour","mainPos":"out","ov":"sep","shape":"full","th":5,"thSub":60,"cap":"round","dir":"cw","rtrack":true,"pace":false,"center":"num"}},
@@ -98,9 +111,11 @@ export const presets: Record<string, Preset[]> = {
   "mat": [
     {"n":"slime.matSolid","d":"sl.solidNote","s":{"mat":"solid","clear":0,"blur":true}},
     {"n":"sl.matThin","d":"sl.matThinNote","s":{"mat":"solid","clear":35,"blur":true}},
-    {"n":"sl.171","d":"sl.264","s":{"mat":"glass","tone":"dark","clear":60,"blur":true}},
-    {"n":"sl.265","d":"sl.266","s":{"mat":"glass","tone":"light","clear":60,"blur":true}},
-    {"n":"sl.matDeep","d":"sl.matDeepNote","s":{"mat":"glass","tone":"dark","clear":15,"blur":true}}
+    {"n":"sl.171","d":"sl.264","s":{"mat":"glass","tone":"dark","clear":60,"glow":40,"glowW":9}},
+    {"n":"sl.265","d":"sl.266","s":{"mat":"glass","tone":"light","clear":60,"glow":40,"glowW":9}},
+    {"n":"sl.matDeep","d":"sl.matDeepNote","s":{"mat":"glass","tone":"dark","clear":15,"glow":40,"glowW":9}},
+    {"n":"sl.m.shine","d":"sl.m.shineNote","s":{"mat":"glass","tone":"dark","clear":60,"glow":140,"glowW":18}},
+    {"n":"slime.matBar","d":"sl.m.barNote","s":{"mat":"bar","clear":0}}
   ],
   "lay": [
     {"n":"slime.sizeM","d":"sl.271","lay":"base"},

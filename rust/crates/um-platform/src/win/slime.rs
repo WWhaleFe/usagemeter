@@ -34,6 +34,7 @@ pub struct SlimeWindow {
     fill: [f64; 4],
     items: HashMap<String, Item>,
     interactive: bool,
+    catch: Option<[f64; 4]>,
     visible: Cell<bool>,
 }
 
@@ -43,7 +44,7 @@ impl SlimeWindow {
         let screen = StripFrame { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
         let strip = OverlayStrip::new(screen)?;
         strip.set_order(Order::Box);
-        Ok(Self { strip, screen, scale: 1.0, fill: [0.0; 4], items: HashMap::new(), interactive: false, visible: Cell::new(false) })
+        Ok(Self { strip, screen, scale: 1.0, fill: [0.0; 4], items: HashMap::new(), interactive: false, catch: None, visible: Cell::new(false) })
     }
 
     /// 상자가 놓일 화면(물리 픽셀).
@@ -63,7 +64,7 @@ impl SlimeWindow {
         let mut list: Vec<_> = items.iter().filter_map(|(k, x, y)| self.items.get(*k).map(|i| (i.z, (i.img.as_ref(), *x, *y)))).collect();
         list.sort_by(|a, b| a.0.total_cmp(&b.0));
         let list: Vec<_> = list.into_iter().map(|i| i.1).collect();
-        match soft::compose(outline, self.scale, (self.screen.w, self.screen.h), self.fill, alpha, &list) {
+        match soft::compose(outline, self.scale, (self.screen.w, self.screen.h), self.fill, alpha, &list, self.catch) {
             Some(f) => {
                 let (w, h) = (f.pixmap.width(), f.pixmap.height());
                 let at = StripFrame { x: self.screen.x + f.x as f64, y: self.screen.y + f.y as f64, w: w as f64, h: h as f64 };
@@ -95,6 +96,9 @@ impl SlimeWindow {
         if let Some(i) = self.items.get_mut(key) { i.z = z; }
     }
 
+    /// 투명한 곳의 클릭도 받을 자리(화면 안 pt). 레이어드 창은 완전히 투명한 픽셀의 클릭을 뒤로 흘린다.
+    pub fn set_catch(&mut self, r: Option<[f64; 4]>) { self.catch = r; }
+
     pub fn has_item(&self, key: &str) -> bool { self.items.contains_key(key) }
 
     /// 클릭을 받을지(커서가 상자 위) 뒤 창으로 흘릴지.
@@ -113,6 +117,7 @@ impl SlimeWindow {
     /// 숨기고 그림을 놓는다.
     pub fn hide(&mut self) {
         self.set_interactive(false);
+        self.catch = None;
         self.visible.set(false);
         self.strip.hide();
         self.items.clear();

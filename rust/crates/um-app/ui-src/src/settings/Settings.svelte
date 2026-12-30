@@ -4,6 +4,7 @@
   import { groups, pagesForState, initialPage, LAST_PAGE, type Page } from './pages';
   import Icon from '../analytics/Icon.svelte';
   import InfoTip from '../components/InfoTip.svelte';
+  import Related from './Related.svelte';
 
   let { initialTab = '' }: { initialTab?: string } = $props();
   const s = $derived(ui.s!);
@@ -22,6 +23,8 @@
   const alone = $derived(pages.filter(p => p.group === current.group).length === 1);
   // 메뉴로 돌아오면 그 안에서 마지막으로 본 화면을 연다.
   const seen: Record<string, string> = {};
+  // 다른 화면의 설정으로 바로 갔을 때 돌아올 화면.
+  let from = $state<Page>();
   // 펼친 메뉴는 창을 닫아도 기억한다.
   const OPEN = 'settings.open';
   let open = $state<string[]>((localStorage.getItem(OPEN) ?? '').split(','));
@@ -70,7 +73,9 @@
     });
   }
 
+  function jump(page: Page, label = '') { const here = current; void go(page, label); from = here; }
   async function go(page: Page, label = '') {
+    from = undefined;
     const request = ++navigation;
     clearTimeout(highlightTimer);
     cancelFind?.();
@@ -148,9 +153,19 @@
     </div>
   </aside>
   <main class="page" bind:this={content} tabindex="-1" aria-label={t(current.title)}>
+    {#if from}<button class="back" onclick={() => go(from!)}><Icon name="chevron.left" size={16} />{tf('rel.back', t(from.title))}</button>{/if}
     {#if !alone}<p class="crumb">{t(group.title)}</p>{/if}
     <h1>{t(current.title)}{#if current.help}<InfoTip text={t(current.help)} />{/if}</h1>
     {#if current.desc}<p class="sub">{t(current.desc)}</p>{/if}
-    {#key current.id}<current.component {...current.props} />{/key}
+    {#key current.id}
+      <Related id={current.id} {pages} go={jump} top />
+      <current.component {...current.props} />
+      <Related id={current.id} {pages} go={jump} />
+    {/key}
   </main>
 </div>
+<style>
+  .back { display: inline-flex; align-items: center; gap: 4px; margin: 0 0 12px -4px; padding: 4px 8px 4px 0; border: 0; background: none; color: var(--ink); font-size: 12px; font-weight: 500; }
+  .back:hover { text-decoration: underline; text-underline-offset: 4px; }
+  .back:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+</style>

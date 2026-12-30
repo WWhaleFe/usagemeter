@@ -2,9 +2,9 @@
 use super::{
     Rect,
     config::{Kind, Place},
-    layout::{Ctx, Layout, Target, clamp},
+    layout::{Ctx, Layout, Tap, Target, clamp},
 };
-use std::{cell::RefCell, collections::HashMap};
+use std::{cell::RefCell, collections::HashMap, f64::consts::FRAC_PI_2};
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Phase {
@@ -81,6 +81,8 @@ pub struct Motion {
     turning: bool,
     pub items: HashMap<String, (Spring, Spring)>,
     phase: Phase,
+    /// 보이는 중이거나 열리지 않고 물러나는 중인 버튼.
+    tap: Option<Tap>,
     layout: Option<Layout>,
     scratch: RefCell<Scratch>,
 }
@@ -114,6 +116,11 @@ impl Motion {
                 targets(&mut self.b, l.fb);
             }
             self.f.t = ctx.cfg.flare;
+            if let Some((r, f)) = self.tap.as_ref().and_then(|t| Some((t.out?, t.flare))) {
+                targets(&mut self.a, r);
+                targets(&mut self.b, r);
+                self.f.t = f;
+            }
             self.o.t = 0.;
             self.phase = phase;
             return;
@@ -121,6 +128,7 @@ impl Motion {
         let Some(l) = l else {
             return;
         };
+        let tap = peek.filter(|_| phase == Phase::Peek).map(|t| ctx.tap(l, t.x, t.y));
         let size = |r: Rect| (r[2] - r[0], r[3] - r[1]);
         let near = |a: (f64, f64), b: (f64, f64)| (a.0 - b.0).abs() < 0.5 && (a.1 - b.1).abs() < 0.5;
         let old = self.layout.as_ref().filter(|_| !was_shut && self.phase == phase);
@@ -135,7 +143,9 @@ impl Motion {
             self.moved = true;
         }
         if was_shut {
-            let (fa, fb) = if let Some(i) = l.isl {
+            let (fa, fb) = if let Some(r) = tap.as_ref().and_then(|t| t.out) {
+                (r, r)
+            } else if let Some(i) = l.isl {
                 (i, i)
             } else if let Some(tg) = peek {
                 if l.k == Kind::C {
@@ -160,16 +170,21 @@ impl Motion {
             self.e.v = 0.;
             self.g.x = f64::from(l.gap > 0.);
             self.g.v = 0.;
+            if let Some(t) = tap.as_ref().filter(|t| t.out.is_some()) {
+                self.e.x = f64::from(t.a != t.b);
+                self.g.x = 0.;
+                self.f.snap(t.flare);
+            }
             self.items.clear();
             self.slid = false;
         } else if phase == Phase::Open && self.phase == Phase::Open {
             self.slid = true;
         }
         if phase == Phase::Peek {
-            let (a, b) = peek.map_or((l.fa, l.fb), |t| ctx.bump(l, t.x, t.y));
+            let (a, b) = tap.as_ref().map_or((l.fa, l.fb), |t| (t.a, t.b));
             targets(&mut self.a, a);
             targets(&mut self.b, b);
-            self.f.t = 44.;
+            self.f.t = tap.as_ref().map_or(44., |t| t.flare);
             self.o.t = 0.;
         } else {
             let c = if self.sliding { self.grip } else { 0. };
@@ -194,6 +209,11 @@ impl Motion {
         }
         self.g.t = f64::from(l.gap > 0.);
         self.e.t = l.ell;
+        if let Some(t) = tap.as_ref().filter(|t| t.work.is_some()) {
+            self.g.t = 0.;
+            self.e.t = f64::from(t.a != t.b);
+        }
+        self.tap = tap;
         self.layout = Some(l.clone());
         self.phase = phase;
     }
@@ -257,6 +277,21 @@ impl Motion {
     pub fn item_pos(&self, key: &str) -> Option<(f64, f64)> {
         self.items.get(key).map(|q| (q.0.x, q.1.x))
     }
+    /// 버튼 안에 그림을 놓을 가운데와 화면 안쪽 방향.
+    pub fn tap_mark(&self) -> Option<((f64, f64), (f64, f64))> {
+        let t = self.tap.as_ref()?;
+        let q = self.a.map(|q| q.x);
+        let (dx, dy) = t.dir;
+        let at = |lo: f64, hi: f64, d: f64| {
+            if t.free || d == 0. { (lo + hi) / 2. } else if d > 0. { hi - t.thick / 2. } else { lo + t.thick / 2. }
+        };
+        // ㄱ자 버튼은 두 팔이 만나는 모퉁이에 둔다.
+        if t.a != t.b {
+            let b = self.b.map(|q| q.x);
+            return Some(((at(b[0], b[2], dx), at(q[1], q[3], dy)), t.dir));
+        }
+        Some(((at(q[0], q[2], dx), at(q[1], q[3], dy)), t.dir))
+    }
     pub fn content_alpha(&self, l: &Layout, visible: bool) -> f64 {
         let f = |q: &[Spring; 4], r: Rect| {
             ((q[2].x - q[0].x) / (r[2] - r[0])).min((q[3].x - q[1].x) / (r[3] - r[1]))
@@ -272,7 +307,16 @@ impl Motion {
         }
     }
     pub fn outline(&self, ctx: &Ctx<'_>, l: &Layout, phase: Phase, reduce: bool) -> Outline {
-        let w0 = ctx.work();
+        let tap = self.tap.as_ref();
+        if let Some(t) = tap.filter(|t| t.free || t.arrow) {
+            let r = self.a.map(|q| q.x);
+            return vec![match (t.arrow, t.free) {
+                (true, true) => chevron(r, t.dir),
+                (true, false) => peak(r, t.dir),
+                _ => capsule(r),
+            }];
+        }
+        let w0 = tap.and_then(|t| t.work).unwrap_or_else(|| ctx.work());
         let mut w = w0;
         if let Some(y) = l.wy {
             w[1] = y;
@@ -293,7 +337,7 @@ impl Motion {
             clamp(1. - area(a) / area(l.ea), 0., 1.)
         };
         let kf = (self.f.x + grow * 46.).max(1.);
-        let radius = ctx.radius() + grow * 50.;
+        let radius = tap.and_then(|t| t.radius).unwrap_or_else(|| ctx.radius()) + grow * 50.;
         let kl = self.e.x.max(0.01) * ctx.radius().max(24.);
         let ell = self.e.x > 0.02
             || (a[0] - b[0]).abs()
@@ -309,7 +353,10 @@ impl Motion {
             return vec![];
         }
         // 작은 모서리는 촘촘히 재야 각져 보이지 않는다.
-        let step = clamp(ctx.radius() / 4., 3., 6.);
+        let step = match tap.and_then(|t| t.radius) {
+            Some(r) => clamp(r / 4., 1.5, 3.),
+            None => clamp(ctx.radius() / 4., 3., 6.),
+        };
         let axis = |a: f64, b: f64| {
             let n = ((b - a) / step).ceil() as usize;
             let mut r = Vec::with_capacity(n + 3);
@@ -346,7 +393,9 @@ impl Motion {
             dx.max(0.).hypot(dy.max(0.)) + dx.max(dy).min(0.) - r
         };
         let mut blocks = Vec::with_capacity(4);
-        if let Some(r) = ctx.blocks_dock() {
+        if tap.is_none_or(|t| t.work.is_none())
+            && let Some(r) = ctx.blocks_dock()
+        {
             blocks.push(r);
         }
         if !self.slid
@@ -486,6 +535,56 @@ impl Motion {
         }
         result
     }
+}
+/// 화살표 버튼의 굵기. 짧은 변에 견준 비율이다.
+const ARROW: f64 = 0.42;
+/// 양 끝이 둥근 사각형. 정사각형이면 원이 된다.
+pub fn capsule(r: Rect) -> Vec<(f64, f64)> {
+    let (w, h) = ((r[2] - r[0]).max(0.), (r[3] - r[1]).max(0.));
+    let k = w.min(h) / 2.;
+    [(r[2] - k, r[1] + k), (r[2] - k, r[3] - k), (r[0] + k, r[3] - k), (r[0] + k, r[1] + k)]
+        .into_iter()
+        .enumerate()
+        .flat_map(|(i, c)| arc(c, k, (i as f64 - 1.) * FRAC_PI_2, FRAC_PI_2))
+        .collect()
+}
+fn arc(c: (f64, f64), r: f64, from: f64, turn: f64) -> impl Iterator<Item = (f64, f64)> {
+    (0..=10).map(move |i| {
+        let a = from + turn * i as f64 / 10.;
+        (c.0 + r * a.cos(), c.1 + r * a.sin())
+    })
+}
+/// `r` 안에서 `dir`을 가리키는 굵은 꺾쇠.
+fn chevron(r: Rect, dir: (f64, f64)) -> Vec<(f64, f64)> {
+    let c = ((r[0] + r[2]) / 2., (r[1] + r[3]) / 2.);
+    let (long, short) = ((r[2] - r[0]).max(r[3] - r[1]), (r[2] - r[0]).min(r[3] - r[1]).max(0.));
+    let k = short * ARROW / 2.;
+    let (x, y) = (long / 2. - k, short / 2. - k);
+    // 아래를 가리키는 꼴로 만든 뒤 돌린다. t는 팔이 가로에서 기운 각도.
+    let t = (2. * y).atan2(x);
+    let q = FRAC_PI_2;
+    let mut p: Vec<_> = arc((x, -y), k, -q - t, 2. * q).collect();
+    p.extend(arc((0., y), k, q - t, 2. * t));
+    p.extend(arc((-x, -y), k, q + t, 2. * q));
+    p.push((0., y - k / t.cos()));
+    p.into_iter().map(|(x, y)| (c.0 + x * dir.1 + y * dir.0, c.1 - x * dir.0 + y * dir.1)).collect()
+}
+/// 화면 끝에 붙어 `dir`로 솟은 뾰족한 화살표. 자락은 화면 끝으로 번지고 끝은 둥글다.
+fn peak(r: Rect, dir: (f64, f64)) -> Vec<(f64, f64)> {
+    let c = ((r[0] + r[2]) / 2., (r[1] + r[3]) / 2.);
+    let (w, h) = if dir.0 == 0. { (r[2] - r[0], r[3] - r[1]) } else { (r[3] - r[1], r[2] - r[0]) };
+    let (l, h) = (w / 2., h / 2.);
+    // 둥글린 만큼 낮아지므로 꼭대기를 그만큼 더 높게 잡는다.
+    let (foot, top) = ((-l * 0.7, -h), (0., h * 1.2));
+    let mix = |a: (f64, f64), b: (f64, f64), t: f64| (a.0 + (b.0 - a.0) * t, a.1 + (b.1 - a.1) * t);
+    let quad = |a, b, c| (0..=10).map(move |i| i as f64 / 10.).map(move |t| mix(mix(a, b, t), mix(b, c, t), t));
+    let (low, high) = (mix(foot, top, 0.3), mix(foot, top, 0.82));
+    let left: Vec<_> = quad((-l, -h), foot, low).collect();
+    let mut p = vec![(l, -h - 6.), (-l, -h - 6.)];
+    p.extend(&left);
+    p.extend(quad(high, top, (-high.0, high.1)));
+    p.extend(left.iter().rev().map(|q| (-q.0, q.1)));
+    p.into_iter().map(|(x, y)| (c.0 + x * dir.1 + y * dir.0, c.1 - x * dir.0 + y * dir.1)).collect()
 }
 pub fn rim(outline: &[Vec<(f64, f64)>], work: Rect) -> Outline {
     let on = |(x, y): (f64, f64)| {

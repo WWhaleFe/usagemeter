@@ -7,7 +7,7 @@ export const pageData: PageData[] = [
     ]},
     {"title":"","rows":[
       {"type":"rng","key":"floatGap","label":"sl.floatGap","help":"sl.floatGapNote","options":[4,80,1,"pt"],"condition":35},
-      {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["detail","slime.detail"]]}
+      {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["detail","slime.detail"],["simple","slime.simple"]]}
     ]},
     {"title":"sl.corners","rows":[
       {"type":"sw","key":"fitR","label":"sl.086","help":"sl.087"},
@@ -91,8 +91,16 @@ export const pageData: PageData[] = [
       {"type":"seg","key":"open","label":"sl.004","help":"","options":[["hover","sl.005"],["click","sl.006"],["mod","sl.007"],["off","sl.008"]]},
       {"type":"sel","key":"modKey","label":"sl.009","help":"sl.010","options":[["alt","sl.011"],["ctrl","sl.012"],["meta","sl.013"],["shift","sl.014"]],"condition":0},
       {"type":"rng","key":"delay","label":"sl.015","help":"sl.016","options":[0,600,20,"ms"],"condition":1},
-      {"type":"sw","key":"glide","label":"sl.017","help":"sl.018","condition":2},
-      {"type":"seg","key":"followBy","label":"sl.followBy","help":"sl.followByNote","options":[["rest","sl.followRest"],["edge","sl.followEdge"]],"condition":36}
+      {"type":"sw","key":"glide","label":"sl.017","help":"sl.018","condition":2}
+    ]},
+    {"title":"","rows":[
+      {"special":"tapPs","condition":36}
+    ]},
+    {"title":"sl.tap","rows":[
+      {"type":"seg","key":"tapForm","label":"sl.tapForm","help":"sl.tapFormNote","options":[["slime","sl.tapSlime"],["float","sl.tapFloat"]],"condition":36},
+      {"type":"seg","key":"tapMark","label":"sl.tapMark","help":"","options":[["none","cap.none"],["arrow","sl.tapArrow"],["dots","sl.tapDots"]],"condition":37},
+      {"type":"rng","key":"tapSize","label":"sl.tapSize","help":"","options":[60,180,5,"%"],"condition":36},
+      {"type":"rng","key":"tapGap","label":"sl.floatGap","help":"","options":[2,24,1,"pt"],"condition":38}
     ]},
     {"title":"sl.019","rows":[
       {"type":"sw","key":"hotOn","label":"sl.020","help":"sl.021"},
@@ -178,4 +186,6 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>, device: string)=>device!=='win',
 (s: Record<string, any>)=>s.boxForm!=='float',
 (s: Record<string, any>)=>s.boxForm==='float',
-(s: Record<string, any>)=>s.glide&&s.open!=='off'];
+(s: Record<string, any>)=>s.open==='click',
+(s: Record<string, any>)=>s.open==='click'&&(s.tapShape==='long'||s.tapShape==='round'),
+(s: Record<string, any>)=>s.open==='click'&&s.tapForm==='float'];

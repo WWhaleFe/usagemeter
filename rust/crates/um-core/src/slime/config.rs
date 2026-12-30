@@ -58,10 +58,14 @@ choice!(/// 메뉴바 아이콘을 누르면 할 일: 빠른 설정 메뉴, 글�
     TrayDo { Menu, Card, Box });
 choice!(/// 꼭짓점 모양: ㄱ자, 사각형.
     CornerShape { Bend, Rect });
-choice!(/// 따라오기: 가장자리를 따라 움직일 때만, 어디로 움직이든 가장자리에 멈추면.
-    FollowBy { Edge, Rest });
 choice!(/// 팝업 모양: 화면 끝에 붙어 솟는 슬라임, 끝에서 떨어져 뜨는 상자.
     BoxForm { Slime, Float });
+choice!(/// 눌러서 여는 버튼을 화면 끝에 붙일지, 조금 떼어 띄울지. 상자 모양(`BoxForm`)과 따로 고른다.
+    TapForm { Slime, Float });
+choice!(/// 눌러서 여는 버튼의 모양: 길쭉하게, 동그랗게, 길고 얇게, 화살표.
+    TapShape { Long, Round, Thin, Arrow });
+choice!(/// 버튼 안의 그림.
+    TapMark { None, Arrow, Dots });
 choice!(/// 노치·아일랜드가 아닌 장애물을 만났을 때.
     Avoid { Side, Hide, Over });
 choice!(IslandWay { Swallow, Side, Hide });
@@ -95,8 +99,9 @@ choice!(/// 자세히 보기의 막대 색: 고리와 같게, AI 색, AI 색을 
 choice!(/// 항목 종류.
     /// Chart = 추이 선, Percent = 지금 %와 추이, Trend = 눈금까지 있는 추이, Trends = 모든 AI 추이, Bars = 모든 AI 막대,
     /// Limits = 한 AI의 모든 한도, Week = 주간 한도를 시간에 견준 빠르기, Days = 하루마다 쓴 양, Heat = 요일과 시간대,
-    /// Detail = 자세히 보기의 AI 한 칸, Resets = 모든 한도의 초기화 차례, TokenDays = 하루마다 토큰, Models = 모델별 토큰.
-    Widget { Ring, Chart, Percent, Trend, Trends, Bars, Reset, Pace, Tokens, Tools, Limits, Week, Days, Heat, Resets, TokenDays, Models, Detail });
+    /// Detail = 자세히 보기의 AI 한 칸, Resets = 모든 한도의 초기화 차례, TokenDays = 하루마다 토큰, Models = 모델별 토큰,
+    /// Simple = 간단히 보기(모든 AI의 이름과 %)를 항목으로.
+    Widget { Ring, Chart, Percent, Trend, Trends, Bars, Reset, Pace, Tokens, Tools, Limits, Week, Days, Heat, Resets, TokenDays, Models, Detail, Simple });
 
 impl Widget {
     /// 폭이 넓을수록 좋은 그림(그래프와 막대, 목록).
@@ -152,7 +157,7 @@ impl Layouts {
 /// 처음에 보일 내용: 한눈에, 자세히.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum CardView { Glance, Detail }
+pub enum CardView { Glance, Detail, Simple }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ColorSet { pub name: String, pub colors: Map<String, Value> }
@@ -167,13 +172,18 @@ pub struct SlimeConfig {
     pub mode: Mode,
     pub places: Vec<Place>,
     pub open: Open,
+    /// 눌러서 여는 버튼(`Open::Click`): 자리, 모양, 그림, 크기(%), 떼는 거리(pt).
+    pub tap_form: TapForm,
+    pub tap_shape: TapShape,
+    pub tap_mark: TapMark,
+    pub tap_size: f64,
+    pub tap_gap: f64,
     pub close_by: CloseBy,
     pub mod_key: ModKey,
     /// 여는 데 머무는 시간, 닫히기까지 기다리는 시간(ms).
     pub delay: u32,
     pub close_delay: u32,
     pub glide: bool,
-    pub follow_by: FollowBy,
     pub pos_mode: PosMode,
     /// 고정 위치(0~100%).
     pub pos: f64,
@@ -278,6 +288,8 @@ pub struct SlimeConfig {
     pub tool_btn: BtnLook,
     /// 왼쪽·오른쪽 상자에 위·아래 상자와 같은 정보를 담는다. 세로 배치를 직접 고치면 꺼진다.
     pub v_same: bool,
+    /// 왼쪽·오른쪽에서 세로 배치로 바꾼다. 끄면 위·아래와 같은 가로 배치가 그대로 나온다.
+    pub v_turn: bool,
     pub tray_hover: bool,
 
 
@@ -290,8 +302,9 @@ impl Default for SlimeConfig {
         // Windows에서는 오른쪽 클릭이 메뉴를 여는 단추다.
         let (tray_left, tray_right) = if cfg!(windows) { (TrayDo::Box, TrayDo::Menu) } else { (TrayDo::Menu, TrayDo::Box) };
         Self {
-            mode: Mode::Box, places: Place::EDGES.to_vec(), open: Open::Hover, close_by: CloseBy::Leave, mod_key: ModKey::Alt,
-            delay: 120, close_delay: 2000, glide: true, follow_by: FollowBy::Rest, pos_mode: PosMode::Cursor, pos: 50.0,
+            mode: Mode::Box, places: Place::EDGES.to_vec(), open: Open::Hover,
+            tap_form: TapForm::Slime, tap_shape: TapShape::Long, tap_mark: TapMark::None, tap_size: 100.0, tap_gap: 6.0, close_by: CloseBy::Leave, mod_key: ModKey::Alt,
+            delay: 120, close_delay: 2000, glide: true, pos_mode: PosMode::Cursor, pos: 50.0,
             hot_on: true, hotkey: Hotkey::Ctrl, hot_at: HotAt::Fixed, hot_place: Place::R, hot_pos: 50.0, esc_on: true, del_on: true,
             full: true, drag_off: true, menu_away: true,
             corner: 220.0, cshape: CornerShape::Bend, hot_away: true, notch: Avoid::Side, notch_gap: 8.0, dock_way: DockWay::Behind, menu_way: MenuWay::Cover,
@@ -303,7 +316,7 @@ impl Default for SlimeConfig {
             ring_color: RingColor::Ai, ai_colors: BTreeMap::new(), detail_color: DetailColor::Ring, hover_color: true, card_view: CardView::Glance, main_color: true,
             item_colors: ["#4ab4b7", "#4a82e8", "#dab2f4", "#f0a3c0", "#a9cf6a"].map(String::from).to_vec(), my_colors: vec![],
             color: "#ffffff".into(), sub_mode: SubMode::Dark, sub_amt: 45.0, sub1: "#4ab4b7".into(), sub2: "#4a82e8".into(),
-            warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left, tray_right, tray_info: false, head_btn: BtnLook::Icon, tool_btn: BtnLook::Icon, v_same: true, tray_hover: false, layouts: None,
+            warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left, tray_right, tray_info: false, head_btn: BtnLook::Icon, tool_btn: BtnLook::Icon, v_same: true, v_turn: true, tray_hover: false, layouts: None,
         }
     }
 }
@@ -314,6 +327,14 @@ impl SlimeConfig {
     pub fn floats(&self) -> bool { self.box_form == BoxForm::Float }
     /// 꼭짓점 상자가 위·아래 배치를 함께 쓰는가(사각형이거나 떨어진 상자).
     pub fn corner_as_h(&self) -> bool { self.floats() || self.cshape == CornerShape::Rect }
+    /// 그 자리의 상자가 쓰는 배치.
+    pub fn board(&self, k: Kind) -> Kind {
+        match k {
+            Kind::C if self.corner_as_h() => Kind::H,
+            Kind::V if !self.v_turn => Kind::H,
+            k => k,
+        }
+    }
     pub fn line_on(&self) -> bool { self.mode != Mode::Box }
 
     /// 파일에서 읽은 값을 쓸 수 있는 범위로 맞춘다.
@@ -325,6 +346,8 @@ impl SlimeConfig {
         self.clear = self.clear.clamp(0.0, 60.0);
         self.glow = self.glow.clamp(0.0, 200.0);
         self.glow_w = self.glow_w.clamp(2.0, 30.0);
+        self.tap_size = self.tap_size.clamp(60.0, 180.0);
+        self.tap_gap = self.tap_gap.clamp(2.0, 24.0);
         self.bounce = self.bounce.clamp(0.0, 100.0);
         self.corner = self.corner.clamp(80.0, 400.0);
         self.notch_gap = self.notch_gap.clamp(0.0, 240.0);

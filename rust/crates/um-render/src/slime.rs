@@ -13,7 +13,7 @@ use um_core::{
     slime::{
         config::*,
         edit::limits,
-        layout::{Item, ItemKind},
+        layout::{Item, ItemKind, SIMPLE, View, simple_rows},
     },
     types::Rgba,
 };
@@ -99,6 +99,7 @@ pub struct ModelShare {
 pub struct Words {
     pub glance: String,
     pub detail: String,
+    pub simple: String,
     pub settings: String,
     pub close: String,
     /// 배치 편집을 끝내는 단추.
@@ -140,6 +141,7 @@ impl Words {
         match a {
             Action::Glance => &self.glance,
             Action::Detail => &self.detail,
+            Action::Simple => &self.simple,
             Action::Settings => &self.settings,
             Action::Close => &self.close,
             Action::Refresh => &self.refresh,
@@ -155,6 +157,7 @@ impl Default for Words {
         Self {
             glance: "한눈에".into(),
             detail: "자세히".into(),
+            simple: "간단히".into(),
             settings: "설정".into(),
             close: "닫기".into(),
             done: "편집 닫기".into(),
@@ -260,6 +263,7 @@ impl SlimeData {
 pub enum Action {
     Glance,
     Detail,
+    Simple,
     Settings,
     Refresh,
     Analytics,
@@ -295,7 +299,7 @@ pub struct Paint<'a> {
     pub words: &'a Words,
     pub fill: BarFillMode,
     pub look: Look,
-    pub detail: bool,
+    pub view: View,
     pub hover: Option<HoverHit>,
     pub wide_tools: bool,
     /// 추이 그래프에 AI를 넘기는 화살표를 둘지(AI가 둘 이상).
@@ -1099,7 +1103,12 @@ struct Button {
 /// 머리줄 단추. 모양은 폭이 아니라 설정(`head_btn`)만 따른다. 글자가 들어가지 않는 좁은 상자에서만 아이콘으로 바꾼다.
 fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
     use Action::*;
-    let toggle = if p.detail { Glance } else { Detail };
+    // 좁은 상자에서는 단추 하나가 세 화면을 차례로 넘긴다.
+    let toggle = match p.view {
+        View::Glance => Detail,
+        View::Detail => Simple,
+        View::Simple => Glance,
+    };
     let place = |left: &[(Action, f64)], right: &[(Action, f64)], label| {
         let mut out = Vec::new();
         let mut x = 0.0;
@@ -1116,10 +1125,11 @@ fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
     };
     if p.cfg.head_btn == BtnLook::Text {
         let text = |a| width(p.words.action(a), 13.0, 500);
-        // 세로 상자의 두 화면(폭이 다름)이 같은 모양이 되게 넉넉할 때만 둘 다 적는다.
-        let both = [Glance, Detail, Settings, Close].map(|a| (a, text(a) + 16.0));
-        if w >= 240.0 && both.iter().map(|b| b.1).sum::<f64>() + 10.0 <= w {
-            return place(&both[..2], &both[2..], true);
+        let all = [Glance, Detail, Simple, Settings, Close];
+        let pad = ((w - 12.0 - all.iter().map(|a| text(*a)).sum::<f64>()) / 10.0).min(8.0);
+        if pad >= 4.0 {
+            let b = all.map(|a| (a, text(a) + pad * 2.0));
+            return place(&b[..3], &b[3..], true);
         }
         let three = [toggle, Settings, Close];
         let pad = ((w - three.iter().map(|a| text(*a)).sum::<f64>()) / 6.0).min(8.0);
@@ -1130,7 +1140,11 @@ fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
     }
     let right = [(Settings, 28.0), (Close, 28.0)];
     match w {
-        w if w >= 118.0 => place(&[(Glance, 28.0), (Detail, 28.0)], &right, false),
+        // 세로 한눈에(122)에서도 탭 셋이 다 보이게 단추 폭만 조금 줄인다.
+        w if w >= 120.0 => {
+            let b = ((w - 6.0) / 5.0).min(28.0);
+            place(&[(Glance, b), (Detail, b), (Simple, b)], &[(Settings, b), (Close, b)], false)
+        }
         w if w >= 84.0 => place(&[(toggle, 28.0)], &right, false),
         _ => place(&[(Settings, 28.0)], &[(Close, 28.0)], false),
     }
@@ -1250,10 +1264,11 @@ pub fn hit(item: &Item, p: &Paint<'_>, x: f64, y: f64) -> Option<HoverHit> {
     }
     if matches!(
         item.kind,
-        ItemKind::Widget {
-            t: Widget::Ring,
-            ..
-        }
+        ItemKind::Simple
+            | ItemKind::Widget {
+                t: Widget::Ring | Widget::Simple,
+                ..
+            }
     ) {
         Some(HoverHit {
             key: item.key(),
@@ -1280,6 +1295,7 @@ fn icon(c: &mut Canvas, action: Action, x: f64, y: f64, color: Rgba) {
         Action::Analytics => "M5 20v-8M12 20V5M19 20v-5",
         Action::Glance => "M20 12a8 8 0 1 1-16 0a8 8 0 1 1 16 0M15.5 12a3.5 3.5 0 1 1-7 0a3.5 3.5 0 1 1 7 0",
         Action::Detail => "M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01",
+        Action::Simple => "M6 9h12M6 15h7",
         Action::Lines => "M4 9h16",
         Action::ChartPrev => "M14 7l-5 5 5 5",
         Action::ChartNext => "M10 7l5 5-5 5",
@@ -1321,11 +1337,10 @@ fn tools(c: &mut Canvas, item: &Item, p: &Paint<'_>) {
             && p.hover
                 .as_ref()
                 .is_some_and(|h| h.key == item.key() && h.action == Some(b.action));
-        let active = match b.action {
-            Action::Glance => {
-                matches!(item.kind, ItemKind::Header) && !p.detail
-            }
-            Action::Detail => matches!(item.kind, ItemKind::Header) && p.detail,
+        let active = matches!(item.kind, ItemKind::Header) && match b.action {
+            Action::Glance => p.view == View::Glance,
+            Action::Detail => p.view == View::Detail,
+            Action::Simple => p.view == View::Simple,
             _ => false,
         };
         let color = if hovered || active {
@@ -1597,6 +1612,51 @@ fn bars(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
             let warn = used.is_some_and(|u| p.cfg.warn && u >= 75.0);
             let col = if warn { tone(a, used.unwrap(), p.cfg, None) } else { col };
             c.rect([x, top, (w * v).max(6.0), 6.0], 3.0, filtered(col, p.look));
+        }
+    }
+}
+
+/// 간단히 보기: AI마다 이름, %, 가는 막대만. 자리가 모자라면 막대를 빼고, 더 좁으면 한 줄씩 적는다.
+fn simple(c: &mut Canvas, [x, y, w, h]: [f64; 4], data: &SlimeData, p: &Paint<'_>) {
+    let pal = Palette::new(p.look);
+    let n = data.ais.len().max(1);
+    let rows = simple_rows(n, w);
+    let (cols, step) = (n.div_ceil(rows), (h + SIMPLE.1) / rows as f64);
+    let stacked = w / cols as f64 >= 46.0 && step >= 36.0;
+    // 한 줄씩 적을 때는 높이에 들어가는 만큼 세로로 쌓고 남으면 옆 칸으로 넘긴다.
+    let lines = if stacked { rows } else { n.min((h / 16.0) as usize).max(1) };
+    let cols = if stacked { cols } else { n.div_ceil(lines) };
+    let step = if stacked { step } else { h / lines as f64 };
+    let cell = w / cols as f64;
+    let num_w = width("100%", 12.0, 600);
+    let name_w = data.ais.iter().map(|a| width(&a.name, 12.0, 500)).fold(0.0, f64::max);
+    for (i, (a, col)) in marks(data, p).into_iter().enumerate() {
+        let used = main_used(a).filter(|_| !a.failed);
+        let num = used.map_or("-".into(), |u| format!("{:.0}%", value(u, p.fill)));
+        let warn = used.is_some_and(|u| p.cfg.warn && u >= 75.0);
+        let col = filtered(if warn { tone(a, used.unwrap(), p.cfg, None) } else { col }, p.look);
+        if !stacked {
+            let (cx, cy) = (x + (i / lines) as f64 * cell, y + step * ((i % lines) as f64 + 0.5));
+            let right = cx + cell - if cols > 1 { 6.0 } else { 0.0 };
+            if name_w + num_w + 6.0 <= right - cx {
+                c.text(&a.name, cx, cy, 12.0, 500, pal.secondary);
+            } else {
+                c.rect([cx, cy - 3.5, 7.0, 7.0], 3.5, col);
+            }
+            c.text(&num, right - width(&num, 12.0, 600), cy, 12.0, 600, pal.fg);
+            continue;
+        }
+        let (cx, top) = (x + ((i % cols) as f64 + 0.5) * cell, y + (i / cols) as f64 * step);
+        let name = ellipsize(&a.name, cell - 4.0, 12.0, 500);
+        c.text(&name, cx - width(&name, 12.0, 500) / 2.0, top + 8.0, 12.0, 500, pal.secondary);
+        c.text(&num, cx - width(&num, 14.0, 600) / 2.0, top + 23.0, 14.0, 600, pal.fg);
+        if step >= SIMPLE.0 - 2.0 {
+            let bar = (cell - 16.0).min(40.0);
+            c.rect([cx - bar / 2.0, top + 33.0, bar, 3.0], 1.5, filtered(pal.track, p.look));
+            let v = used.map_or(0.0, |u| value(u, p.fill)) / 100.0;
+            if v > 0.0 {
+                c.rect([cx - bar / 2.0, top + 33.0, (bar * v).max(3.0), 3.0], 1.5, col);
+            }
         }
     }
 }
@@ -2072,6 +2132,7 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
     match &item.kind {
         ItemKind::Header => tools(&mut c, item, p),
         ItemKind::Detail => detail(&mut c, item, data, p),
+        ItemKind::Simple => simple(&mut c, [0.0, 0.0, item.w, item.h], data, p),
         ItemKind::Toast => toast(&mut c, item, data, p),
         ItemKind::Widget { t, ai, .. } => match t {
             Widget::Ring => {
@@ -2103,6 +2164,15 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
                 all_chart(&mut c, item, data, [if item.cw <= 1 { 8.0 } else { 12.0 }, if xs { 4.0 } else { 8.0 }], p);
             }
             Widget::Bars => bars(&mut c, item, data, p),
+            Widget::Simple => {
+                card(&mut c, item, p);
+                let (x, y) = inset(item, p);
+                // 큰 칸에서는 늘리지 않고 가운데에 모아 둔다.
+                let w = item.w - x * 2.0;
+                let full = simple_rows(data.ais.len(), w) as f64 * SIMPLE.0 - SIMPLE.1;
+                let h = (item.h - y * 2.0).min(full);
+                simple(&mut c, [x, (item.h - h) / 2.0, w, h], data, p);
+            }
             Widget::Reset | Widget::Pace => {
                 let tiles = if *t == Widget::Reset { &data.reset } else { &data.pace };
                 let tile = data.seen(item).and_then(|a| tiles.iter().find(|t| t.0 == a.id));
@@ -2314,6 +2384,31 @@ pub fn render_done(words: &Words, hovered: bool, scale: f32) -> Pixmap {
 }
 
 /// 끄는 중 놓일 자리를 보여 주는 둥근 판.
+/// 눌러서 여는 버튼 안의 그림: 작은 화살표, 점 셋.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TapArt { Arrow, Dots }
+/// 그림 한 변(pt).
+pub const TAP_ART: f64 = 40.0;
+/// `dir`은 화면 안쪽 방향.
+pub fn render_tap(art: TapArt, dir: (f64, f64), look: Look, scale: f32) -> Pixmap {
+    let side = (TAP_ART * scale as f64).round().max(1.0) as u32;
+    let mut c = Canvas { pm: Pixmap::new(side, side).expect("버튼 그림 크기"), scale };
+    let fg = Palette::new(look).fg;
+    let at = |x: f64, y: f64| Point::new(TAP_ART / 2.0 + x * dir.1 + y * dir.0, TAP_ART / 2.0 - x * dir.0 + y * dir.1);
+    if art == TapArt::Dots {
+        for x in [-7.0, 0.0, 7.0] {
+            let p = at(x, 0.0);
+            c.rect([p.x - 1.75, p.y - 1.75, 3.5, 3.5], 1.75, fg);
+        }
+        return c.pm;
+    }
+    let (x, y) = (5.0, 2.5);
+    if let Some(p) = path([PathEl::MoveTo(at(-x, -y)), PathEl::LineTo(at(0.0, y)), PathEl::LineTo(at(x, -y))]) {
+        c.stroke(&p, 2.0, true, fg);
+    }
+    c.pm
+}
+
 pub fn render_drop(w: f64, h: f64, ok: bool, look: Look, scale: f32) -> Pixmap {
     let scale = if scale.is_finite() && scale > 0.0 {
         scale

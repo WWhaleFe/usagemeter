@@ -317,7 +317,6 @@ pub fn slime_back(st: &AppState) -> (um_render::slime::Look, [u8; 4]) {
 
 /// 솟는 상자와 같은 자료·그림으로 만든 정보 창 한 장. 보일 AI가 없으면 None.
 fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>) -> Option<panel::Rendered> {
-    use um_core::slime::config::CardView;
     use um_core::slime::layout::{Ctx, Env, ItemKind, View};
     use um_render::slime::{HoverHit, Paint, render_item};
     let cfg = &st.slime;
@@ -325,9 +324,9 @@ fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>
     if data.ais.is_empty() { return None; }
     let rows: Vec<usize> = data.ais.iter().map(|a| a.items.len()).collect();
     let layouts = crate::slime_edit::current(st);
-    let detail = cfg.card_view == CardView::Detail;
+    let view = View::from(cfg.card_view);
     let env = Env { w: 0.0, h: 0.0, menu_h: 0.0, task_h: 0.0, windows: false, dock: None, notch: None, island: false, hot: [false; 4] };
-    let ctx = Ctx { env: &env, cfg, layouts: &layouts, view: if detail { View::Detail } else { View::Glance }, detail_rows: &rows };
+    let ctx = Ctx { env: &env, cfg, layouts: &layouts, view, detail_rows: &rows };
     let (w, h, items) = ctx.card();
     let (look, [r, g, b, alpha]) = slime_back(st);
     let mut pm = tiny_skia::Pixmap::new((w * scale as f64).round() as u32, (h * scale as f64).round() as u32)?;
@@ -338,7 +337,7 @@ fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>
     for i in &items {
         let ring = matches!(&i.kind, ItemKind::Widget { ai, .. } if !ai.is_empty() && Some(ai.as_str()) == emphasis);
         let hover = (ring || i.kind == ItemKind::Detail && row.is_some()).then(|| HoverHit { key: i.key(), action: None, row });
-        let paint = Paint { cfg, words: &data.words, fill: st.main.bar_fill_mode, look, detail, hover, wide_tools: false, chart_nav: false, edit: None };
+        let paint = Paint { cfg, words: &data.words, fill: st.main.bar_fill_mode, look, view, hover, wide_tools: false, chart_nav: false, edit: None };
         let img = render_item(i, &data, &paint, scale);
         let at = |v: f64| (v * scale as f64).round() as i32;
         pm.draw_pixmap(at(i.x), at(i.y), img.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);

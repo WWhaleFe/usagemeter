@@ -25,6 +25,21 @@
     { value: 'bar', name: labels['메뉴바와 같은 색'], desc: labels['메뉴바가 늘어난 것처럼 이어집니다'] },
     ...(ui.s?.glass ? [{ value: 'glass', name: 'slime.matGlass', desc: labels['맥의 유리 디자인. 뒤가 흐리게 비치고 가장자리가 빛납니다'] }] : [])
   ].map(o => ({ ...o, art: `<svg width="120" height="80" viewBox="0 0 120 80"><rect x="8" width="104" height="64" rx="16" fill="${o.value === 'solid' ? '#000' : o.value === 'bar' ? '#36434e' : '#384047'}"/><g transform="translate(16 8)">${ring(0,42,config,fill)}</g><g transform="translate(62 8)">${ring(2,42,config,fill)}</g></svg>` })));
+  /** 눌러서 여는 버튼(um-core `tap`과 같은 치수). 화면 위쪽 끝에 놓은 모습을 고른 자리, 그림, 크기로 그린다. */
+  const tapItems = $derived(['long','round','thin','arrow'].map(value => {
+    const free = config.tapForm === 'float', k = config.tapSize / 100, y = free ? config.tapGap : 0;
+    const [half, d] = ({ long: free ? [38,20] : [42,20], round: free ? [15,30] : [24,24], thin: [72,6], arrow: free ? [14,15] : [20,13] } as Record<string, number[]>)[value].map(v => v * k);
+    const r = Math.min(half, d / 2), f = value === 'long' ? 14 : value === 'round' ? 10 : 6, q = Math.min(half, d) * (value === 'long' ? .8 : 1), m = y + d / 2;
+    const chevron = (x: number, h: number, w: number, c: string) => `<path d="M${-x * k} ${m - h * k}L0 ${m + h * k}L${x * k} ${m - h * k}" fill="none" stroke="${c}" stroke-width="${w * k}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    const body = value === 'arrow' && free ? chevron(10.85, 4.35, 6.3, '#000')
+      : value === 'arrow' ? `<path d="M${-half} 0Q${-half * .7} 0 ${-half * .49} ${d * .33}L${-half * .126} ${d * .9}Q0 ${d * 1.1} ${half * .126} ${d * .9}L${half * .49} ${d * .33}Q${half * .7} 0 ${half} 0Z" fill="#000"/>`
+      : free ? `<rect x="${-half}" y="${y}" width="${half * 2}" height="${d}" rx="${r}" fill="#000"/>`
+      : `<path d="M${-half - f} 0Q${-half} 0 ${-half} ${d - q}Q${-half} ${d} ${-half + q} ${d}H${half - q}Q${half} ${d} ${half} ${d - q}Q${half} 0 ${half + f} 0Z" fill="#000"/>`;
+    const mark = value === 'thin' || value === 'arrow' ? '' : config.tapMark === 'arrow' ? chevron(5, 2.5, 2, '#fff')
+      : config.tapMark === 'dots' ? [-7,0,7].map(x => `<circle cx="${x * k}" cy="${m}" r="${1.75 * k}" fill="#fff"/>`).join('') : '';
+    const name = ({ long: 'sl.tapLong', round: 'sl.tapRound', thin: 'sl.tapThin', arrow: 'sl.tapArrow' } as Record<string, string>)[value];
+    return { value, name, desc: name + 'Note', art: `<svg width="160" height="80" viewBox="-80 0 160 80">${body}${mark}</svg>` };
+  }));
   function togglePlace(place: string) {
     const on = config.places.includes(place);
     if (on && config.places.length === 1) return;
@@ -44,6 +59,8 @@
   <Cards items={cornerChoices} value={config.cshape} columns={2} onchange={(v) => { preview.place = 'tr'; change({ cshape: v }); }} />
 {:else if kind === 'formPs'}
   <Cards items={formItems} value={config.boxForm} columns={2} onchange={(v) => change({ boxForm: v })} />
+{:else if kind === 'tapPs'}
+  <Cards items={tapItems} value={config.tapShape} columns={4} onchange={(v) => change({ tapShape: v })} />
 {:else if kind === 'barsFloat'}
   <div class="row" data-label={t('sl.floatBars')}><div class="l">{t('sl.floatBars')}<small class="control-note">{t('sl.floatBarsNote')}</small></div></div>
 {:else if kind === 'menuPs'}

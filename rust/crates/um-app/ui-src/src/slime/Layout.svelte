@@ -24,7 +24,8 @@
   const text = (s: string) => t(labels[s]);
   // 사각형 꼭짓점은 위·아래 배치를 함께 써서 따로 고칠 것이 없다.
   const rect = $derived(ui.s?.slime?.cshape === 'rect' || ui.s?.slime?.boxForm === 'float');
-  $effect(() => { if (rect && kind === 'c') chooseKind('h'); });
+  const kinds = $derived((['h','v','c'] as const).filter(k => !(k === 'c' && rect) && !(k === 'v' && ui.s?.slime?.vTurn === false)));
+  $effect(() => { if (!kinds.some(k => k === kind)) chooseKind('h'); });
   const editing = $derived(ui.s?.slimeEdit);
   const grid = $derived(ui.s?.slimeLayouts?.[kind]);
   // 선만 쓰는 상태에서는 상자를 열 수 없어 고른 항목을 여기서만 기억한다.
@@ -139,8 +140,9 @@
   <Live place={kind === 'h' ? 't' : kind === 'v' ? 'l' : 'tl'} />
   <Section title={t('sl.boardTitle')}>
     <Row label={text('어느 자리의 상자')} note={t(rect ? 'sl.placeNoteRect' : 'sl.placeNote')}>
-      <Segmented label={text('어느 자리의 상자')} value={kind} options={(['h','v','c'] as const).slice(0, rect ? 2 : 3).map((value, i) => ({ value, label: text(['위·아래','왼쪽·오른쪽','꼭짓점'][i]) }))} onchange={chooseKind} />
+      <Segmented label={text('어느 자리의 상자')} value={kind} options={kinds.map(value => ({ value, label: value === 'h' && !ui.s!.slime!.vTurn ? t('sl.vAll') : text({ h: '위·아래', v: '왼쪽·오른쪽', c: '꼭짓점' }[value]) }))} onchange={chooseKind} />
     </Row>
+    <Toggle label={t('sl.vTurn')} note={t('sl.vTurnNote')} checked={ui.s.slime.vTurn} onchange={(vTurn) => { local = null; void set('slime', { vTurn }); }} />
     {#if kind === 'v'}
       <Toggle label={t('sl.vSame')} note={t('sl.vSameNote')} checked={ui.s.slime.vSame} onchange={(vSame) => { local = null; void set('slime', { vSame }); }} />
     {/if}
