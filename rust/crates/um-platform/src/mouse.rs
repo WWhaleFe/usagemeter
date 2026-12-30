@@ -88,6 +88,8 @@ impl MouseMonitor {
                     // 살피는 사이에 눌렀다 뗀 짧은 클릭도 놓치지 않는다.
                     fresh |= ((v & 1 != 0) as u8) << i;
                 }
+                let (held, taken) = crate::win::grab::buttons();
+                (pressed, fresh) = (pressed | held, fresh | taken);
                 let new = pressed & !buttons | fresh;
                 HELD.store(pressed != 0, std::sync::atomic::Ordering::Relaxed);
                 if new != 0 && unsafe { GetCursorPos(&mut p) }.is_ok() {

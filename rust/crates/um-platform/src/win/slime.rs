@@ -17,7 +17,7 @@ use windows::Win32::UI::WindowsAndMessaging::{
 };
 use windows::core::{BOOL, HSTRING};
 
-use super::msg;
+use super::{grab, msg};
 use super::overlay::{Order, OverlayStrip, Surface};
 use crate::{PlatformError, StripFrame, soft};
 
@@ -35,6 +35,7 @@ pub struct SlimeWindow {
     items: HashMap<String, Item>,
     interactive: bool,
     catch: Option<[f64; 4]>,
+    hook: Option<grab::Hook>,
     visible: Cell<bool>,
     /// 틀마다 다시 쓰는 그림 자리. 숨기면 놓는다.
     canvas: RefCell<(Option<Surface>, Option<Mask>)>,
@@ -46,7 +47,7 @@ impl SlimeWindow {
         let screen = StripFrame { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
         let strip = OverlayStrip::new(screen)?;
         strip.set_order(Order::Box);
-        Ok(Self { strip, screen, scale: 1.0, fill: [0.0; 4], items: HashMap::new(), interactive: false, catch: None, visible: Cell::new(false), canvas: Default::default() })
+        Ok(Self { strip, screen, scale: 1.0, fill: [0.0; 4], items: HashMap::new(), interactive: false, catch: None, hook: None, visible: Cell::new(false), canvas: Default::default() })
     }
 
     /// 상자가 놓일 화면(물리 픽셀).
@@ -99,6 +100,14 @@ impl SlimeWindow {
     /// 투명한 곳의 클릭도 받을 자리(화면 안 pt). 레이어드 창은 완전히 투명한 픽셀의 클릭을 뒤로 흘린다.
     pub fn set_catch(&mut self, r: Option<[f64; 4]>) { self.catch = r; }
 
+    /// 커서가 있는 이 자리(화면 안 pt)의 클릭을 작업 표시줄보다 먼저 받는다. 훅은 처음 쓸 때 걸어 숨길 때 푼다.
+    pub fn set_grab(&mut self, at: Option<(f64, f64)>) {
+        if at.is_some() && self.hook.is_none() { self.hook = grab::Hook::start(); }
+        if self.hook.is_some() {
+            grab::set_spot(at.map(|(x, y)| (self.screen.x + x * self.scale, self.screen.y + y * self.scale, 16.0 * self.scale)));
+        }
+    }
+
     pub fn has_item(&self, key: &str) -> bool { self.items.contains_key(key) }
 
     /// 클릭을 받을지(커서가 상자 위) 뒤 창으로 흘릴지.
@@ -118,6 +127,7 @@ impl SlimeWindow {
     pub fn hide(&mut self) {
         self.set_interactive(false);
         self.catch = None;
+        self.hook = None;
         self.visible.set(false);
         self.strip.hide();
         self.items.clear();

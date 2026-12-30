@@ -360,6 +360,9 @@ impl SlimeWindow {
     /// 투명한 곳의 클릭도 받을 자리. 맥은 `set_interactive`만으로 창 전체가 받는다.
     pub fn set_catch(&mut self, _r: Option<[f64; 4]>) {}
 
+    /// 클릭을 다른 창보다 먼저 받을 자리. 맥은 창의 앞뒤 순서로 충분하다.
+    pub fn set_grab(&mut self, _at: Option<(f64, f64)>) {}
+
     pub fn has_item(&self, key: &str) -> bool { self.items.contains_key(key) }
 
     /// 클릭을 받을지(커서가 상자 위) 뒤 창으로 흘릴지.

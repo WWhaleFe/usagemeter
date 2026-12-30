@@ -5,6 +5,8 @@
 
 pub mod dialog;
 pub mod display;
+#[cfg(any(windows, test))]
+mod grab;
 pub mod mouse;
 #[cfg(any(windows, test))]
 mod soft;

@@ -691,6 +691,10 @@ impl Slime {
         let under = (self.want_under.0 || hold && self.under.0, self.want_under.1 || hold && self.under.1);
         if under != self.under { self.under = under; self.win.set_under(under.0, under.1); }
         self.sync_close_keys();
+        // 버튼과, 작업 표시줄 위로 겹친 상자의 클릭이 작업 표시줄의 프로그램에 함께 들어가지 않게 한다.
+        let on_dock = |(x, y): (f64, f64)| self.env.dock.is_some_and(|(_, d)| x >= d[0] && y >= d[1] && x <= d[2] && y <= d[3]);
+        let grab = cursor.filter(|c| on && self.edit.is_none() && under == (false, false) && (self.shown.0 == Phase::Peek || on_dock(*c)));
+        self.win.set_grab(grab);
         let catch = (self.shown.0 == Phase::Peek && on).then_some(cursor).flatten();
         self.win.set_catch(catch.map(|(x, y)| [x - 6.0, y - 6.0, x + 6.0, y + 6.0]));
         if self.shown.0 == Phase::Peek { self.paint_tap(); }
