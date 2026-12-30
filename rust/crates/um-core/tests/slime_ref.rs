@@ -1024,3 +1024,41 @@ fn 간단히_보기는_모든_자리에서_작고_같은_모양이다() {
         }
     }
 }
+#[test]
+fn 배치가_다른_변으로_넘어갈_때_내용은_흩어지지_않고_상자에_붙어_나타난다() {
+    let env = screen();
+    let cfg = SlimeConfig::default();
+    let layouts = Layouts::base(&["a".into(), "b".into(), "c".into()]);
+    let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2] };
+    let at = |p: Place| c.solve(&c.aim(p, false).unwrap(), false).unwrap();
+    for (from, to) in [(Place::B, Place::R), (Place::R, Place::B), (Place::T, Place::L)] {
+        let mut m = Motion::default();
+        let run = |m: &mut Motion, l: &Layout| m.step(1. / 60., true, l.k == Kind::V, l.k == Kind::C, 55., false);
+        let (a, b) = (at(from), at(to));
+        m.retarget(&c, Phase::Open, Some(&a), None);
+        for _ in 0..120 { run(&mut m, &a); }
+        let old = m.items.clone();
+        m.retarget(&c, Phase::Open, Some(&b), None);
+        assert!(m.swapping() && m.turning());
+        let mut frames = 0;
+        loop {
+            let busy = run(&mut m, &b);
+            frames += 1;
+            assert!(frames < 90, "{from:?} {to:?}");
+            if m.swapping() {
+                assert_eq!(m.items, old);
+                continue;
+            }
+            // 그림을 늦게 다 그려도 그때까지는 보이지 않는다.
+            if frames < 12 { assert_eq!(m.content_alpha(&b, true), 0.); } else { m.painted(); }
+            let off: Vec<_> = b.items.iter().map(|i| {
+                let (x, y) = m.item_pos(&i.key()).unwrap();
+                (x - b.ox - i.x * b.s, y - b.oy - i.y * b.s)
+            }).collect();
+            assert!(m.items.len() == b.items.len() && off.iter().all(|o| (o.0 - off[0].0).abs() < 0.5 && (o.1 - off[0].1).abs() < 0.5), "{off:?}");
+            if !busy { break; }
+        }
+        assert_eq!(m.content_alpha(&b, true), 1.);
+        assert!(!m.turning());
+    }
+}

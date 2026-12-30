@@ -52,6 +52,9 @@ const CHASE_K: f64 = 4900.;
 const CHASE_IN: f64 = 0.12;
 /// 멈춘 뒤 목표에서 손을 놓는 시간(초).
 const GRIP_OUT: f64 = 0.3;
+/// 배치가 다른 변으로 넘어갈 때 옛 내용이 사라지는 시간과 새 내용이 나타나는 시간(초).
+const SWAP_OUT: f64 = 0.06;
+const SWAP_IN: f64 = 0.12;
 pub type Outline = Vec<Vec<(f64, f64)>>;
 #[derive(Debug, Default, Clone)]
 struct Scratch {
@@ -79,6 +82,14 @@ pub struct Motion {
     moved: bool,
     /// 따라가다 다른 변이나 꼭짓점으로 넘어가는 중.
     turning: bool,
+    /// 배치가 다른 곳으로 넘어가는 중. 새 내용은 상자에 붙어 움직이고, 모양이 거의 맞으면 나타난다.
+    fresh: bool,
+    /// 옛 내용이 아직 사라지는 중이라 항목을 바꾸지 않았다.
+    swap: bool,
+    /// 새 내용의 그림을 다 그릴 때까지 가려 둔다.
+    wait: bool,
+    /// 넘어가느라 내용을 가린 정도(0~1).
+    hide: f64,
     pub items: HashMap<String, (Spring, Spring)>,
     phase: Phase,
     /// 보이는 중이거나 열리지 않고 물러나는 중인 버튼.
@@ -138,6 +149,9 @@ impl Motion {
             self.chase = 0.;
             self.grip = 0.;
             self.turning = old.is_some_and(|o| o.p != l.p);
+            if phase == Phase::Open && self.turning && old.is_some_and(|o| o.items != l.items || (o.s - l.s).abs() > 1e-6) {
+                (self.fresh, self.swap) = (true, true);
+            }
         } else if old.is_some_and(|o| o.ea != l.ea || o.eb != l.eb) {
             self.sliding = true;
             self.moved = true;
@@ -176,6 +190,7 @@ impl Motion {
                 self.f.snap(t.flare);
             }
             self.items.clear();
+            (self.fresh, self.swap, self.hide) = (false, false, 0.);
             self.slid = false;
         } else if phase == Phase::Open && self.phase == Phase::Open {
             self.slid = true;
@@ -195,7 +210,7 @@ impl Motion {
             }
             self.f.t = ctx.cfg.flare;
             self.o.t = 1.;
-            for i in &l.items {
+            for i in l.items.iter().filter(|_| !self.fresh) {
                 let (x, y) = (l.ox + i.x * l.s, l.oy + i.y * l.s);
                 let q = self
                     .items
@@ -204,8 +219,10 @@ impl Motion {
                 carry(&mut q.0, x, c);
                 carry(&mut q.1, y, c);
             }
-            self.items
-                .retain(|key, _| l.items.iter().any(|i| i.key() == *key));
+            if !self.fresh {
+                self.items
+                    .retain(|key, _| l.items.iter().any(|i| i.key() == *key));
+            }
         }
         self.g.t = f64::from(l.gap > 0.);
         self.e.t = l.ell;
@@ -237,7 +254,7 @@ impl Motion {
             (k, z) = (700., z.max(0.85));
         }
         // 미끄러지기 시작할 때 튀지 않게 짧은 동안 단단해진다.
-        if self.sliding {
+        if self.sliding && !self.fresh {
             self.chase = (self.chase + dt / CHASE_IN).min(1.);
         }
         // 멈추면 풀어서, 다음에 먼 자리로 옮길 때 순간 이동하지 않게 한다.
@@ -248,7 +265,8 @@ impl Motion {
         let along = |k: f64, z: f64| (k + (CHASE_K - k) * c, z + (1. - z) * c);
         let mut busy = false;
         for (i, q) in self.a.iter_mut().chain(self.b.iter_mut()).enumerate() {
-            let kk = if opening && !corner && ((i % 2 == 0) != vertical) {
+            // 넘어가는 동안에는 네 변이 같은 빠르기로 움직여 모양이 찌그러지지 않는다.
+            let kk = if opening && !corner && !self.turning && ((i % 2 == 0) != vertical) {
                 k * 0.62
             } else {
                 k
@@ -269,10 +287,66 @@ impl Motion {
             busy |= x.step(dt, kx, zx, 0.15, reduce);
             busy |= y.step(dt, ky, zy, 0.15, reduce);
         }
+        busy |= self.turn(dt, opening, vertical, corner, reduce);
         if !busy && !moved {
             self.grip = 0.;
         }
         busy
+    }
+    /// 다른 변으로 넘어가는 동안의 내용. 아직 할 일이 남았으면 true.
+    fn turn(&mut self, dt: f64, opening: bool, vertical: bool, corner: bool, reduce: bool) -> bool {
+        let edges = || self.a.iter().chain(&self.b);
+        let near = edges().all(|q| (q.x - q.t).abs() < 8.);
+        if self.swap {
+            self.hide = if reduce { 1. } else { (self.hide + dt / SWAP_OUT).min(1.) };
+            self.swap = self.hide < 1.;
+            if self.swap {
+                return true;
+            }
+            self.items.clear();
+            self.wait = true;
+        }
+        if self.fresh && let Some(l) = &self.layout {
+            // 변을 따라가는 쪽으로는 상자 가운데에 붙어 다닌다.
+            let mid = |i: usize| ((self.a[i].x + self.a[i + 2].x - self.a[i].t - self.a[i + 2].t) / 2., (self.a[i].v + self.a[i + 2].v) / 2.);
+            let (dx, dy) = if corner { ((0., 0.), (0., 0.)) } else if vertical { ((0., 0.), mid(1)) } else { (mid(0), (0., 0.)) };
+            for i in &l.items {
+                let q = |t: f64, (d, v): (f64, f64)| Spring { x: t + d, v, t };
+                self.items.insert(i.key(), (q(l.ox + i.x * l.s, dx), q(l.oy + i.y * l.s, dy)));
+            }
+            let fits = |q: &[Spring; 4]| {
+                (0..2).all(|i| {
+                    let (now, want) = (q[i + 2].x - q[i].x, q[i + 2].t - q[i].t);
+                    now.min(want) / now.max(want) > 0.8
+                })
+            };
+            if reduce {
+                self.hide = 0.;
+            } else if !self.wait && fits(&self.a) && fits(&self.b) {
+                self.hide = (self.hide - dt / SWAP_IN).max(0.);
+            }
+            self.fresh = self.hide > 0. || !(near || reduce);
+        }
+        if near && !self.fresh {
+            self.turning = false;
+        }
+        opening && self.fresh
+    }
+    /// 옛 내용이 사라지는 중이라 새 항목을 아직 그리면 안 된다.
+    pub fn swapping(&self) -> bool {
+        self.swap
+    }
+    /// 새 내용이 다 가려져 있어 여러 틀에 나눠 그려도 되는 때.
+    pub fn hidden(&self) -> bool {
+        self.fresh && self.hide >= 1.
+    }
+    /// 새 내용의 그림을 다 그렸다.
+    pub fn painted(&mut self) {
+        self.wait = false;
+    }
+    /// 다른 변으로 넘어가는 중.
+    pub fn turning(&self) -> bool {
+        self.turning
     }
     pub fn item_pos(&self, key: &str) -> Option<(f64, f64)> {
         self.items.get(key).map(|q| (q.0.x, q.1.x))
@@ -296,7 +370,8 @@ impl Motion {
         let f = |q: &[Spring; 4], r: Rect| {
             ((q[2].x - q[0].x) / (r[2] - r[0])).min((q[3].x - q[1].x) / (r[3] - r[1]))
         };
-        if self.slid && visible {
+        let shown = 1. - self.hide;
+        shown * if self.slid && visible {
             1.
         } else {
             clamp(
@@ -326,7 +401,8 @@ impl Motion {
         let jig = if reduce {
             0.
         } else {
-            ctx.cfg.bounce / 55. * 0.02
+            // 넘어갈 때는 훨씬 빠르게 움직이므로 출렁임을 줄인다.
+            ctx.cfg.bounce / 55. * if self.turning { 0.006 } else { 0.02 }
         };
         let ba = self.a.map(|q| clamp(q.v * jig, -20., 20.));
         let bb = self.b.map(|q| clamp(q.v * jig, -20., 20.));

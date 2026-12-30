@@ -40,6 +40,8 @@ const DONE_HOLD: f64 = 4.0;
 const EDIT_HOLD: f64 = 6.0;
 /// 이만큼(초) 꾹 누르면 배치를 고친다. 그 전에 이만큼(pt) 움직이면 누르지 않은 것으로 본다.
 const PRESS_HOLD: f64 = 0.45;
+/// 다른 변으로 넘어가는 동안 한 틀에 항목을 그리는 시간(초).
+const PAINT_SLICE: f64 = 0.004;
 const PRESS_SLOP: f64 = 8.0;
 
 /// 상자의 항목을 누르고 있는 중. 떼면 원래 할 일을, 꾹 누르면 고치기를 한다.
@@ -67,6 +69,9 @@ struct Slime {
     win: SlimeWindow,
     tracker: Tracker,
     motion: Motion,
+    /// Dock과 메뉴바 뒤에 둘지: 바라는 값과 지금 창의 값.
+    want_under: (bool, bool),
+    under: (bool, bool),
     ticker: Option<Ticker>,
     displays: Vec<DisplayInfo>,
     /// 상자가 있는(또는 마지막으로 있던) 화면.
@@ -136,7 +141,7 @@ pub fn init(app: &AppHandle) {
     let none = um_core::slime::config::Grid { c: 0, r: 0, w: vec![] };
     SLIME.with(|s| {
         *s.borrow_mut() = Some(Slime {
-            app: app.clone(), win, tracker: Tracker::default(), motion: Motion::default(), ticker: None, displays: display::displays(), display: None,
+            app: app.clone(), win, tracker: Tracker::default(), motion: Motion::default(), want_under: (false, false), under: (false, false), ticker: None, displays: display::displays(), display: None,
             env: Env::default(), cfg: SlimeConfig::default(), layouts: Layouts { h: none.clone(), v: none.clone(), c: none }, detail_rows: vec![],
             data: None, fill: Default::default(), revision: 0, shown: (Phase::Closed, None), painted: HashMap::new(), hover: None,
             scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, strip: None,
@@ -664,7 +669,7 @@ impl Slime {
                     && self.cfg.dock_way == DockWay::Behind && !self.cfg.floats();
                 // 눌러서 여는 버튼은 Dock과 메뉴바보다 위에 둔다. 아래에 두면 그 자리의 Dock 앱이나 메뉴도 함께 눌린다.
                 let tap = phase == Phase::Peek && self.cfg.open == Open::Click;
-                self.win.set_under(behind && !tap, self.cfg.menu_way == MenuWay::Behind && !self.cfg.floats() && l.p.top() && !tap);
+                self.want_under = (behind && !tap, self.cfg.menu_way == MenuWay::Behind && !self.cfg.floats() && l.p.top() && !tap);
             }
             if self.shown.0 == Phase::Closed && phase != Phase::Closed { self.win.show(); }
             let menu = self.under_menu();
@@ -672,6 +677,10 @@ impl Slime {
             // 메뉴 글자 뒤에 놓일 때와 아닐 때 색이 다를 수 있다. 가라앉는 동안에는 그대로 둔다.
             if phase != Phase::Closed && menu != self.under_menu() { self.painted.clear(); self.apply_look(); }
         }
+        // 다른 변으로 넘어가는 동안에는 뒤에 있던 상자를 그대로 둔다. 바로 올리면 아직 Dock에 걸친 상자가 앞으로 튀어나온다.
+        let hold = self.motion.turning();
+        let under = (self.want_under.0 || hold && self.under.0, self.want_under.1 || hold && self.under.1);
+        if under != self.under { self.under = under; self.win.set_under(under.0, under.1); }
         self.sync_close_keys();
         let catch = (self.shown.0 == Phase::Peek && on).then_some(cursor).flatten();
         self.win.set_catch(catch.map(|(x, y)| [x - 6.0, y - 6.0, x + 6.0, y + 6.0]));
@@ -756,13 +765,17 @@ impl Slime {
 
     /// 모습이 바뀐 항목만 다시 그린다.
     fn paint_items(&mut self) {
+        if self.motion.swapping() { return; }
         let (Some(l), Some(scale)) = (self.shown.1.clone(), self.display.as_ref().map(|d| d.scale)) else { return };
         if self.painted.get("").is_none_or(|r| *r != self.revision.to_string()) {
             self.painted.clear();
             self.painted.insert(String::new(), self.revision.to_string());
             self.apply_look();
         }
+        // 한 틀에 몰아 그리면 넘어가는 움직임이 끊긴다.
+        let (start, spread) = (now(), self.motion.hidden());
         for i in &l.items {
+            if spread && now() - start > PAINT_SLICE { return; }
             let key = i.key();
             let hover = self.hover.as_ref().filter(|h| h.key == key);
             let dragging = self.drag.as_ref().is_some_and(|d| d.key == key);
@@ -775,6 +788,7 @@ impl Slime {
             self.win.set_z(&key, if dragging { 2.0 } else { 0.0 });
             self.painted.insert(key, sig);
         }
+        self.motion.painted();
         let drop = self.drag.as_ref().and_then(|d| d.drop);
         if let Some((_, _, w, h, ok)) = drop {
             let sig = format!("{w}x{h}{ok}{}", l.s);
@@ -835,11 +849,7 @@ impl Slime {
         let done = self.done_at(l);
         outline.extend(done.map(pill));
         let rim = if self.cfg.mat == Material::Glass { motion::rim(&outline, ctx.work()) } else { vec![] };
-        let keys: Vec<(String, f64, f64)> = l.items.iter().filter_map(|i| {
-            let k = i.key();
-            self.motion.item_pos(&k).map(|(x, y)| (k, x, y))
-        }).collect();
-        let mut items: Vec<(&str, f64, f64)> = keys.iter().map(|(k, x, y)| (k.as_str(), *x, *y)).collect();
+        let mut items: Vec<(&str, f64, f64)> = self.motion.items.iter().map(|(k, q)| (k.as_str(), q.0.x, q.1.x)).collect();
         items.extend(self.drag.as_ref().and_then(|d| d.drop).map(|d| (DROP, d.0, d.1)));
         items.extend(self.close_at(l).map(|(x, y)| (CLOSE, x, y)));
         items.extend(done.map(|r| (DONE, r[0], r[1])));
