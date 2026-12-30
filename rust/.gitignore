@@ -6,3 +6,5 @@ node_modules/
 /target-spikes
 /tools/winid
 /tools/swift-ref/screens/
+!/crates/um-app/widgets/UsageMeterWidgets.xcodeproj/
+xcuserdata/
