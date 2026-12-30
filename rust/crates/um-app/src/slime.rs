@@ -474,7 +474,7 @@ fn env_of(d: &DisplayInfo, cfg: &SlimeConfig, hot: [bool; 4]) -> Env {
         TaskbarSide::Right => (Place::R, [w - t.thickness, 0.0, w, h]),
         TaskbarSide::Top => return None,
     }));
-    Env { w, h, menu_h: d.menu_h + bar(TaskbarSide::Top), task_h, windows, dock, notch: d.notch.map(|n| (n.width, n.height)), island: false, hot }
+    Env { w, h, menu_h: d.menu_h + bar(TaskbarSide::Top), task_h, windows, dock, notch: d.notch.map(|n| (n.width, n.height)), island: false, hot, off: [false; 8] }
 }
 
 /// 다른 화면과 맞닿은 변인지. 마우스가 멈추지 않는 변에서는 상자를 열지 않는다.
@@ -484,6 +484,35 @@ fn shared_edge(ds: &[DisplayInfo], d: &DisplayInfo, x: f64, y: f64) -> bool {
         let (gx, gy) = d.to_global(bx, by);
         ds.iter().any(|o| o.id != d.id && o.to_local(gx, gy).is_some())
     })
+}
+
+/// 창 목록과 같은 좌표의 화면 자리(x, y, 폭, 높이).
+pub fn screen_rect(ds: &[DisplayInfo], d: &DisplayInfo) -> [f64; 4] {
+    let primary = ds.first().map_or(d.height_pt, |p| p.height_pt);
+    let (x, y) = d.to_global(0.0, 0.0);
+    if cfg!(windows) { return [x, y, d.width_pt * d.scale, d.height_pt * d.scale]; }
+    [x, primary - y, d.width_pt, d.height_pt]
+}
+
+/// 다른 화면과 이어져 마우스가 멈추지 않는 자리. 일부만 이어진 변은 나머지에서 열리므로 넣지 않는다.
+pub fn joined(ds: &[DisplayInfo], d: &DisplayInfo, corner: f64) -> Vec<Place> {
+    let (w, h, c) = (d.width_pt, d.height_pt, corner);
+    let all = |from: (f64, f64), to: (f64, f64)| (1..20).all(|i| {
+        let t = i as f64 / 20.0;
+        shared_edge(ds, d, from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t)
+    });
+    let (r, b) = (w - 0.5, h - 0.5);
+    Place::EDGES.into_iter().filter(|p| match p {
+        Place::T => all((c, 0.0), (w - c, 0.0)),
+        Place::B => all((c, b), (w - c, b)),
+        Place::L => all((0.0, c), (0.0, h - c)),
+        Place::R => all((r, c), (r, h - c)),
+        _ => {
+            let (x, y) = (if p.right() { r } else { 0.0 }, if p.bottom() { b } else { 0.0 });
+            let (ix, iy) = (if p.right() { w - c } else { c }, if p.bottom() { h - c } else { c });
+            all((x, y), (ix, y)) && all((x, y), (x, iy))
+        }
+    }).collect()
 }
 
 impl Slime {
@@ -503,9 +532,15 @@ impl Slime {
             .find_map(|(dx, dy)| self.displays.iter().find_map(|d| d.to_local(x + dx, y + dy).map(|(lx, ly)| (d, lx, ly))))
     }
 
+    /// 이 화면에서 마우스로 열지 않기로 한 자리.
+    fn off_at(&self, d: &DisplayInfo) -> [bool; 8] {
+        self.cfg.off_at(&d.id, &self.displays.iter().map(|d| (d.id.as_str(), d.is_primary)).collect::<Vec<_>>())
+    }
+
     fn at_edge(&self, x: f64, y: f64) -> bool {
         self.screen_of(x, y).is_some_and(|(d, lx, ly)| {
             (lx < EDGE || ly < EDGE || d.width_pt - lx < EDGE || d.height_pt - ly < EDGE) && !shared_edge(&self.displays, d, lx, ly)
+                && self.off_at(d) != [true; 8]
         })
     }
 
@@ -516,7 +551,7 @@ impl Slime {
         let data = crate::slime_data::build(&self.app, st, &self.views);
         self.detail_rows = data.ais.iter().map(|a| a.items.len()).collect();
         self.layouts = edit::snug(crate::slime_edit::current(st));
-        if let Some(d) = &self.display { self.env = env_of(d, &self.cfg, hot_corners(st)); }
+        if let Some(d) = &self.display { self.env = Env { off: self.off_at(d), ..env_of(d, &self.cfg, hot_corners(st)) }; }
         self.data = Some(data);
         self.tracker.base = self.cfg.open_view.into();
         // 닫혀 있을 때만 바꾼다. 열린 상자의 화면과 편집 중인 배치는 그대로 둔다.
@@ -528,7 +563,7 @@ impl Slime {
     fn wake(&mut self, st: &AppState, x: f64, y: f64) -> bool {
         let Some((d, _, _)) = self.screen_of(x, y) else { return false };
         let d = d.clone();
-        if !st.slime.box_on() || st.disabled_displays.contains(&d.id) { return false; }
+        if !st.slime.box_on() { return false; }
         self.scene = scene::scene(self.global_rect(&d));
         self.scene_at = now();
         if st.slime.full && self.scene.full_screen && !self.held() { return false; }
@@ -597,12 +632,7 @@ impl Slime {
     }
 
     /// 창 목록과 같은 좌표(주 화면 왼쪽 위 원점. 맥은 pt, Windows는 물리 픽셀).
-    fn global_rect(&self, d: &DisplayInfo) -> [f64; 4] {
-        let primary = self.displays.first().map_or(d.height_pt, |p| p.height_pt);
-        let (x, y) = d.to_global(0.0, 0.0);
-        if cfg!(windows) { return [x, y, d.width_pt * d.scale, d.height_pt * d.scale]; }
-        [x, primary - y, d.width_pt, d.height_pt]
-    }
+    fn global_rect(&self, d: &DisplayInfo) -> [f64; 4] { screen_rect(&self.displays, d) }
 
     /// 한 틀.
     fn tick(&mut self, t: f64) {
@@ -1192,6 +1222,22 @@ fn on_box(l: &Layout, x: f64, y: f64) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn 이어진_변은_고를_수_없다() {
+        let at = |id: &str, x, y, w, h| { let mut d = DisplayInfo::for_test((x, y), w, h, 1.0); d.id = id.into(); d };
+        // 같은 높이의 두 화면이 나란히 있다.
+        let ds = [at("a", 0.0, 0.0, 1600.0, 1000.0), at("b", 1600.0, 0.0, 1600.0, 1000.0)];
+        assert_eq!(joined(&ds, &ds[0], 220.0), [Place::R]);
+        assert_eq!(joined(&ds, &ds[1], 220.0), [Place::L]);
+        // 어긋나게 붙으면 이어지지 않은 나머지에서 열 수 있다.
+        let ds = [at("a", 0.0, 0.0, 1600.0, 1000.0), at("b", 1600.0, 500.0, 1600.0, 1000.0)];
+        assert!(joined(&ds, &ds[0], 220.0).is_empty());
+        assert!(joined(&ds[..1], &ds[0], 220.0).is_empty());
+        // 가운데 화면은 양쪽이 모두 이어진다.
+        let ds = [at("a", 0.0, 0.0, 1600.0, 1000.0), at("b", -1600.0, 0.0, 1600.0, 1000.0), at("c", 1600.0, 0.0, 1600.0, 1000.0)];
+        assert_eq!(joined(&ds, &ds[0], 220.0), [Place::L, Place::R]);
+    }
 
     #[test]
     fn 이름표는_화면_안에서_단추를_가리지_않는다() {

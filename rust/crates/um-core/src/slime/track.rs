@@ -467,7 +467,8 @@ impl Tracker {
                         break;
                     }
                 }
-                z
+                // 이 화면의 자리를 모두 껐어도 단축키로는 열린다.
+                z.or_else(|| c.aim(ctx.cfg.hot_place, false))
             }
         };
         if let Some(t) = &mut z {

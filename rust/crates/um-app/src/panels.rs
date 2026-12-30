@@ -329,7 +329,7 @@ fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>
     let rows: Vec<usize> = data.ais.iter().map(|a| a.items.len()).collect();
     let layouts = crate::slime_edit::current(st);
     let mut view = View::from(cfg.card_view);
-    let env = Env { w: 0.0, h: 0.0, menu_h: 0.0, task_h: 0.0, windows: false, dock: None, notch: None, island: false, hot: [false; 4] };
+    let env = Env { w: 0.0, h: 0.0, menu_h: 0.0, task_h: 0.0, windows: false, dock: None, notch: None, island: false, hot: [false; 4], off: [false; 8] };
     let ctx = Ctx { env: &env, cfg, layouts: &layouts, view, detail_rows: &rows };
     let (mut w, mut h, mut items) = ctx.card();
     // 넓은 배치를 그대로 넣으면 메뉴 전체가 넓어진다.

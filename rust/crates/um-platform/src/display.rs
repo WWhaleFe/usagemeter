@@ -131,8 +131,9 @@ impl DisplayInfo {
         ((w * self.scale).round().max(1.0) as u32, (h * self.scale).round().max(1.0) as u32)
     }
 
-    #[cfg(test)]
-    pub(crate) fn for_test(origin: (f64, f64), w: f64, h: f64, scale: f64) -> Self {
+    /// 시험용 화면.
+    #[cfg(debug_assertions)]
+    pub fn for_test(origin: (f64, f64), w: f64, h: f64, scale: f64) -> Self {
         Self { id: "t".into(), name: "t".into(), legacy_id: None, model_key: None, width_pt: w, height_pt: h, menu_h: 0.0, scale, is_builtin: false, is_primary: true, notch: None, taskbar: None, origin }
     }
 }
@@ -157,7 +158,18 @@ pub fn stable_id(path: &str) -> Option<String> {
 
 /// 연결된 화면 목록(첫 항목 = 주 화면). macOS는 메인 스레드에서만.
 pub fn displays() -> Vec<DisplayInfo> {
-    imp::displays()
+    #[allow(unused_mut)]
+    let mut out = imp::displays();
+    // 개발용: 화면이 하나인 기기에서 여러 화면을 흉내 낸다. UM_DISPLAYS="x,y,폭,높이;..."(OS 좌표).
+    #[cfg(debug_assertions)]
+    if let Ok(t) = std::env::var("UM_DISPLAYS") && let Some(first) = out.first().cloned() {
+        for (i, s) in t.split(';').enumerate() {
+            let v: Vec<f64> = s.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+            let [x, y, w, h] = v[..] else { continue };
+            out.push(DisplayInfo { id: format!("TEST-{i}"), name: String::new(), width_pt: w, height_pt: h, is_primary: false, notch: None, origin: (x, y), ..first.clone() });
+        }
+    }
+    out
 }
 
 #[cfg(target_os = "macos")]

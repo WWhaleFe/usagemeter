@@ -27,6 +27,7 @@ fn env(c: &Value) -> Env {
         notch: (os == "notch").then_some((186., 32.)),
         island: os == "island",
         hot: [false; 4],
+        off: [false; 8],
         dock: c.get("dock").map(|r| {
             let p = match c["ds"].as_str().unwrap() {
                 "bottom" => Place::B,
@@ -52,6 +53,8 @@ fn target(c: &Value) -> Target {
 fn config(c: &Value) -> SlimeConfig {
     let mut cfg: SlimeConfig = serde_json::from_value(c["cfg"].clone()).unwrap();
     cfg.header &= target(c).p.kind() != Kind::V;
+    // 시안에서는 끈 꼭짓점에서 옆 변의 상자가 열렸다.
+    cfg.corner_quiet = false;
     cfg
 }
 fn no_name(no: No) -> &'static str {
@@ -827,6 +830,28 @@ fn 드래그와_고정_위치의_감지_범위() {
         assert!(c.zone_at(756., 1., false).is_some());
         assert!(c.zone_at(10., 1., false).is_none());
     });
+}
+
+#[test]
+fn 끈_자리와_끈_꼭짓점에서는_열지_않는다() {
+    let layouts = Layouts::base(&["claude".to_string()]);
+    let at = |cfg: &SlimeConfig, off, x, y| {
+        let env = Env { off, ..screen() };
+        let c = Ctx { env: &env, cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2] };
+        c.zone_at(x, y, false).map(|t| t.p)
+    };
+    let (w, h) = (screen().w, screen().h);
+    let mut off = [false; 8];
+    off[Place::Tr as usize] = true;
+    off[Place::L as usize] = true;
+    let mut cfg = SlimeConfig::default();
+    assert_eq!(at(&cfg, off, w - 1.0, h / 2.0), Some(Place::R));
+    assert_eq!(at(&cfg, off, 1.0, h / 2.0), None);
+    assert_eq!(at(&cfg, off, 1.0, 1.0), Some(Place::Tl));
+    assert_eq!(at(&cfg, off, w - 1.0, 1.0), None);
+    // 비워 두지 않으면 옆 변의 상자가 대신 열린다.
+    cfg.corner_quiet = false;
+    assert_eq!(at(&cfg, off, w - 1.0, 1.0), Some(Place::T));
 }
 
 #[test]

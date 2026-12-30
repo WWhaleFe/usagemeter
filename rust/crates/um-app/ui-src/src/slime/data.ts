@@ -130,6 +130,7 @@ export const pageData: PageData[] = [
       {"type":"seg","key":"posMode","label":"sl.034","help":"sl.052","options":[["cursor","sl.053"],["fixed","sl.054"]]},
       {"type":"rng","key":"pos","label":"sl.055","help":"sl.035","options":[5,95,1,"%"],"condition":8},
       {"type":"rng","key":"corner","label":"sl.056","help":"sl.057","options":[80,400,10,"pt"]},
+      {"type":"sw","key":"cornerQuiet","label":"sl.quiet","help":"sl.quietNote","condition":39},
       {"type":"sw","key":"hotAway","label":"sl.hotAway","help":"sl.hotAwayNote","condition":33}
     ]},
     {"title":"sl.058","rows":[
@@ -193,4 +194,5 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>)=>s.boxForm==='float',
 (s: Record<string, any>)=>s.open==='click',
 (s: Record<string, any>)=>s.open==='click'&&(s.tapShape==='long'||s.tapShape==='round'),
-(s: Record<string, any>)=>s.open==='click'&&s.tapForm==='float'];
+(s: Record<string, any>)=>s.open==='click'&&s.tapForm==='float',
+(s: Record<string, any>)=>['tl','tr','bl','br'].some(p => !s.places.includes(p) || Object.values(s.placeOff as Record<string, string[]>).some(o => o.includes(p)))];

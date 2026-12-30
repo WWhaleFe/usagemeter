@@ -2,6 +2,7 @@
   import { ui, t } from '../lib/api.svelte';
   import Row from '../components/Row.svelte';
   import Cards from './Cards.svelte';
+  import Screens from './Screens.svelte';
   import { choices } from './choices';
   import { labels } from './labels';
   import { examples, ring, ringPlan, type Config } from './art';
@@ -9,8 +10,6 @@
   import { preview } from './session.svelte';
   let { kind, config, change }: { kind: string; config: Config; change: (patch: Config, delayed?: boolean) => void } = $props();
   const text = (s: string) => t(labels[s]);
-  const places = ['t','b','l','r','tl','tr','bl','br'];
-  const names = ['위','아래','왼쪽','오른쪽','왼쪽 위','오른쪽 위','왼쪽 아래','오른쪽 아래'];
   const swatches = ['#ffffff','#4ab4b7','#4a82e8','#409332','#f4b854','#ee6c75','#dab2f4'];
   const cornerChoices = [
     { value: 'bend', name: labels['ㄱ자로 꺾기'], desc: labels['가로와 세로에 함께 걸치고, 마우스를 따라 꺾이는 곳이 바뀝니다'], path: 'M0 0H122Q114 0 114 8V22Q114 30 106 30H38Q30 30 30 38V64Q30 72 22 72H8Q0 72 0 80Z', points: [[15,15],[39,15],[63,15],[87,15],[15,39],[15,58]] },
@@ -41,21 +40,9 @@
     const name = ({ long: 'sl.tapLong', round: 'sl.tapRound', thin: 'sl.tapThin', arrow: 'sl.tapArrow' } as Record<string, string>)[value];
     return { value, name, desc: name + 'Note', art: `<svg width="160" height="80" viewBox="-80 0 160 80">${body}${mark}</svg>` };
   }));
-  function togglePlace(place: string) {
-    const on = config.places.includes(place);
-    if (on && config.places.length === 1) return;
-    const next = on ? config.places.filter((p: string) => p !== place) : [...config.places, place];
-    if (!on) preview.place = place;
-    else if (preview.place === place) preview.place = next[next.length - 1];
-    change({ places: next });
-  }
 </script>
 {#if kind === 'map'}
-  <div class="map" role="group" aria-label={text('상자')} data-label={text('배치')}>
-    {#each places as p, i}
-      <button class={p} class:corner={p.length > 1} aria-label={text(names[i])} aria-pressed={config.places.includes(p)} aria-disabled={config.places.includes(p) && config.places.length === 1} onclick={() => togglePlace(p)}>{text(names[i])}</button>
-    {/each}
-  </div>
+  <Screens {config} {change} />
 {:else if kind === 'cornerPs'}
   <Cards items={cornerChoices} value={config.cshape} columns={2} onchange={(v) => { preview.place = 'tr'; change({ cshape: v }); }} />
 {:else if kind === 'formPs'}
@@ -96,22 +83,6 @@
   </div>
 {/if}
 <style>
-  .map { position: relative; height: 216px; margin: 12px 0; border-radius: 12px; background: var(--seg); }
-  .map button { position: absolute; border: 0; background: transparent; padding: 0; color: var(--muted); font-size: 12px; font-weight: 500; }
-  .map button::before { content: ''; position: absolute; background: var(--off); border-radius: 4px; }
-  .map button[aria-pressed=true] { color: var(--ink); font-weight: 600; }
-  .map button[aria-pressed=true]::before { background: var(--ink); }
-  .map .t,.map .b { left: 50%; width: 160px; height: 56px; margin-left: -80px; }
-  .map .t { top: 0; padding-top: 20px; }.map .b { bottom: 0; padding-bottom: 20px; }
-  .map .t::before { inset: 0 0 auto; height: 16px; border-radius: 0 0 8px 8px; }.map .b::before { inset: auto 0 0; height: 16px; border-radius: 8px 8px 0 0; }
-  .map .l,.map .r { top: 50%; height: 80px; width: 88px; margin-top: -40px; }
-  .map .l { left: 0; }.map .r { right: 0; }
-  .map .l::before { inset: 0 auto 0 0; width: 16px; border-radius: 0 8px 8px 0; }.map .r::before { inset: 0 0 0 auto; width: 16px; border-radius: 8px 0 0 8px; }
-  .map .corner { width: 104px; height: 48px; }.map .corner::before { width: 32px; height: 24px; }
-  .map .tl,.map .bl { left: 0; padding-left: 36px; }.map .tr,.map .br { right: 0; padding-right: 36px; }
-  .map .tl,.map .tr { top: 0; }.map .bl,.map .br { bottom: 0; }
-  .map .tl::before { left: 0; top: 0; border-radius: 0 0 8px; }.map .tr::before { right: 0; top: 0; border-radius: 0 0 0 8px; }
-  .map .bl::before { left: 0; bottom: 0; border-radius: 0 8px 0 0; }.map .br::before { right: 0; bottom: 0; border-radius: 8px 0 0; }
   button:focus-visible,input:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
   .swatches { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
   .swatches button { width: 24px; height: 24px; min-height: 24px; border-radius: 12px; border: 1px solid var(--line); padding: 0; }

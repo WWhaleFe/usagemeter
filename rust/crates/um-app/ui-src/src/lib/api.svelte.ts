@@ -110,7 +110,7 @@ export interface UiState {
   platform: 'mac' | 'win'; store: boolean; version: string; lang: 'ko' | 'en' | 'ja';
   strings: Record<string, string>;
   main: Snapshot; border: Snapshot; editing: string | null;
-  displays: { id: string; name: string; primary: boolean; builtin: boolean; enabled: boolean; main: boolean; notch: { width: number; height: number } | null }[];
+  displays: { id: string; name: string; primary: boolean; builtin: boolean; enabled: boolean; main: boolean; notch: { width: number; height: number } | null; rect: [number, number, number, number]; joined: SlimePlace[] }[];
   providers: Provider[];
   presets: { id: string; name: string }[]; maxPresets: number; hasDefault: boolean;
   refreshPresets: number[]; effectiveRefresh: number;

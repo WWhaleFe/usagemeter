@@ -105,6 +105,10 @@ impl AppState {
             st.disabled_displays = st.disabled_displays.into_iter().map(|id| file_id(&id)).collect();
             st.display_widths = st.display_widths.into_iter().map(|(id, w)| (file_id(&id), w)).collect();
         }
+        // 3.0에서는 선을 끈 화면에서 상자도 열리지 않았다. 이제 따로 고르므로 한 번만 옮긴다.
+        if std::fs::read_to_string(dir.join("slime.json")).is_ok_and(|t| !t.contains("\"placeOff\"")) {
+            st.slime.place_off = st.disabled_displays.iter().map(|id| (id.clone(), um_core::slime::config::Place::EDGES.to_vec())).collect();
+        }
         st.main.apply_platform_rules(cfg!(windows));
         for s in st.displays.values_mut() {
             s.apply_platform_rules(cfg!(windows));
@@ -309,6 +313,7 @@ impl AppState {
             let _ = std::fs::remove_file(self.dir.join("displays").join(format!("{}.json", um_platform::display::file_id(old))));
         }
         for d in &mut self.disabled_displays { if d == old { *d = new.to_string(); } }
+        self.slime.rename_screen(old, new);
         if let Some(w) = self.display_widths.remove(old) { self.display_widths.insert(new.to_string(), w); }
         if let Some(m) = self.display_models.remove(old) { self.display_models.insert(new.to_string(), m); }
     }
@@ -492,12 +497,14 @@ mod tests {
         let side = Settings { thickness: 9.0, ..Settings::default() };
         st.displays.insert("DISPLAY2".into(), side.clone());
         st.disabled_displays.push("DISPLAY2".into());
+        st.slime.screen_ids.push("DISPLAY2".into());
         // 이전 버전 id(GDI 이름)에서 새 장치 경로 id로.
         st.adopt_known_displays(&[("A#1", Some("DISPLAY1"), Some("DEL-0001")), ("B#2", Some("DISPLAY2"), Some("DEL-0002"))]);
         assert_eq!(st.main_display_id.as_deref(), Some("A#1"));
         assert_eq!(st.displays.get("B#2").map(|s| s.thickness), Some(9.0));
         assert!(!st.displays.contains_key("DISPLAY2"));
         assert_eq!(st.disabled_displays, vec!["B#2".to_string()]);
+        assert_eq!(st.slime.screen_ids, st.disabled_displays);
         st.display_models.insert("B#2".into(), "DEL-0002".into());
         // 같은 모니터를 다른 단자에 꽂아 id가 바뀌어도 모델 키로 이어받는다.
         st.adopt_known_displays(&[("A#1", None, Some("DEL-0001")), ("B#9", Some("DISPLAY7"), Some("DEL-0002"))]);

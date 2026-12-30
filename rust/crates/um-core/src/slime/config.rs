@@ -54,6 +54,8 @@ choice!(/// 여는 방법.
 choice!(/// 닫는 방법: 벗어나면, 눌러야.
     CloseBy { Leave, Press });
 choice!(PosMode { Cursor, Fixed });
+choice!(/// 마우스를 댔을 때 상자를 여는 화면: 모두, 주 화면만, 고른 화면만.
+    Screens { All, Main, Pick });
 choice!(/// 메뉴바 아이콘을 누르면 할 일: 빠른 설정 메뉴, 글자 정보 카드, 솟는 상자.
     TrayDo { Menu, Card, Box });
 choice!(/// 꼭짓점 모양: ㄱ자, 사각형.
@@ -199,8 +201,16 @@ pub struct SlimeConfig {
     pub drag_off: bool,
     pub menu_away: bool,
 
+    pub screens: Screens,
+    /// `Screens::Pick`에서 고른 화면 id.
+    pub screen_ids: Vec<String>,
+    /// 화면마다 따로 끈 자리(화면 id → 자리). `places`에서 이만큼 뺀다.
+    pub place_off: BTreeMap<String, Vec<Place>>,
+
     /// 꼭짓점으로 치는 거리(pt).
     pub corner: f64,
+    /// 끈 꼭짓점 근처(`corner` 안)에서는 옆 변의 상자도 열지 않는다.
+    pub corner_quiet: bool,
     pub cshape: CornerShape,
     /// macOS 핫코너가 설정된 꼭짓점에서는 상자도 정보 창도 띄우지 않는다.
     pub hot_away: bool,
@@ -307,7 +317,8 @@ impl Default for SlimeConfig {
             delay: 120, close_delay: 2000, glide: true, pos_mode: PosMode::Cursor, pos: 50.0,
             hot_on: true, hotkey: Hotkey::Ctrl, hot_at: HotAt::Fixed, hot_place: Place::R, hot_pos: 50.0, esc_on: true, del_on: true,
             full: true, drag_off: true, menu_away: true,
-            corner: 220.0, cshape: CornerShape::Bend, hot_away: true, notch: Avoid::Side, notch_gap: 8.0, dock_way: DockWay::Behind, menu_way: MenuWay::Cover,
+            screens: Screens::All, screen_ids: vec![], place_off: BTreeMap::new(),
+            corner: 220.0, corner_quiet: true, cshape: CornerShape::Bend, hot_away: true, notch: Avoid::Side, notch_gap: 8.0, dock_way: DockWay::Behind, menu_way: MenuWay::Cover,
             isl: IslandWay::Swallow, isl_edge: IslandEdge::Attach, isl_w: 128.0, isl_h: 22.0,
             box_form: BoxForm::Slime, float_gap: 12.0, open_view: CardView::Glance,
             mat: Material::Solid, tone: Tone::Auto, clear: 0.0, blur: true, glow: 40.0, glow_w: 9.0, fit_r: true, radius: 28.0, flare: 20.0, bounce: 55.0, header: true,
@@ -334,6 +345,24 @@ impl SlimeConfig {
             Kind::V if !self.v_turn => Kind::H,
             k => k,
         }
+    }
+    /// 이 화면에서 마우스로 열지 않는 자리(`Place` 차례). `all`은 연결된 화면의 (id, 주 화면인지).
+    pub fn off_at(&self, id: &str, all: &[(&str, bool)]) -> [bool; 8] {
+        let main = || all.iter().any(|d| d.0 == id && d.1);
+        let used = match self.screens {
+            Screens::All => true,
+            Screens::Main => main(),
+            // 고른 화면이 하나도 연결되어 있지 않으면 주 화면에서 연다.
+            Screens::Pick if all.iter().any(|d| self.screen_ids.iter().any(|s| s == d.0)) => self.screen_ids.iter().any(|s| s == id),
+            Screens::Pick => main(),
+        };
+        let off = self.place_off.get(id);
+        Place::EDGES.map(|p| !used || !self.places.contains(&p) || off.is_some_and(|o| o.contains(&p)))
+    }
+    /// 화면 id가 바뀌었다(다른 단자에 꽂음).
+    pub fn rename_screen(&mut self, old: &str, new: &str) {
+        for s in &mut self.screen_ids { if s == old { *s = new.to_string(); } }
+        if let Some(o) = self.place_off.remove(old) { self.place_off.insert(new.to_string(), o); }
     }
     pub fn line_on(&self) -> bool { self.mode != Mode::Box }
 
@@ -369,6 +398,7 @@ impl SlimeConfig {
             set.colors.retain(|k, _| COLOR_KEYS.contains(&k.as_str()));
         }
         self.places.retain(|p| *p != Place::M);
+        self.place_off.retain(|_, o| !o.is_empty());
     }
 }
 
@@ -382,6 +412,25 @@ mod tests {
         assert_eq!(c.ring_size, RingSize::Xs);
         assert_eq!(c.places, vec![Place::T, Place::Br]);
         assert_eq!(c.delay, 120);
+    }
+
+    #[test]
+    fn 화면마다_여는_자리를_고른다() {
+        let all = [("a", true), ("b", false)];
+        let on = |c: &SlimeConfig, id: &str| Place::EDGES.into_iter().zip(c.off_at(id, &all)).filter(|x| !x.1).map(|x| x.0).collect::<Vec<_>>();
+        let mut c = SlimeConfig { places: vec![Place::T, Place::Br], ..Default::default() };
+        assert_eq!((on(&c, "a"), on(&c, "b")), (c.places.clone(), c.places.clone()));
+        c.place_off.insert("b".into(), vec![Place::Br]);
+        assert_eq!((on(&c, "a"), on(&c, "b")), (c.places.clone(), vec![Place::T]));
+        c.screens = Screens::Main;
+        assert_eq!((on(&c, "a").len(), on(&c, "b").len()), (2, 0));
+        c.screens = Screens::Pick;
+        c.screen_ids = vec!["b".into()];
+        assert_eq!((on(&c, "a").len(), on(&c, "b").len()), (0, 1));
+        // 고른 화면을 뽑으면 주 화면에서 연다.
+        c.rename_screen("b", "z");
+        assert!(c.place_off.contains_key("z"));
+        assert_eq!((on(&c, "a").len(), on(&c, "b").len()), (2, 0));
     }
 
     #[test]

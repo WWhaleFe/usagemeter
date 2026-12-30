@@ -93,6 +93,7 @@ fn state_value(app: AppHandle) -> Value {
                 "enabled": !st.disabled_displays.contains(&d.id),
                 "main": st.main_display_id.as_deref() == Some(d.id.as_str()) || (st.main_display_id.is_none() && d.is_primary),
                 "notch": d.notch.map(|n| json!({"width": n.width, "height": n.height})),
+                "rect": crate::slime::screen_rect(&ds, d), "joined": crate::slime::joined(&ds, d, st.slime.corner),
             })
         })
         .collect();

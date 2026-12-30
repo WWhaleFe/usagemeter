@@ -1090,9 +1090,9 @@
     "すべてのモニターの中央に番号と名前を3秒間表示し、リストのどの項目がどのモニターに対応しているかを示します。"
   ],
   "help.displayShow": [
-    "끄면 이 모니터에는 테두리 선, 솟는 상자, 정보 카드가 모두 나오지 않습니다. 모니터를 뺐다가 다시 연결해도 이 선택이 유지됩니다.",
-    "When off, border lines, the rising box and info cards do not appear on this monitor. The choice is kept even if the monitor is disconnected and reconnected.",
-    "オフにすると、このモニターには枠線、ボックス、情報カードがすべて表示されません。モニターを取り外して再接続してもこの選択は維持されます。"
+    "끄면 이 모니터에는 테두리 선과 정보 카드가 나오지 않습니다. 솟는 상자를 열 화면은 솟는 자리에서 따로 고릅니다. 모니터를 뺐다가 다시 연결해도 이 선택이 유지됩니다.",
+    "When off, border lines and info cards do not appear on this monitor. Screens for the rising box are chosen separately in Where it rises. The choice is kept even if the monitor is disconnected and reconnected.",
+    "オフにすると、このモニターには枠線と情報カードが表示されません。ボックスを開く画面は「上がる場所」で別に選びます。モニターを取り外して再接続してもこの選択は維持されます。"
   ],
   "help.copyToOthers": [
     "지금 편집 중인 모니터의 테두리 설정을 연결된 다른 모든 모니터에 그대로 덮어씁니다.",
@@ -4580,9 +4580,9 @@
     "上がる場所"
   ],
   "set.desc.place": [
-    "어느 가장자리와 꼭짓점에서 솟을지 고릅니다",
-    "Which edges and corners it rises from",
-    "どの端と角から上がるかを選びます"
+    "어느 화면의 어느 가장자리와 꼭짓점에서 솟을지 고릅니다",
+    "Which screens, edges and corners it rises from",
+    "どの画面のどの端と角から上がるかを選びます"
   ],
   "set.page.bars": [
     "메뉴바와 Dock",
@@ -5403,5 +5403,65 @@
     "넓은 배치는 메뉴 안에서 간단히 보기로 나옵니다",
     "Wide layouts appear as the simple view inside the menu",
     "広い配置はメニュー内ではシンプル表示になります"
+  ],
+  "sl.scr.title": [
+    "상자를 열 화면",
+    "Screens that open the box",
+    "ボックスを開く画面"
+  ],
+  "sl.scr.help": [
+    "마우스를 댔을 때 상자가 열릴 화면입니다. 단축키나 메뉴바 아이콘은 어느 화면에서나 됩니다",
+    "The screens where the box opens on hover. The shortcut and the menu bar icon work on every screen",
+    "マウスを当てたときにボックスが開く画面です。ショートカットとメニューバーのアイコンはどの画面でも使えます"
+  ],
+  "win.sl.scr.help": [
+    "마우스를 댔을 때 상자가 열릴 화면입니다. 단축키나 트레이 아이콘은 어느 화면에서나 됩니다",
+    "The screens where the box opens on hover. The shortcut and the tray icon work on every screen",
+    "マウスを当てたときにボックスが開く画面です。ショートカットとトレイアイコンはどの画面でも使えます"
+  ],
+  "sl.scr.all": [
+    "모든 화면",
+    "All screens",
+    "すべての画面"
+  ],
+  "sl.scr.main": [
+    "주 화면만",
+    "Main screen only",
+    "メイン画面のみ"
+  ],
+  "sl.scr.pick": [
+    "고른 화면만",
+    "Chosen screens",
+    "選んだ画面のみ"
+  ],
+  "sl.scr.note": [
+    "변과 꼭짓점을 눌러 켜고 끕니다. 화면끼리 이어진 곳에서는 열리지 않습니다",
+    "Click an edge or corner to turn it on or off. The box never opens where screens meet",
+    "辺と角を押してオン・オフします。画面同士がつながる場所では開きません"
+  ],
+  "sl.scr.pickNote": [
+    "화면 가운데를 눌러 쓸 화면을 고르고, 변과 꼭짓점을 눌러 켜고 끕니다. 화면끼리 이어진 곳에서는 열리지 않습니다",
+    "Click the middle of a screen to use it, and an edge or corner to turn it on or off. The box never opens where screens meet",
+    "画面の中央を押して使う画面を選び、辺と角を押してオン・オフします。画面同士がつながる場所では開きません"
+  ],
+  "sl.scr.allOn": [
+    "모두 켜기",
+    "Turn all on",
+    "すべてオン"
+  ],
+  "sl.scr.noCorner": [
+    "꼭짓점 모두 끄기",
+    "Turn off corners",
+    "角をすべてオフ"
+  ],
+  "sl.quiet": [
+    "끈 꼭짓점 근처는 비워 두기",
+    "Keep off corners clear",
+    "オフの角の近くは開かない"
+  ],
+  "sl.quietNote": [
+    "끄면 꼭짓점 근처에서 옆 변의 상자가 대신 열립니다",
+    "When off, the box of the next edge opens near the corner instead",
+    "オフにすると、角の近くでは隣の辺のボックスが代わりに開きます"
   ]
 }

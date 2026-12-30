@@ -9,7 +9,7 @@ import PageView from './PageView.svelte';
 import Layout from './Layout.svelte';
 import Desk from './Desk.svelte';
 const extra: Record<string,string[]> = {
-  place: [labels['ㄱ자로 꺾기'],labels['사각형']],
+  place: ['sl.scr.title','sl.scr.noCorner',labels['ㄱ자로 꺾기'],labels['사각형']],
   bars: [...choices.menu.map(x => x.name),...choices.dock.map(x => x.name)],
   shape: ['sl.formSlime','sl.formFloat'],
   open: ['sl.tapLong','sl.tapRound','sl.tapThin','sl.tapArrow'],

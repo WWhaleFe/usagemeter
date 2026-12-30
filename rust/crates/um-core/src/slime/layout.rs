@@ -44,6 +44,8 @@ pub struct Env {
     pub dock: Option<(Place, Rect)>,
     /// 노치의 폭과 높이(화면 위 가운데).
     pub notch: Option<(f64, f64)>,
+    /// 이 화면에서 마우스로 열지 않는 자리(`Place` 차례).
+    pub off: [bool; 8],
     /// 다이나믹 아일랜드가 있는 화면.
     pub island: bool,
     /// 비켜 갈 꼭짓점(왼쪽 위, 오른쪽 위, 왼쪽 아래, 오른쪽 아래). 핫코너 자리.
@@ -1409,7 +1411,11 @@ impl Ctx<'_> {
         {
             return None;
         }
-        let p = cn.filter(|p| self.cfg.places.contains(p)).unwrap_or(if t {
+        let on = |p: &Place| self.cfg.places.contains(p) && !self.env.off[*p as usize];
+        if self.cfg.corner_quiet && cn.is_some_and(|c| !on(&c)) {
+            return None;
+        }
+        let p = cn.filter(on).unwrap_or(if t {
             Place::T
         } else if b {
             Place::B
@@ -1418,7 +1424,7 @@ impl Ctx<'_> {
         } else {
             Place::R
         });
-        if !self.cfg.places.contains(&p) {
+        if !on(&p) {
             return None;
         }
         let g = Target {
