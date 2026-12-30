@@ -90,14 +90,17 @@ export const presets: Record<string, Preset[]> = {
     {"n":"sl.ai.safe","d":"sl.ai.safeNote","s":{"detailColor":"item","itemColors":["#56b4e9","#e69f00","#009e73","#cc79a7","#ffffff"]}}
   ],
   "box": [
-    {"n":"slime.sizeM","d":"sl.257","s":{"fitR":true,"mat":"solid","clear":0,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.258","d":"sl.259","s":{"fitR":false,"mat":"solid","clear":0,"blur":true,"radius":34,"flare":36,"bounce":90}},
-    {"n":"sl.260","d":"sl.261","s":{"fitR":false,"mat":"solid","clear":0,"blur":true,"radius":22,"flare":14,"bounce":0}},
-    {"n":"sl.262","d":"sl.263","s":{"fitR":false,"mat":"solid","clear":0,"blur":true,"radius":10,"flare":0,"bounce":15}},
-    {"n":"sl.171","d":"sl.264","s":{"fitR":true,"mat":"glass","tone":"dark","clear":60,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.265","d":"sl.266","s":{"fitR":true,"mat":"glass","tone":"light","clear":60,"blur":true,"radius":28,"flare":20,"bounce":55}},
-    {"n":"sl.267","d":"sl.268","s":{"fitR":true,"mat":"bar","menuWay":"below","clear":0,"blur":true,"radius":24,"flare":22,"bounce":45}},
-    {"n":"sl.269","d":"sl.270","s":{"fitR":false,"mat":"glass","tone":"dark","clear":15,"blur":true,"radius":38,"flare":30,"bounce":80}}
+    {"n":"slime.sizeM","d":"sl.257","s":{"fitR":true,"radius":28,"flare":20,"bounce":55}},
+    {"n":"sl.258","d":"sl.259","s":{"fitR":false,"radius":34,"flare":36,"bounce":90}},
+    {"n":"sl.260","d":"sl.261","s":{"fitR":false,"radius":22,"flare":14,"bounce":0}},
+    {"n":"sl.262","d":"sl.263","s":{"fitR":false,"radius":10,"flare":0,"bounce":15}}
+  ],
+  "mat": [
+    {"n":"slime.matSolid","d":"sl.solidNote","s":{"mat":"solid","clear":0,"blur":true}},
+    {"n":"sl.matThin","d":"sl.matThinNote","s":{"mat":"solid","clear":35,"blur":true}},
+    {"n":"sl.171","d":"sl.264","s":{"mat":"glass","tone":"dark","clear":60,"blur":true}},
+    {"n":"sl.265","d":"sl.266","s":{"mat":"glass","tone":"light","clear":60,"blur":true}},
+    {"n":"sl.matDeep","d":"sl.matDeepNote","s":{"mat":"glass","tone":"dark","clear":15,"blur":true}}
   ],
   "lay": [
     {"n":"slime.sizeM","d":"sl.271","lay":"base"},

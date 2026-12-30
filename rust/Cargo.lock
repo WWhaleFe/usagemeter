@@ -5437,6 +5437,7 @@ dependencies = [
  "objc2-image-io",
  "objc2-quartz-core",
  "thiserror 2.0.21",
+ "tiny-skia",
  "windows",
 ]
 

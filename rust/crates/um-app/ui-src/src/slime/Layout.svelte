@@ -23,7 +23,7 @@
   let noticeTimer: ReturnType<typeof setTimeout> | undefined;
   const text = (s: string) => t(labels[s]);
   // 사각형 꼭짓점은 위·아래 배치를 함께 써서 따로 고칠 것이 없다.
-  const rect = $derived(ui.s?.slime?.cshape === 'rect');
+  const rect = $derived(ui.s?.slime?.cshape === 'rect' || ui.s?.slime?.boxForm === 'float');
   $effect(() => { if (rect && kind === 'c') chooseKind('h'); });
   const editing = $derived(ui.s?.slimeEdit);
   const grid = $derived(ui.s?.slimeLayouts?.[kind]);

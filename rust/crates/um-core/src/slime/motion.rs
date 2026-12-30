@@ -50,6 +50,8 @@ impl Spring {
 const CHASE_K: f64 = 4900.;
 /// 그 세기에 이르는 시간(초).
 const CHASE_IN: f64 = 0.12;
+/// 멈춘 뒤 목표에서 손을 놓는 시간(초).
+const GRIP_OUT: f64 = 0.3;
 pub type Outline = Vec<Vec<(f64, f64)>>;
 #[derive(Debug, Default, Clone)]
 struct Scratch {
@@ -71,12 +73,21 @@ pub struct Motion {
     chase: f64,
     /// 같은 변에서 같은 크기로 자리만 옮기는 중.
     sliding: bool,
+    /// 목표와 함께 움직이는 정도(0~1). 1이면 뒤처짐이 없다.
+    grip: f64,
+    /// 이번 틀에 자리를 옮겼다.
+    moved: bool,
     /// 따라가다 다른 변이나 꼭짓점으로 넘어가는 중.
     turning: bool,
     pub items: HashMap<String, (Spring, Spring)>,
     phase: Phase,
     layout: Option<Layout>,
     scratch: RefCell<Scratch>,
+}
+/// 목표를 옮긴다. `c`만큼은 용수철을 기다리지 않고 목표와 함께 움직인다.
+fn carry(q: &mut Spring, t: f64, c: f64) {
+    q.x += (t - q.t) * c;
+    q.t = t;
 }
 fn targets(q: &mut [Spring; 4], r: Rect) {
     for (i, v) in r.into_iter().enumerate() {
@@ -117,9 +128,11 @@ impl Motion {
         if !same {
             self.sliding = false;
             self.chase = 0.;
+            self.grip = 0.;
             self.turning = old.is_some_and(|o| o.p != l.p);
         } else if old.is_some_and(|o| o.ea != l.ea || o.eb != l.eb) {
             self.sliding = true;
+            self.moved = true;
         }
         if was_shut {
             let (fa, fb) = if let Some(i) = l.isl {
@@ -159,8 +172,12 @@ impl Motion {
             self.f.t = 44.;
             self.o.t = 0.;
         } else {
-            targets(&mut self.a, l.ea);
-            targets(&mut self.b, l.eb);
+            let c = if self.sliding { self.grip } else { 0. };
+            for (q, r) in [(&mut self.a, l.ea), (&mut self.b, l.eb)] {
+                for (q, v) in q.iter_mut().zip(r) {
+                    carry(q, v, c);
+                }
+            }
             self.f.t = ctx.cfg.flare;
             self.o.t = 1.;
             for i in &l.items {
@@ -169,8 +186,8 @@ impl Motion {
                     .items
                     .entry(i.key())
                     .or_insert((Spring::new(x), Spring::new(y)));
-                q.0.t = x;
-                q.1.t = y;
+                carry(&mut q.0, x, c);
+                carry(&mut q.1, y, c);
             }
             self.items
                 .retain(|key, _| l.items.iter().any(|i| i.key() == *key));
@@ -203,6 +220,10 @@ impl Motion {
         if self.sliding {
             self.chase = (self.chase + dt / CHASE_IN).min(1.);
         }
+        // 멈추면 풀어서, 다음에 먼 자리로 옮길 때 순간 이동하지 않게 한다.
+        let moved = std::mem::take(&mut self.moved);
+        let way = if moved { dt / CHASE_IN } else { -dt / GRIP_OUT };
+        self.grip = clamp(self.grip + way, 0., 1.);
         let c = self.chase;
         let along = |k: f64, z: f64| (k + (CHASE_K - k) * c, z + (1. - z) * c);
         let mut busy = false;
@@ -227,6 +248,9 @@ impl Motion {
             let (ky, zy) = if corner || vertical { along(k, z) } else { (k, z) };
             busy |= x.step(dt, kx, zx, 0.15, reduce);
             busy |= y.step(dt, ky, zy, 0.15, reduce);
+        }
+        if !busy && !moved {
+            self.grip = 0.;
         }
         busy
     }
@@ -284,8 +308,10 @@ impl Motion {
         if x1 - x0 < 2. || y1 - y0 < 2. {
             return vec![];
         }
+        // 작은 모서리는 촘촘히 재야 각져 보이지 않는다.
+        let step = clamp(ctx.radius() / 4., 3., 6.);
         let axis = |a: f64, b: f64| {
-            let n = ((b - a) / 6.).ceil() as usize;
+            let n = ((b - a) / step).ceil() as usize;
             let mut r = Vec::with_capacity(n + 3);
             r.push(a);
             for i in 0..=n {

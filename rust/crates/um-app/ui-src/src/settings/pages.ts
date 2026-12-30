@@ -57,6 +57,9 @@ export const appPages: Page[] = [
   { id: 'support', group: 'about', title: 'set.page.support', component: Support, find: ["report.title", "support.moreTitle"] },
 ];
 
+/** 맥에만 있는 상자 설정과 유리 프리셋. */
+const macOnly = ['sl.hotAway', 'sl.glow', 'sl.glowW', 'sl.078', 'sl.084', 'sl.059', 'sl.060', 'sl.064', 'slime.matGlass', 'sl.171', 'sl.182', 'sl.186', 'sl.265', 'sl.matDeep'];
+
 export function pagesForState(s: UiState): Page[] {
   const extra: Record<string, string[]> = {
     lineHover: ['edge.top', 'edge.right', 'edge.bottom', 'edge.left', 'corner.topLeft', 'corner.topRight', 'corner.bottomLeft', 'corner.bottomRight', 'hoverArea.menuLine', 'hoverArea.dockLine'],
@@ -70,11 +73,11 @@ export function pagesForState(s: UiState): Page[] {
   const boxed = !!s.slime && s.slime.mode !== 'line';
   // 색 묶음은 AI 대표색이 맨 앞에 온다.
   const all = [...appPages, ...(s.slime ? slimePages : [])];
-  return all.filter(p => !(s.store && p.id === 'support') && !(s.platform === 'win' && p.id === 'lineNotch')).map(p => ({
+  return all.filter(p => !(s.store && p.id === 'support') && !(s.platform === 'win' && ['lineNotch', 'desk'].includes(p.id))).map(p => ({
     ...p, find: [...new Set([...p.find, ...(extra[p.id] ?? [])])].filter(key =>
       (s.slime || !['set.visible', 'hover.way', 'hover.view'].includes(key)) && (!boxed || key !== 'hover.view') &&
       (s.slime || !key.startsWith('tray.') || key === 'tray.clickMode') && (!s.slime || key !== 'sec.dropdownInfo') &&
-      (s.platform !== 'win' || !(key.startsWith('notch.') || key === 'sec.notch' || ['part.menuLine', 'part.menuHeight', 'hoverArea.menuLine', 'part.dockLine', 'part.dockWidth', 'part.dockBoundaryHeight'].includes(key))) &&
+      (s.platform !== 'win' || !(key.startsWith('notch.') || key === 'sec.notch' || ['part.menuLine', 'part.menuHeight', 'hoverArea.menuLine', 'part.dockLine', 'part.dockWidth', 'part.dockBoundaryHeight', ...macOnly, ...(s.dockSide === 'top' ? ['sl.074'] : ['zone.menuBar', 'sl.302'])].includes(key))) &&
       (s.platform !== 'mac' || key !== 'part.taskbarLine')),
   }));
 }

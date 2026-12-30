@@ -77,7 +77,7 @@ fn rrect(x: f32, y: f32, w: f32, h: f32, r: f32) -> Option<Path> {
 }
 
 #[allow(clippy::too_many_arguments)]
-fn fill_rrect(pm: &mut Pixmap, s: f32, x: f32, y: f32, w: f32, h: f32, r: f32, c: Rgba) {
+pub fn fill_rrect(pm: &mut Pixmap, s: f32, x: f32, y: f32, w: f32, h: f32, r: f32, c: Rgba) {
     if let Some(p) = rrect(x, y, w, h, r) {
         pm.fill_path(&p, &paint(c), FillRule::Winding, Transform::from_scale(s, s), None);
     }

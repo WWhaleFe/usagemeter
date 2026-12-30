@@ -56,6 +56,12 @@ fn open_inner(app: &AppHandle, page: &str) {
     } else {
         builder.min_inner_size(820.0, 520.0)
     };
+    // 분석 창은 상자의 재질을 따른다. 유리일 때 뒤가 비치도록 창 바탕을 비우고 흐린 재질을 깐다.
+    #[cfg(target_os = "macos")]
+    let builder = if tall_only {
+        builder.transparent(true)
+            .effects(tauri::window::EffectsBuilder::new().effect(tauri::window::Effect::UnderWindowBackground).state(tauri::window::EffectState::Active).build())
+    } else { builder };
     #[cfg(target_os = "macos")]
     let builder = builder
         .theme(mac_theme(app))
@@ -79,14 +85,16 @@ fn open_inner(app: &AppHandle, page: &str) {
             tracing::info!("창 생성 완료({label})");
             #[cfg(target_os = "macos")]
             center_native_title(&win, w, h, tall_only);
+            if tall_only { refresh_chart_theme(app); }
             dock_visible(app, true);
             let h = app.clone();
             win.on_window_event(move |e| {
                 if let tauri::WindowEvent::Destroyed = e {
-                    #[cfg(target_os = "macos")]
+                    crate::tidy();
                     if label == "settings" {
                         crate::slime::preview(&h, None, false);
                         crate::slime_edit::end(&h);
+                        #[cfg(target_os = "macos")]
                         crate::native_color::close();
                     }
                     // 다른 창(설정·분석)이 남아 있지 않으면 Dock 아이콘을 다시 숨긴다.
@@ -130,6 +138,30 @@ fn center_native_title(win: &tauri::WebviewWindow, width: f64, height: f64, tall
         }
         let _ = handle.show();
         let _ = handle.set_focus();
+    });
+}
+
+/// 분석 창의 제목줄과 비치는 재질을 상자의 밝기에 맞춘다.
+pub fn refresh_chart_theme(app: &AppHandle) {
+    let Some(win) = app.get_webview_window("analytics") else { return };
+    let (dark, solid) = crate::shared(app).lock().map_or((false, false), |st| {
+        (crate::chart_colors::dark(&st), st.slime.mat == um_core::slime::config::Material::Solid)
+    });
+    #[cfg(not(target_os = "macos"))]
+    let _ = solid;
+    #[cfg(not(target_os = "macos"))]
+    let _ = win.set_theme(Some(if dark { tauri::Theme::Dark } else { tauri::Theme::Light }));
+    // Tauri의 테마는 앱 전체에 걸리므로 이 창에만 직접 건다.
+    #[cfg(target_os = "macos")]
+    let _ = win.clone().run_on_main_thread(move || {
+        use objc2_app_kit::{NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua};
+        if let Ok(ptr) = win.ns_window() {
+            let native = unsafe { &*ptr.cast::<objc2_app_kit::NSWindow>() };
+            native.setAppearance(NSAppearance::appearanceNamed(unsafe { if dark { NSAppearanceNameDarkAqua } else { NSAppearanceNameAqua } }).as_deref());
+            // 창 바탕을 비워 두었으므로 제목줄에만 이 색이 보인다.
+            let c = if solid { [0.0; 3] } else if dark { [0.13, 0.135, 0.155] } else { [0.93, 0.94, 0.955] };
+            native.setBackgroundColor(Some(&objc2_app_kit::NSColor::colorWithSRGBRed_green_blue_alpha(c[0], c[1], c[2], 1.0)));
+        }
     });
 }
 

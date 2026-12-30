@@ -58,6 +58,10 @@ choice!(/// 메뉴바 아이콘을 누르면 할 일: 빠른 설정 메뉴, 글�
     TrayDo { Menu, Card, Box });
 choice!(/// 꼭짓점 모양: ㄱ자, 사각형.
     CornerShape { Bend, Rect });
+choice!(/// 따라오기: 가장자리를 따라 움직일 때만, 어디로 움직이든 가장자리에 멈추면.
+    FollowBy { Edge, Rest });
+choice!(/// 팝업 모양: 화면 끝에 붙어 솟는 슬라임, 끝에서 떨어져 뜨는 상자.
+    BoxForm { Slime, Float });
 choice!(/// 노치·아일랜드가 아닌 장애물을 만났을 때.
     Avoid { Side, Hide, Over });
 choice!(IslandWay { Swallow, Side, Hide });
@@ -91,14 +95,14 @@ choice!(/// 자세히 보기의 막대 색: 고리와 같게, AI 색, AI 색을 
 choice!(/// 항목 종류.
     /// Chart = 추이 선, Percent = 지금 %와 추이, Trend = 눈금까지 있는 추이, Trends = 모든 AI 추이, Bars = 모든 AI 막대,
     /// Limits = 한 AI의 모든 한도, Week = 주간 한도를 시간에 견준 빠르기, Days = 하루마다 쓴 양, Heat = 요일과 시간대,
-    /// Resets = 모든 한도의 초기화 차례, TokenDays = 하루마다 토큰, Models = 모델별 토큰.
-    Widget { Ring, Chart, Percent, Trend, Trends, Bars, Reset, Pace, Tokens, Tools, Limits, Week, Days, Heat, Resets, TokenDays, Models });
+    /// Detail = 자세히 보기의 AI 한 칸, Resets = 모든 한도의 초기화 차례, TokenDays = 하루마다 토큰, Models = 모델별 토큰.
+    Widget { Ring, Chart, Percent, Trend, Trends, Bars, Reset, Pace, Tokens, Tools, Limits, Week, Days, Heat, Resets, TokenDays, Models, Detail });
 
 impl Widget {
     /// 폭이 넓을수록 좋은 그림(그래프와 막대, 목록).
     pub fn graph(self) -> bool { !matches!(self, Self::Ring | Self::Reset | Self::Pace | Self::Tokens | Self::Tools) }
     /// AI 하나를 보이고 화살표로 넘기는 항목. `Cell::ai`가 비면 자동으로 고른다.
-    pub fn turns(self) -> bool { matches!(self, Self::Chart | Self::Percent | Self::Trend | Self::Reset | Self::Pace | Self::Limits | Self::Week | Self::Days | Self::Heat) }
+    pub fn turns(self) -> bool { matches!(self, Self::Chart | Self::Percent | Self::Trend | Self::Reset | Self::Pace | Self::Limits | Self::Week | Self::Days | Self::Heat | Self::Detail) }
 }
 
 /// 가로·세로 배치의 항목 하나. x, y, w, h는 칸 단위. `ai`는 고리와 `Widget::turns` 항목이 쓴다.
@@ -145,7 +149,7 @@ impl Layouts {
 }
 
 /// 이름을 붙여 저장한 색 한 벌. `colors`는 상자 설정에 그대로 덮어쓸 값이다.
-/// 상자 대신 선 옆에 띄우는 정보 창의 내용.
+/// 처음에 보일 내용: 한눈에, 자세히.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CardView { Glance, Detail }
@@ -169,6 +173,7 @@ pub struct SlimeConfig {
     pub delay: u32,
     pub close_delay: u32,
     pub glide: bool,
+    pub follow_by: FollowBy,
     pub pos_mode: PosMode,
     /// 고정 위치(0~100%).
     pub pos: f64,
@@ -197,6 +202,12 @@ pub struct SlimeConfig {
     pub isl_edge: IslandEdge,
     pub isl_w: f64,
     pub isl_h: f64,
+
+    pub box_form: BoxForm,
+    /// 떨어진 상자와 화면 끝(메뉴바, Dock) 사이(pt).
+    pub float_gap: f64,
+    /// 상자를 열었을 때 처음 보일 내용.
+    pub open_view: CardView,
 
     pub mat: Material,
     pub tone: Tone,
@@ -276,20 +287,23 @@ pub struct SlimeConfig {
 
 impl Default for SlimeConfig {
     fn default() -> Self {
+        // Windows에서는 오른쪽 클릭이 메뉴를 여는 단추다.
+        let (tray_left, tray_right) = if cfg!(windows) { (TrayDo::Box, TrayDo::Menu) } else { (TrayDo::Menu, TrayDo::Box) };
         Self {
             mode: Mode::Box, places: Place::EDGES.to_vec(), open: Open::Hover, close_by: CloseBy::Leave, mod_key: ModKey::Alt,
-            delay: 120, close_delay: 2000, glide: true, pos_mode: PosMode::Cursor, pos: 50.0,
+            delay: 120, close_delay: 2000, glide: true, follow_by: FollowBy::Rest, pos_mode: PosMode::Cursor, pos: 50.0,
             hot_on: true, hotkey: Hotkey::Ctrl, hot_at: HotAt::Fixed, hot_place: Place::R, hot_pos: 50.0, esc_on: true, del_on: true,
             full: true, drag_off: true, menu_away: true,
             corner: 220.0, cshape: CornerShape::Bend, hot_away: true, notch: Avoid::Side, notch_gap: 8.0, dock_way: DockWay::Behind, menu_way: MenuWay::Cover,
             isl: IslandWay::Swallow, isl_edge: IslandEdge::Attach, isl_w: 128.0, isl_h: 22.0,
+            box_form: BoxForm::Slime, float_gap: 12.0, open_view: CardView::Glance,
             mat: Material::Solid, tone: Tone::Auto, clear: 0.0, blur: true, glow: 40.0, glow_w: 9.0, fit_r: true, radius: 28.0, flare: 20.0, bounce: 55.0, header: true,
             rings: Rings::Both, main: MainRing::FiveHour, main_pos: MainPos::Out, ov: Overlap::Sep, shape: RingShape::Full, ring_size: RingSize::M,
             th: 5.0, th_sub: 60.0, cap: Cap::Round, dir: Dir::Cw, rtrack: true, pace: false, center: Center::Num, under: Under::Name,
             ring_color: RingColor::Ai, ai_colors: BTreeMap::new(), detail_color: DetailColor::Ring, hover_color: true, card_view: CardView::Glance, main_color: true,
             item_colors: ["#4ab4b7", "#4a82e8", "#dab2f4", "#f0a3c0", "#a9cf6a"].map(String::from).to_vec(), my_colors: vec![],
             color: "#ffffff".into(), sub_mode: SubMode::Dark, sub_amt: 45.0, sub1: "#4ab4b7".into(), sub2: "#4a82e8".into(),
-            warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left: TrayDo::Menu, tray_right: TrayDo::Box, tray_info: false, head_btn: BtnLook::Icon, tool_btn: BtnLook::Icon, v_same: true, tray_hover: false, layouts: None,
+            warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left, tray_right, tray_info: false, head_btn: BtnLook::Icon, tool_btn: BtnLook::Icon, v_same: true, tray_hover: false, layouts: None,
         }
     }
 }
@@ -297,6 +311,9 @@ impl Default for SlimeConfig {
 impl SlimeConfig {
     /// 상자를 쓰는가 / 테두리 선을 쓰는가.
     pub fn box_on(&self) -> bool { self.mode != Mode::Line }
+    pub fn floats(&self) -> bool { self.box_form == BoxForm::Float }
+    /// 꼭짓점 상자가 위·아래 배치를 함께 쓰는가(사각형이거나 떨어진 상자).
+    pub fn corner_as_h(&self) -> bool { self.floats() || self.cshape == CornerShape::Rect }
     pub fn line_on(&self) -> bool { self.mode != Mode::Box }
 
     /// 파일에서 읽은 값을 쓸 수 있는 범위로 맞춘다.
@@ -311,6 +328,7 @@ impl SlimeConfig {
         self.bounce = self.bounce.clamp(0.0, 100.0);
         self.corner = self.corner.clamp(80.0, 400.0);
         self.notch_gap = self.notch_gap.clamp(0.0, 240.0);
+        self.float_gap = self.float_gap.clamp(4.0, 80.0);
         self.radius = self.radius.clamp(0.0, 60.0);
         self.flare = self.flare.clamp(0.0, 60.0);
         self.th = self.th.clamp(1.0, 12.0);

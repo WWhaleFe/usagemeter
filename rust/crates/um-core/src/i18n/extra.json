@@ -1619,6 +1619,451 @@
     "Glass",
     "ガラス"
   ],
+  "sl.shapePage": [
+    "팝업 모양",
+    "Popup shape",
+    "ポップアップの形"
+  ],
+  "sl.shapeDesc": [
+    "화면 끝에 붙을지 떨어질지, 처음에 보일 화면, 모서리와 움직임을 정합니다",
+    "Attached or detached, the first view, corners and motion",
+    "画面端につけるか離すか、最初の画面、角と動きを決めます"
+  ],
+  "sl.matDesc": [
+    "상자의 바탕과 투명도, 빛 번짐을 정합니다",
+    "Background, transparency and glow of the box",
+    "ボックスの背景、透明度、光のにじみを決めます"
+  ],
+  "sl.formSlime": [
+    "슬라임",
+    "Slime",
+    "スライム"
+  ],
+  "sl.formSlimeNote": [
+    "화면 끝에서 이어져 솟습니다",
+    "Rises joined to the screen edge",
+    "画面端からつながって出ます"
+  ],
+  "sl.formFloat": [
+    "떨어진 상자",
+    "Detached box",
+    "離れたボックス"
+  ],
+  "sl.formFloatNote": [
+    "화면 끝에서 떨어져 따로 뜹니다",
+    "Floats apart from the screen edge",
+    "画面端から離れて浮かびます"
+  ],
+  "sl.floatGap": [
+    "화면 끝과의 간격",
+    "Gap from the edge",
+    "画面端との間隔"
+  ],
+  "sl.floatGapNote": [
+    "메뉴바와 Dock이 있는 변에서는 메뉴바와 Dock부터 잽니다",
+    "Measured from the menu bar or Dock on those sides",
+    "メニューバーやDockがある辺では、そこから測ります"
+  ],
+  "sl.openView": [
+    "처음에 보일 화면",
+    "First view",
+    "最初に表示する画面"
+  ],
+  "sl.openViewNote": [
+    "상자를 열 때마다 이 화면부터 나옵니다. 윗줄 단추로 언제든 바꿔 볼 수 있습니다",
+    "The box always opens with this view. Switch anytime with the header buttons",
+    "ボックスを開くたびにこの画面から始まります。上部のボタンでいつでも切り替えられます"
+  ],
+  "sl.corners": [
+    "모서리",
+    "Corners",
+    "角"
+  ],
+  "sl.quick.mat": [
+    "바로 쓰는 재질",
+    "Ready-made materials",
+    "すぐ使える素材"
+  ],
+  "sl.matThin": [
+    "비치는 검정",
+    "See-through black",
+    "透ける黒"
+  ],
+  "sl.matThinNote": [
+    "뒤가 흐리게 비칩니다",
+    "The background shows through, blurred",
+    "背景がぼけて透けます"
+  ],
+  "sl.matDeep": [
+    "짙은 유리",
+    "Deep glass",
+    "濃いガラス"
+  ],
+  "sl.matDeepNote": [
+    "덜 비쳐 글자가 또렷합니다",
+    "Less see-through, clearer text",
+    "透けにくく文字がはっきりします"
+  ],
+  "sl.w.detail": [
+    "자세히 보기",
+    "Details",
+    "詳細"
+  ],
+  "sl.w.detailNote": [
+    "한 AI의 요금제와 모든 한도, 남은 시간. 자세히 보기의 한 칸과 같습니다",
+    "Plan, every limit and time left of one AI, as in the details view",
+    "1つのAIのプランとすべての上限、残り時間。詳細画面の1枠と同じです"
+  ],
+  "sl.floatBars": [
+    "떨어진 상자는 메뉴바와 Dock을 가리지 않습니다",
+    "A detached box never covers the menu bar or Dock",
+    "離れたボックスはメニューバーとDockを隠しません"
+  ],
+  "sl.floatBarsNote": [
+    "그 안쪽에 뜨므로 겹칠 때의 모습을 고를 필요가 없습니다",
+    "It stays inside them, so there is no overlap to set up",
+    "その内側に浮かぶため、重なり方を選ぶ必要はありません"
+  ],
+  "sl.solidNote": [
+    "비치지 않는 바탕, 흰 글자",
+    "Opaque background, white text",
+    "透けない背景、白い文字"
+  ],
+  "sl.followBy": [
+    "따라오는 때",
+    "When to follow",
+    "追従するとき"
+  ],
+  "sl.followByNote": [
+    "모서리에 멈추면: 마우스를 어디로 움직이든 다른 모서리에서 멈추면 그리로 옵니다. 모서리를 따라갈 때만: 모서리에서 떼지 않고 움직일 때만 따라옵니다",
+    "At any edge: the box comes wherever the pointer stops on an edge. Along the edge only: it follows only while the pointer stays on the edge",
+    "端で止まったとき: どう動かしても別の端で止まればそこへ来ます。端に沿うときだけ: 端から離さずに動かす間だけ追従します"
+  ],
+  "sl.followRest": [
+    "모서리에 멈추면",
+    "At any edge",
+    "端で止まったとき"
+  ],
+  "sl.followEdge": [
+    "모서리를 따라갈 때만",
+    "Along the edge only",
+    "端に沿うときだけ"
+  ],
+  "tray.menuLeft": [
+    "왼쪽 클릭 메뉴, 오른쪽 클릭 팝업",
+    "Left click menu, right click popup",
+    "左クリックでメニュー、右クリックでポップアップ"
+  ],
+  "tray.popLeft": [
+    "왼쪽 클릭 팝업, 오른쪽 클릭 메뉴",
+    "Left click popup, right click menu",
+    "左クリックでポップアップ、右クリックでメニュー"
+  ],
+  "tray.swap": [
+    "왼쪽과 오른쪽 바꾸기",
+    "Swap left and right",
+    "左右を入れ替える"
+  ],
+  "tray.swapNote": [
+    "아이콘 메뉴의 클릭 동작에서도 바꿀 수 있습니다",
+    "Also in the icon menu under click action",
+    "アイコンメニューのクリック動作でも変更できます"
+  ],
+  "tray.swapDo": [
+    "바꾸기",
+    "Swap",
+    "入れ替え"
+  ],
+  "an.now": [
+    "지금 한도",
+    "Limits now",
+    "現在の上限"
+  ],
+  "an.nowDesc": [
+    "AI마다 5시간 한도와 가장 빠듯한 한도의 지금 상태입니다",
+    "The 5-hour limit and the tightest other limit of each AI",
+    "AIごとの5時間上限と、最も厳しい上限の現在の状態です"
+  ],
+  "an.timeline": [
+    "초기화까지",
+    "Until reset",
+    "リセットまで"
+  ],
+  "an.timelineDesc": [
+    "한도마다 언제 초기화되는지입니다. 그 전에 바닥날 것 같으면 세로선으로 표시합니다",
+    "When each limit resets. A vertical line marks where it would run out first",
+    "上限ごとのリセット時刻です。先に使い切りそうなら縦線で示します"
+  ],
+  "an.compare": [
+    "앞 기간과 비교",
+    "Versus previous period",
+    "前の期間との比較"
+  ],
+  "an.compareDesc": [
+    "옅은 막대가 바로 앞 같은 길이의 기간, 진한 막대가 이번 기간입니다",
+    "Pale bars are the previous period of the same length, solid bars are this one",
+    "薄い棒が直前の同じ長さの期間、濃い棒が今回の期間です"
+  ],
+  "an.calendar": [
+    "최근 35일",
+    "Last 35 days",
+    "直近35日"
+  ],
+  "an.calendarDesc": [
+    "고른 기간과 상관없이 하루하루 쓴 양입니다",
+    "Daily use, whatever period is selected",
+    "選んだ期間に関係なく、1日ごとの使用量です"
+  ],
+  "an.weekdayDesc": [
+    "최근 35일 동안 요일마다 하루 평균 쓴 양입니다",
+    "Average daily use by weekday over the last 35 days",
+    "直近35日の曜日ごとの1日平均です"
+  ],
+  "an.records": [
+    "기록",
+    "Records",
+    "記録"
+  ],
+  "an.recordsDesc": [
+    "최근 35일 동안의 숫자입니다",
+    "Figures from the last 35 days",
+    "直近35日の数字です"
+  ],
+  "an.recBest": [
+    "가장 많이 쓴 날",
+    "Busiest day",
+    "最も使った日"
+  ],
+  "an.recMean": [
+    "쓴 날의 하루 평균",
+    "Average on active days",
+    "使った日の平均"
+  ],
+  "an.recActive": [
+    "쓴 날",
+    "Active days",
+    "使った日数"
+  ],
+  "an.recStreak": [
+    "가장 길게 이어 쓴 날",
+    "Longest streak",
+    "最長連続"
+  ],
+  "an.recTop": [
+    "가장 많이 쓴 AI",
+    "Most used AI",
+    "最も使ったAI"
+  ],
+  "an.daysFmt": [
+    "%d일",
+    "%d days",
+    "%d日"
+  ],
+  "an.resetIn": [
+    "%@ 뒤 초기화",
+    "Resets in %@",
+    "%@後にリセット"
+  ],
+  "an.resetAt": [
+    "%@ 초기화",
+    "Resets %@",
+    "%@ リセット"
+  ],
+  "an.noReset": [
+    "초기화 시각을 아는 한도가 없습니다",
+    "No limit with a known reset time",
+    "リセット時刻が分かる上限がありません"
+  ],
+  "an.nowMark": [
+    "지금",
+    "Now",
+    "今"
+  ],
+  "an.noPrev": [
+    "앞 기간의 기록이 아직 없습니다\n기록이 쌓이면 나타납니다",
+    "No records for the previous period yet\nThey appear as history builds up",
+    "前の期間の記録がまだありません\n記録がたまると表示されます"
+  ],
+  "an.newUse": [
+    "새로 씀",
+    "New",
+    "新規"
+  ],
+  "an.vsPrev": [
+    "앞 기간보다 %@",
+    "%@ vs previous period",
+    "前の期間より %@"
+  ],
+  "an.sets": [
+    "화면 구성",
+    "Layout",
+    "画面構成"
+  ],
+  "an.set.base": [
+    "기본",
+    "Default",
+    "標準"
+  ],
+  "an.set.limits": [
+    "한도 위주",
+    "Limits",
+    "上限中心"
+  ],
+  "an.set.habit": [
+    "습관 위주",
+    "Habits",
+    "習慣中心"
+  ],
+  "an.set.all": [
+    "모두",
+    "All",
+    "すべて"
+  ],
+  "an.edit": [
+    "화면 편집",
+    "Edit layout",
+    "画面を編集"
+  ],
+  "an.editDone": [
+    "편집 닫기",
+    "Done editing",
+    "編集を閉じる"
+  ],
+  "an.addHint": [
+    "누르면 맨 아래에 추가됩니다",
+    "Click to add at the bottom",
+    "押すと一番下に追加されます"
+  ],
+  "an.allShown": [
+    "모든 카드가 나와 있습니다",
+    "All cards are shown",
+    "すべてのカードを表示中です"
+  ],
+  "an.prev": [
+    "앞으로",
+    "Move earlier",
+    "前へ"
+  ],
+  "an.next": [
+    "뒤로",
+    "Move later",
+    "後ろへ"
+  ],
+  "an.half": [
+    "반 폭으로",
+    "Half width",
+    "半分の幅"
+  ],
+  "an.full": [
+    "전체 폭으로",
+    "Full width",
+    "全幅"
+  ],
+  "an.hide": [
+    "빼기",
+    "Remove",
+    "外す"
+  ],
+  "an.form.rings": [
+    "고리",
+    "Rings",
+    "リング"
+  ],
+  "an.form.bars": [
+    "막대",
+    "Bars",
+    "棒"
+  ],
+  "an.form.donut": [
+    "도넛",
+    "Donut",
+    "ドーナツ"
+  ],
+  "an.form.strip": [
+    "띠",
+    "Strip",
+    "帯"
+  ],
+  "an.form.dial": [
+    "시계판",
+    "Dial",
+    "時計盤"
+  ],
+  "an.form.lines": [
+    "선",
+    "Lines",
+    "線"
+  ],
+  "an.form.split": [
+    "따로",
+    "Separate",
+    "個別"
+  ],
+  "an.form.sum": [
+    "누적",
+    "Running total",
+    "累計"
+  ],
+  "an.form.calendar": [
+    "달력",
+    "Calendar",
+    "カレンダー"
+  ],
+  "an.form.radar": [
+    "방사형",
+    "Radar",
+    "レーダー"
+  ],
+  "an.tight": [
+    "가장 빠듯한 한도",
+    "Tightest limit",
+    "最も厳しい上限"
+  ],
+  "an.leftPct": [
+    "%@ 남음",
+    "%@ left",
+    "残り%@"
+  ],
+  "an.busiestAt": [
+    "가장 활발한 시간 %@",
+    "Busiest at %@",
+    "最も活発な時間 %@"
+  ],
+  "acct.nick": [
+    "별명",
+    "Nickname",
+    "ニックネーム"
+  ],
+  "acct.tags": [
+    "태그",
+    "Tags",
+    "タグ"
+  ],
+  "acct.tagAll": [
+    "모든 태그",
+    "All tags",
+    "すべてのタグ"
+  ],
+  "acct.tagHint": [
+    "예: 회사, 개인 (쉼표로 나눔)",
+    "e.g. Work, Personal (comma separated)",
+    "例: 会社, 個人(カンマ区切り)"
+  ],
+  "acct.tagUsed": [
+    "쓰던 태그",
+    "Used tags",
+    "使用中のタグ"
+  ],
+  "acct.edit": [
+    "별명·태그",
+    "Name & tags",
+    "名前・タグ"
+  ],
+  "slime.editDone": [
+    "편집 닫기",
+    "Done editing",
+    "編集を閉じる"
+  ],
   "slime.glance": [
     "한눈에",
     "Overview",
@@ -1915,14 +2360,14 @@
     "通り過ぎたときに開かないように待つ時間"
   ],
   "sl.017": [
-    "가장자리를 따라 이동",
-    "Follow the edge",
-    "画面端に沿って移動"
+    "마우스 따라오기",
+    "Follow the pointer",
+    "マウスに追従"
   ],
   "sl.018": [
-    "마우스가 상자 끝을 넘어가면 따라갑니다. 상자 위에서는 멈춰 있어 누르기 쉽습니다",
-    "Follows when the pointer passes the box end. Stays still over the box for easy clicking",
-    "マウスが端を越えると追従します。上では止まるのでクリックしやすくなります"
+    "열린 상자가 가장자리에 있는 마우스를 바로 따라옵니다. 상자 안으로 들어오면 멈춰 있어 누르기 쉽습니다",
+    "The open box follows the pointer along the edge right away. It stays still while the pointer is inside, so clicking is easy",
+    "開いたボックスが画面端のマウスにすぐ追従します。ボックスの中では止まるのでクリックしやすくなります"
   ],
   "sl.019": [
     "단축키로 열기",
@@ -3080,14 +3525,14 @@
     "赤と緑を避ける"
   ],
   "sl.257": [
-    "검정, 살짝 출렁",
-    "Black with a slight bounce",
-    "黒、少し揺れる"
+    "기기에 맞춘 모서리, 살짝 출렁",
+    "Device corners with a slight bounce",
+    "デバイスに合わせた角、少し揺れる"
   ],
   "sl.258": [
-    "말랑한 슬라임",
-    "Soft slime",
-    "柔らかいスライム"
+    "말랑하게",
+    "Soft",
+    "柔らかく"
   ],
   "sl.259": [
     "크게 부풀고 출렁",
@@ -3129,25 +3574,10 @@
     "Mac glass with black text",
     "Macのガラス、黒い文字"
   ],
-  "sl.267": [
-    "메뉴바에서 이어짐",
-    "Extend from menu bar",
-    "メニューバーからつながる"
-  ],
   "sl.268": [
     "메뉴바·작업 표시줄 색",
     "Menu bar or taskbar color",
     "メニューバー・タスクバーの色"
-  ],
-  "sl.269": [
-    "둥근 유리",
-    "Rounded glass",
-    "丸いガラス"
-  ],
-  "sl.270": [
-    "비치고 말랑하게",
-    "Translucent and soft",
-    "透けて柔らかく"
   ],
   "sl.271": [
     "고리, 추이, 단추",
@@ -3304,11 +3734,6 @@
     "Rises from just below the menu bar, which stays as is. Choose the menu bar color material to make it look like the bar extends",
     "メニューバーはそのままで、すぐ下から出ます。素材をメニューバーと同じ色にすると、バーが伸びたように見えます"
   ],
-  "sl.304": [
-    "검은 슬라임",
-    "Black slime",
-    "黒いスライム"
-  ],
   "sl.305": [
     "투명도를 올리면 뒤가 비칩니다",
     "Increase transparency to reveal the background",
@@ -3318,11 +3743,6 @@
     "뒤 화면이 비치는 유리에 메뉴바 색을 옅게 물들입니다",
     "See-through glass lightly tinted with the menu bar color",
     "背景が透けるガラスにメニューバーの色を薄くつけます"
-  ],
-  "sl.307": [
-    "유리 슬라임",
-    "Glass slime",
-    "ガラスのスライム"
   ],
   "sl.308": [
     "맥의 유리 디자인. 뒤가 흐리게 비치고 가장자리가 빛납니다",
@@ -4758,5 +5178,180 @@
     "글자",
     "Text",
     "文字"
+  ],
+  "win.slime.openMod": [
+    "Alt를 누른 채 대면",
+    "On the edge with Alt held",
+    "Altを押しながら触れる"
+  ],
+  "win.slime.matBar": [
+    "작업 표시줄과 같은 색",
+    "Same as the taskbar",
+    "タスクバーと同じ色"
+  ],
+  "win.set.page.menubar": [
+    "트레이",
+    "Tray",
+    "トレイ"
+  ],
+  "win.sl.011": [
+    "Alt",
+    "Alt",
+    "Alt"
+  ],
+  "win.sl.012": [
+    "Ctrl",
+    "Ctrl",
+    "Ctrl"
+  ],
+  "win.sl.013": [
+    "Windows 키",
+    "Windows key",
+    "Windowsキー"
+  ],
+  "win.sl.023": [
+    "Ctrl + Alt + U",
+    "Ctrl + Alt + U",
+    "Ctrl + Alt + U"
+  ],
+  "win.sl.024": [
+    "Alt + Space",
+    "Alt + Space",
+    "Alt + Space"
+  ],
+  "win.sl.025": [
+    "Ctrl + `",
+    "Ctrl + `",
+    "Ctrl + `"
+  ],
+  "win.sl.048": [
+    "메뉴가 열려 있을 때",
+    "A menu is open",
+    "メニューが開いているとき"
+  ],
+  "win.sl.074": [
+    "작업 표시줄",
+    "Taskbar",
+    "タスクバー"
+  ],
+  "win.zone.menuBar": [
+    "작업 표시줄",
+    "Taskbar",
+    "タスクバー"
+  ],
+  "win.sl.083": [
+    "올릴수록 뒤가 더 비칩니다. 0%면 비치지 않습니다",
+    "Higher values show more of the background. 0% is fully opaque",
+    "上げるほど背景が透けます。0%では透けません"
+  ],
+  "win.sl.184": [
+    "작업 표시줄처럼",
+    "Like the taskbar",
+    "タスクバーのように"
+  ],
+  "win.sl.185": [
+    "작업 표시줄과 같은 색",
+    "Same color as the taskbar",
+    "タスクバーと同じ色"
+  ],
+  "win.sl.189": [
+    "Alt를 누른 채 댈 때만",
+    "Only while holding Alt and hovering",
+    "Altを押して合わせたときだけ"
+  ],
+  "win.sl.197": [
+    "Alt를 누르고 대야 솟습니다",
+    "Hold Alt and hover to open",
+    "Altを押して合わせると上がります"
+  ],
+  "win.sl.267": [
+    "작업 표시줄에서 이어짐",
+    "Extend from the taskbar",
+    "タスクバーからつながる"
+  ],
+  "win.sl.268": [
+    "작업 표시줄 색",
+    "Taskbar color",
+    "タスクバーの色"
+  ],
+  "win.sl.292": [
+    "화면 끝에서 솟아 작업 표시줄 뒤를 채우고, 정보는 그 위쪽에만 보입니다",
+    "Rises from the edge behind the taskbar, with information only above it",
+    "画面端からタスクバーの背面を満たし、情報はその上だけに表示します"
+  ],
+  "win.sl.294": [
+    "작업 표시줄을 피해 떨어진 상자로 뜹니다",
+    "Floats in a separate box away from the taskbar",
+    "タスクバーを避けて離れたボックスを表示します"
+  ],
+  "win.sl.296": [
+    "작업 표시줄을 가리고 그 자리에 정보를 보입니다",
+    "Covers the taskbar and displays information there",
+    "タスクバーを覆い、その場所に情報を表示します"
+  ],
+  "win.sl.297": [
+    "작업 표시줄은 변 전체를 쓰므로 그 변에서는 뜨지 않습니다",
+    "The taskbar uses the whole edge, so the box will not open there",
+    "タスクバーが辺全体を使うため、その辺では表示されません"
+  ],
+  "win.sl.298": [
+    "작업 표시줄 자리에서는 열리지 않습니다",
+    "Does not open at the taskbar",
+    "タスクバーの場所では開きません"
+  ],
+  "win.sl.299": [
+    "화면 맨 위에서 솟습니다. 열려 있는 동안 그 자리의 작업 표시줄이 가려집니다",
+    "Rises from the top edge, covering that part of the taskbar while open",
+    "画面最上部から上がり、開いている間はその場所のタスクバーを覆います"
+  ],
+  "win.sl.300": [
+    "뒤로 솟기",
+    "Rise behind",
+    "背面から上がる"
+  ],
+  "win.sl.301": [
+    "상자 색 그대로 화면 맨 위에서 솟습니다. 작업 표시줄은 상자 위에 남고 정보는 그 아래에 보입니다",
+    "Rises from the top edge in the box's own color. The taskbar stays on top, with information below",
+    "ボックスの色のまま画面最上部から上がります。タスクバーは上に残り、情報はその下に表示します"
+  ],
+  "win.sl.302": [
+    "작업 표시줄에서 이어지기",
+    "Extend the taskbar",
+    "タスクバーにつなげる"
+  ],
+  "win.sl.303": [
+    "작업 표시줄은 그대로 두고 그 바로 아래에서 솟습니다. 재질을 작업 표시줄과 같은 색으로 고르면 작업 표시줄이 늘어난 것처럼 보입니다",
+    "Rises from just below the taskbar, which stays as is. Choose the taskbar color material to make it look like the bar extends",
+    "タスクバーはそのままで、すぐ下から出ます。素材をタスクバーと同じ色にすると、バーが伸びたように見えます"
+  ],
+  "win.sl.306": [
+    "작업 표시줄에 보이는 색으로 채워 한 덩어리처럼 이어집니다",
+    "Filled with the color shown on the taskbar, so the two read as one",
+    "タスクバーに見えている色で塗り、ひと続きに見せます"
+  ],
+  "win.sl.menuHide": [
+    "작업 표시줄에 마우스를 대도 열리지 않습니다. 트레이 아이콘과 단축키로는 열립니다",
+    "Touching the taskbar does not open the box. The tray icon and shortcut still do",
+    "タスクバーに触れても開きません。トレイアイコンとショートカットでは開きます"
+  ],
+  "win.set.desc.aiColor": [
+    "테두리 선, 트레이, 분석, 상자가 함께 쓰는 색입니다",
+    "Shared by the border lines, tray, analytics and box",
+    "枠線、トレイ、分析、ボックスで共通に使う色です"
+  ],
+  "win.set.page.bars": [
+    "작업 표시줄",
+    "Taskbar",
+    "タスクバー"
+  ],
+  "win.set.desc.bars": [
+    "작업 표시줄과 겹칠 때 어떻게 할지 고릅니다",
+    "What to do near the taskbar",
+    "タスクバーと重なるときの動きを選びます"
+  ],
+  "win.tray.info": [
+    "메뉴 옆에 정보도 보이기",
+    "Show info beside the menu",
+    "メニューの横に情報も表示"
   ]
 }

@@ -37,7 +37,7 @@
   <span class="caption">{t('hover.enableDesc')}</span>
   <Toggle label={t('hover.emphasis')} help={t('help.hoverEmphasis')} checked={m.hoverEmphasisEnabled ?? true} disabled={!hoverOn} onchange={(v) => set('main', { hoverEmphasisEnabled: v })} />
   <Toggle label={t('hover.textEmphasis')} help={t('help.hoverTextEmphasis')} checked={m.hoverTextEmphasis ?? true} disabled={!hoverOn} onchange={(v) => set('main', { hoverTextEmphasis: v })} />
-  {#if s.slime && !boxed}
+  {#if s.slime && !boxed && s.platform === 'mac'}
     <Toggle label={t('sl.hotAway')} note={t('sl.hotAwayNote')} checked={s.slime.hotAway} disabled={!hoverOn} onchange={(hotAway) => set('slime', { hotAway })} />
   {/if}
   <!-- 배치 탭의 같은 옵션과 한 설정(main.hoverFollowLayout)을 함께 쓴다. -->

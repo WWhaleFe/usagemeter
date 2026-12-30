@@ -17,7 +17,11 @@
     document.documentElement.dataset.skin = 'macos';
     document.documentElement.dataset.platform = s.platform;
     const ap = s.main.appearance as string | undefined;
-    document.documentElement.dataset.theme = ap === 'light' || ap === 'dark' ? ap : '';
+    // 분석 창은 상자의 재질과 밝기를, 설정 창은 앱 외관 설정을 따른다.
+    const chart = page === 'analytics';
+    document.documentElement.dataset.theme = chart ? (s.chart.dark ? 'dark' : 'light') : ap === 'light' || ap === 'dark' ? ap : '';
+    document.documentElement.dataset.mat = chart ? s.chart.mat : '';
+    document.documentElement.style.setProperty('--see', `${100 - s.chart.clear}%`);
     document.documentElement.lang = s.lang;
   });
 </script>

@@ -1,4 +1,4 @@
-export type Widget = 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models';
+export type Widget = 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models' | 'detail';
 export interface Cell { t: Widget; ai?: string; x: number; y: number; w: number; h: number }
 export interface Grid { c: number; r: number; w: Cell[] }
 export interface Layouts { h: Grid; v: Grid; c: { c: 0; r: 0; w: { t: Widget; ai?: string; w: number }[] } }

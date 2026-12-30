@@ -37,5 +37,5 @@
 </ChartBox>
 
 <style>
-  .empty { fill: var(--ink); fill-opacity: 0.06; }
+  .empty { fill: var(--track); }
 </style>

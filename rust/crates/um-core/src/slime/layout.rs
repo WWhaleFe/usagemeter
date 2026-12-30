@@ -15,9 +15,9 @@ pub enum View {
 pub struct Env {
     pub w: f64,
     pub h: f64,
-    /// 메뉴바 높이(없거나 자동 숨김이면 0). 시안의 `barT()`.
+    /// 메뉴바(Windows는 위쪽에 둔 작업 표시줄) 높이. 없거나 자동 숨김이면 0. 시안의 `barT()`.
     pub menu_h: f64,
-    /// Windows 작업 표시줄 높이(맥은 0). 시안의 `barB()`.
+    /// 상자가 바로 위에서 자라는 아래쪽 Windows 작업 표시줄의 높이(맥은 0). 시안의 `barB()`.
     pub task_h: f64,
     pub windows: bool,
     /// Dock이 있는 변과 차지한 자리. 폭을 모르면 변 전체.
@@ -106,6 +106,7 @@ impl Item {
                     Widget::Resets => "resets",
                     Widget::TokenDays => "tokenDays",
                     Widget::Models => "models",
+                    Widget::Detail => "detail",
                 }
             ),
             ItemKind::Header => "hd".into(),
@@ -215,7 +216,7 @@ impl Ctx<'_> {
     }
     pub fn dock_over(&self) -> bool {
         (self.cfg.dock_way == DockWay::Behind
-            && !(self.env.windows && self.cfg.mat == Material::Bar))
+            && !(self.env.windows && self.env.task_h > 0. && self.cfg.mat == Material::Bar))
             || self.cfg.dock_way == DockWay::Cover
     }
     pub fn blocks_dock(&self) -> Option<Rect> {
@@ -227,9 +228,7 @@ impl Ctx<'_> {
     pub fn work(&self) -> Rect {
         [
             0.,
-            if !self.env.windows
-                && self.cfg.menu_way == MenuWay::Below
-            {
+            if self.cfg.menu_way == MenuWay::Below {
                 self.env.menu_h
             } else {
                 0.
@@ -259,7 +258,8 @@ impl Ctx<'_> {
     pub fn notch_box(&self) -> Option<Rect> {
         self.env
             .notch
-            .filter(|_| self.cfg.notch != Avoid::Over)
+            // 떨어진 상자는 노치 아래에 뜨므로 비켜 갈 일이 없다.
+            .filter(|_| self.cfg.notch != Avoid::Over && !self.cfg.floats())
             .map(|(nw, _)| {
                 [
                     self.env.w / 2. - nw / 2. - self.cfg.notch_gap,
@@ -475,6 +475,9 @@ impl Ctx<'_> {
         if p == Place::M {
             return self.floating(tg);
         }
+        if self.cfg.floats() {
+            return Ok(self.apart(tg, toast));
+        }
         let simple = toast || self.view == View::Detail;
         if k == Kind::C && !simple {
             // 사각형은 위·아래 상자와 같은 배치를 써서, 옮겨 갈 때 내용이 뒤섞이지 않는다.
@@ -509,6 +512,53 @@ impl Ctx<'_> {
             return c;
         }
         self.edge(tg, toast)
+    }
+    /// 화면 끝에서 떨어져 뜨는 상자. 메뉴바, 노치, Dock을 가리지 않는 안쪽에서 연 자리에 가장 가깝게 놓는다.
+    fn apart(&self, tg: &Target, toast: bool) -> Layout {
+        let (p, k, g) = (tg.p, tg.p.kind(), self.cfg.float_gap);
+        let mut z = [
+            g,
+            self.env.menu_h.max(self.env.notch.map_or(0., |n| n.1)) + g,
+            self.env.w - g,
+            self.env.h - self.env.task_h - g,
+        ];
+        if let Some((d, r)) = self.env.dock {
+            match d {
+                Place::L => z[0] = r[2] + g,
+                Place::R => z[2] = r[0] - g,
+                Place::B => z[3] = r[1] - g,
+                _ => {}
+            }
+        }
+        let (cw, ch, items) = if toast {
+            (316., 84., vec![Self::special(ItemKind::Toast, 0., 0., 316., 84.)])
+        } else if self.view == View::Detail {
+            let (cw, ch) = self.detail_size(k);
+            (cw, ch, vec![Self::special(ItemKind::Detail, 0., 0., cw, ch), self.header(cw)])
+        } else {
+            self.grid(if k == Kind::C { Kind::H } else { k }, self.cfg.header)
+        };
+        let s = 1f64.min((z[2] - z[0]) / cw).min((z[3] - z[1]) / ch);
+        let (w, h) = (cw * s, ch * s);
+        // 변을 따라가는 쪽은 마우스(또는 고정 위치)를 가운데로 둔다.
+        let along = |v: f64, lo: f64, hi: f64, len: f64| {
+            let u = if self.cfg.pos_mode == PosMode::Fixed && !tg.free { lo + (hi - lo) * self.cfg.pos / 100. } else { v };
+            clamp(u - len / 2., lo, hi - len)
+        };
+        let x = if p.left() { z[0] } else if p.right() { z[2] - w } else { along(tg.x, z[0], z[2], w) };
+        let y = if p.top() { z[1] } else if p.bottom() { z[3] - h } else { along(tg.y, z[1], z[3], h) };
+        let r = [x, y, x + w, y + h];
+        let mut l = self.pack(p, k, r, r, 0., s, x, y, items, g);
+        // 가까운 변의 가운데(꼭짓점은 그 모퉁이)에서 자라고 그리로 줄어든다. 끝이 뒤집힌 사각형은 그려지지 않는다.
+        let c = if p.left() { x + 30. } else if p.right() { x + w - 30. } else { x + w / 2. };
+        l.fa = match p {
+            Place::L => [x, y + h / 2. - 30., x - 1., y + h / 2. + 30.],
+            Place::R => [x + w, y + h / 2. - 30., x + w - 1., y + h / 2. + 30.],
+            _ if p.top() => [c - 30., y, c + 30., y - 1.],
+            _ => [c - 30., y + h, c + 30., y + h - 1.],
+        };
+        l.fb = l.fa;
+        l
     }
     fn edge(&self, tg: &Target, toast: bool) -> Result<Layout, No> {
         let (p, k, w, nb, fl) = (
@@ -1127,6 +1177,19 @@ impl Ctx<'_> {
                 i[2] + 6.,
                 i[3] + if l.neck.is_some() { 16. } else { 12. },
             ];
+            return (q, q);
+        }
+        if self.cfg.floats() {
+            // 떨어진 상자는 돌기도 상자가 놓일 자리에 따로 뜬다.
+            let a = l.a;
+            let q = match l.p {
+                Place::L => [a[0], y - 42., a[0] + d, y + 42.],
+                Place::R => [a[2] - d, y - 42., a[2], y + 42.],
+                p => {
+                    let x = if p.left() { a[0] + 42. } else if p.right() { a[2] - 42. } else { x };
+                    if p.top() { [x - 42., a[1], x + 42., a[1] + d] } else { [x - 42., a[3] - d, x + 42., a[3]] }
+                }
+            };
             return (q, q);
         }
         if l.k == Kind::C {

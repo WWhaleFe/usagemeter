@@ -21,7 +21,7 @@
 {#snippet line(r: Row)}
   <tr>
     <td class="name"><i class="dot" style:background={r.color}></i><span>{r.name}</span></td>
-    <td><span class="now"><span class="track" style:background="color-mix(in srgb, {r.color} 18%, transparent)"><span style:width="{50 * (r.current ?? 0)}px" style:background={r.color}></span></span>{pct(r.current)}</span></td>
+    <td><span class="now"><span class="track" style:background="color-mix(in srgb, {r.color} 18%, transparent)"><span style:width="{50 * (r.current ?? 0)}px" style:background={r.tone}></span></span>{pct(r.current)}</span></td>
     <td>{tf('analytics.ppFmt', num(r.consumed * 100))}</td>
     <td>{tn('analytics.countFmt', r.resets)}</td>
     <td>{pct(r.windowUse)}</td>
@@ -59,15 +59,15 @@
 
 <style>
   .card { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; min-width: 0; background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); }
-  h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; line-height: 20px; font-weight: 600; }
-  .desc { margin: 0; font-size: 12px; line-height: 20px; color: var(--muted); }
+  h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; line-height: 20px; font-weight: 600; }
+  .desc { margin: 0; font-size: 13px; line-height: 20px; color: var(--muted); }
   .none { margin: 0; padding: 8px 0; color: var(--fg2); }
   .scroll { overflow-x: auto; }
-  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 13px; line-height: 20px; font-variant-numeric: tabular-nums; }
-  th { text-align: left; font-size: 12px; font-weight: 500; color: var(--muted); padding: 4px 16px 8px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+  table { border-collapse: separate; border-spacing: 0; width: 100%; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; font-size: 13px; font-weight: 500; color: var(--muted); padding: 4px 16px 8px 0; border-bottom: 1px solid var(--grid); white-space: nowrap; }
   td { padding: 6px 16px 6px 0; white-space: nowrap; }
   tbody tr:first-child td { padding-top: 8px; }
-  .group td { font-size: 13px; font-weight: 600; padding-top: 12px; }
+  .group td { font-size: 14px; font-weight: 600; padding-top: 12px; }
   .name { min-width: 170px; }
   .name span { vertical-align: middle; }
   .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 8px; vertical-align: middle; }

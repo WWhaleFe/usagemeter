@@ -96,6 +96,7 @@
             {:else if c.t === 'bars'}<path d="M4 6h16M4 12h10M4 18h13" />
             {:else if c.t === 'reset'}<path d="M20 12a8 8 0 1 1-2.5-5.8M20 4v4h-4" />
             {:else if c.t === 'pace'}<path d="M4 17a9 9 0 1 1 16 0M12 14l4-5" />
+            {:else if c.t === 'detail'}<path d="M4 4h9M4 12h16M4 20h10" /><path class="track" d="M14 20h6" />
             {:else if c.t === 'limits'}<path d="M4 5h16M4 12h11M4 19h6" /><path class="track" d="M15 12h5M10 19h10" />
             {:else if c.t === 'week'}<path class="track" d="M3 14h18" /><path d="M3 14h9M15 9v10" />
             {:else if c.t === 'days' || c.t === 'tokenDays'}<path d="M4 19v-5M8 19V9M12 19v-8M16 19v-3M20 19V5" />

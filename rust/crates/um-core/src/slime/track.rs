@@ -1,7 +1,7 @@
 //! 외부 시계(초)로 여닫는 마우스 상태 기계.
 use super::{
     Rect,
-    config::{CloseBy, HotAt, Kind, ModKey, Mode, Open, Place},
+    config::{CloseBy, FollowBy, HotAt, ModKey, Mode, Open, Place},
     layout::{Ctx, Layout, TOUCH, Target, View, clamp, in_rect},
     motion::Phase,
 };
@@ -28,6 +28,8 @@ pub struct Tracker {
     pub hover: Option<Target>,
     pub peek: Option<Target>,
     pub view: View,
+    /// 열 때마다 처음 보일 화면.
+    pub base: View,
     pub mute: bool,
     pub t_in: Option<f64>,
     pub t_out: Option<f64>,
@@ -40,6 +42,8 @@ pub struct Tracker {
     close_press: bool,
     /// 마우스가 마지막으로 움직인 자리와 시각.
     still: ((f64, f64), f64),
+    /// 상자가 마우스를 따라 가장자리에 있던 마지막 시각.
+    edge_at: f64,
 }
 const BAND: f64 = 96.;
 /// 메뉴바가 있는 위쪽 끝은 메뉴를 누르러 가다 스치기 쉬워 이만큼은 머물러야 열린다(초).
@@ -48,13 +52,8 @@ const MENU_DWELL: f64 = 0.4;
 const KEY_HOLD: f64 = 4.;
 /// 열린 채 마우스가 이만큼 움직이지 않으면 자리를 비운 것으로 보고 닫는다(초).
 const IDLE: f64 = 8.;
-fn span(l: &Layout, h: bool) -> (f64, f64) {
-    if h {
-        (l.a[0].min(l.b[0]), l.a[2].max(l.b[2]))
-    } else {
-        (l.a[1].min(l.b[1]), l.a[3].max(l.b[3]))
-    }
-}
+/// 손이 흔들려 가장자리에서 잠깐 떨어져도 이어진 것으로 보는 시간(초).
+const EDGE_GAP: f64 = 0.3;
 impl Tracker {
     fn context<'a>(&self, ctx: &'a Ctx<'a>) -> Ctx<'a> {
         Ctx {
@@ -87,7 +86,7 @@ impl Tracker {
     fn shut(&mut self) {
         self.t_out = None;
         self.hover = None;
-        self.view = View::Glance;
+        self.view = self.base;
     }
     pub fn want(&mut self, ctx: &Ctx<'_>) -> (Phase, Option<Layout>) {
         let c = self.context(ctx);
@@ -137,15 +136,17 @@ impl Tracker {
         if p == Place::M {
             return r;
         }
+        // 떨어진 상자까지 가는 길(메뉴바, Dock 두께와 간격)은 얼마든 이어진 것으로 본다.
+        let band = if ctx.cfg.floats() { f64::INFINITY } else { BAND };
         [
-            if p.left() && r[0] < BAND { 0. } else { r[0] },
-            if p.top() && r[1] < BAND { 0. } else { r[1] },
-            if p.right() && r[2] > ctx.env.w - BAND {
+            if p.left() && r[0] < band { 0. } else { r[0] },
+            if p.top() && r[1] < band { 0. } else { r[1] },
+            if p.right() && r[2] > ctx.env.w - band {
                 ctx.env.w
             } else {
                 r[2]
             },
-            if p.bottom() && r[3] > ctx.env.h - BAND {
+            if p.bottom() && r[3] > ctx.env.h - band {
                 ctx.env.h
             } else {
                 r[3]
@@ -159,6 +160,8 @@ impl Tracker {
         let a = l.a;
         let r = if l.p == Place::M {
             None
+        } else if ctx.cfg.floats() {
+            Some(Self::reach(ctx, a, l.p))
         } else if l.isl.is_some() {
             Some([a[0], 0., a[2], a[3]])
         } else {
@@ -184,35 +187,22 @@ impl Tracker {
             i,
         )
     }
+    /// 열린 상자를 마우스가 있는 자리로 옮길 목표. 꼭짓점 상자는 자리가 정해져 있어 그대로 둔다.
     fn tow(ctx: &Ctx<'_>, g: Target, l: Option<&Layout>) -> Option<Target> {
         let mid = Target { slide: true, ..g };
-        let m = ctx.solve(&mid, false).ok()?;
-        if g.p.is_corner() || l.is_none() || l.is_some_and(|l| l.p == Place::M) {
-            return if l.is_some_and(|l| l.p == g.p) {
-                None
-            } else {
-                Some(mid)
-            };
-        }
-        let l = l.unwrap();
-        let h = g.p.kind() == Kind::H;
-        let v = if h { g.x } else { g.y };
-        let (lo, hi) = span(l, h);
-        if l.p == g.p && v >= lo && v <= hi {
-            return None;
-        }
-        let (a, b) = span(&m, h);
-        let v0 = v + if v > (lo + hi) / 2. { -1. } else { 1. } * (b - a) / 2.;
-        let n = if h {
-            Target { x: v0, ..mid }
-        } else {
-            Target { y: v0, ..mid }
+        ctx.solve(&mid, false).ok()?;
+        (!(g.p.is_corner() && l.is_some_and(|l| l.p == g.p))).then_some(mid)
+    }
+    /// 상자가 붙은 변의 화면 끝, 또는 떨어진 상자와 그 변 사이에 마우스가 있는가.
+    fn along(ctx: &Ctx<'_>, l: &Layout, x: f64, y: f64) -> bool {
+        let (d, near) = match l.p {
+            Place::T => (y, l.a[1]),
+            Place::B => (ctx.env.h - y, ctx.env.h - l.a[3]),
+            Place::L => (x, l.a[0]),
+            Place::R => (ctx.env.w - x, ctx.env.w - l.a[2]),
+            _ => return false,
         };
-        let Ok(s) = ctx.solve(&n, false) else {
-            return Some(mid);
-        };
-        let (c, d) = span(&s, h);
-        Some(if v < c - 24. || v > d + 24. { mid } else { n })
+        d < TOUCH || ctx.cfg.floats() && d < near && d >= near - ctx.cfg.float_gap
     }
     pub fn near_bump(&self, ctx: &Ctx<'_>, x: f64, y: f64) -> bool {
         let Some((Phase::Peek, l)) = &self.last else {
@@ -269,8 +259,7 @@ impl Tracker {
                     && (in_rect(Self::reach(&c, l.a, l.p), x, y, 6.)
                         || in_rect(Self::reach(&c, l.b, l.p), x, y, 6.))
             });
-            if self.view == View::Glance
-                && ctx.cfg.glide
+            if ctx.cfg.glide
                 && !(down && ctx.cfg.drag_off)
             {
                 let g = c.zone_at(x, y, false);
@@ -280,11 +269,26 @@ impl Tracker {
                         && x.min(ctx.env.w - x) < 14.
                         && y.min(ctx.env.h - y) < 14.
                 });
+                // 변을 따라 움직이는 동안은 늘 마우스를 가운데에 둔다. 상자 안으로 들어오면 멈춰 누르기 쉽다.
+                if !deep && let Some(l) = l.filter(|l| Self::along(&c, l, x, y)) && (over || g.is_none()) {
+                    let n = Target { p: l.p, x, y, free: false, slide: true, key: false };
+                    if c.solve(&n, false).is_ok() {
+                        self.hover = Some(n);
+                        self.cur_tg = Some(n);
+                    }
+                    self.edge_at = now;
+                    self.t_out = None;
+                    return;
+                }
                 if over && !deep {
                     self.t_out = None;
                     return;
                 }
-                if let Some(g) = g {
+                // 가장자리를 떠나지 않았거나, 다른 가장자리에 가서 멈췄다.
+                let come = now - self.edge_at < EDGE_GAP
+                    || ctx.cfg.follow_by == FollowBy::Rest && now - self.still.1 >= ctx.cfg.delay as f64 / 1000.;
+                if let Some(g) = g.filter(|_| come) {
+                    self.edge_at = now;
                     let n = Self::tow(&c, g, l);
                     self.t_out = None;
                     if let Some(n) = n {
@@ -458,12 +462,12 @@ impl Tracker {
         }
         z.is_some_and(|z| self.open_held(ctx, z, now))
     }
-    /// 메뉴바 아이콘 아래로 연다.
-    pub fn open_under(&mut self, ctx: &Ctx<'_>, x: f64, now: f64) -> bool {
+    /// 메뉴바·트레이 아이콘이 있는 변에서 연다.
+    pub fn open_under(&mut self, ctx: &Ctx<'_>, p: Place, x: f64, y: f64, now: f64) -> bool {
         let t = Target {
-            p: Place::T,
+            p,
             x,
-            y: 0.,
+            y,
             free: true,
             slide: true,
             key: true,

@@ -161,6 +161,7 @@ impl Default for Settings {
             hover_corner_size: 80.0,
             extra_accounts: Vec::new(),
             account_labels: BTreeMap::new(),
+            account_tags: BTreeMap::new(),
             provider_order: SERVICE_IDS.iter().map(|s| (*s).to_string()).collect(),
             notify_enabled: false,
             notify_thresholds: [75, 90, 95].into(),

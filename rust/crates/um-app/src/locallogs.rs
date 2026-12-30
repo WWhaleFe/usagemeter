@@ -159,7 +159,6 @@ pub fn ui_locallogs_set(app: AppHandle, action: String, arg: Value) -> Result<()
 }
 
 /// 오늘과 어제의 토큰 합계(솟는 상자). 기록 읽기를 켜지 않았으면 None. 훑는 중이라 잠겨 있으면 기다리지 않는다.
-#[cfg(target_os = "macos")]
 pub fn today_tokens(app: &AppHandle) -> Option<(i64, i64)> {
     let ll = app.state::<LocalLogs>();
     let guard = ll.store.try_lock().ok()?;
@@ -173,7 +172,6 @@ pub fn today_tokens(app: &AppHandle) -> Option<(i64, i64)> {
 }
 
 /// 지난 7일(오늘 포함)의 날짜별, 모델별 토큰(솟는 상자). 켜지 않았거나 잠겨 있으면 None.
-#[cfg(target_os = "macos")]
 pub fn week_tokens(app: &AppHandle, from: f64) -> Option<(Vec<Group>, Vec<Group>)> {
     let ll = app.state::<LocalLogs>();
     let guard = ll.store.try_lock().ok()?;

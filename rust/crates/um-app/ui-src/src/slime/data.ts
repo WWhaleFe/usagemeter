@@ -1,8 +1,28 @@
 export interface SettingRow { special?: string; when?: string; type?: string; key?: string; label?: string; help?: string; options?: any[]; condition?: number }
 export interface PageData { id: string; title: string; desc: string; sections: {title: string; rows: SettingRow[]}[] }
 export const pageData: PageData[] = [
-  { "id":"look", "title":"sl.075", "desc":"sl.076", "sections":[
-    {"title":"slime.mat","rows":[
+  { "id":"shape", "title":"sl.shapePage", "desc":"sl.shapeDesc", "sections":[
+    {"title":"","rows":[
+      {"special":"formPs"}
+    ]},
+    {"title":"","rows":[
+      {"type":"rng","key":"floatGap","label":"sl.floatGap","help":"sl.floatGapNote","options":[4,80,1,"pt"],"condition":35},
+      {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["detail","slime.detail"]]}
+    ]},
+    {"title":"sl.corners","rows":[
+      {"type":"sw","key":"fitR","label":"sl.086","help":"sl.087"},
+      {"type":"rng","key":"radius","label":"sl.088","help":"","options":[8,40,1,"pt"],"condition":18},
+      {"type":"rng","key":"flare","label":"sl.089","help":"sl.090","options":[0,40,1,"pt"],"condition":34}
+    ]},
+    {"title":"sl.091","rows":[
+      {"type":"rng","key":"bounce","label":"sl.092","help":"sl.093","options":[0,100,5,"%"]},
+      {"type":"sw","key":"header","label":"sl.094","help":"sl.095"},
+      {"type":"seg","key":"headBtn","label":"sl.headBtn","help":"sl.headBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]],"condition":32},
+      {"type":"seg","key":"toolBtn","label":"sl.toolBtn","help":"sl.toolBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]]}
+    ]}
+  ]},
+  { "id":"look", "title":"slime.mat", "desc":"sl.matDesc", "sections":[
+    {"title":"","rows":[
       {"special":"matPs"}
     ]},
     {"title":"sl.077","rows":[
@@ -10,16 +30,7 @@ export const pageData: PageData[] = [
       {"type":"rng","key":"clear","label":"sl.082","help":"sl.083","options":[0,60,1,"%"],"condition":16},
       {"type":"sw","key":"blur","label":"sl.084","help":"sl.085","condition":17},
       {"type":"rng","key":"glow","label":"sl.glow","help":"sl.glowNote","options":[0,200,5,"%"],"condition":31},
-      {"type":"rng","key":"glowW","label":"sl.glowW","help":"sl.glowWNote","options":[2,30,1,"pt"],"condition":30},
-      {"type":"sw","key":"fitR","label":"sl.086","help":"sl.087"},
-      {"type":"rng","key":"radius","label":"sl.088","help":"","options":[8,40,1,"pt"],"condition":18},
-      {"type":"rng","key":"flare","label":"sl.089","help":"sl.090","options":[0,40,1,"pt"]}
-    ]},
-    {"title":"sl.091","rows":[
-      {"type":"rng","key":"bounce","label":"sl.092","help":"sl.093","options":[0,100,5,"%"]},
-      {"type":"sw","key":"header","label":"sl.094","help":"sl.095"},
-      {"type":"seg","key":"headBtn","label":"sl.headBtn","help":"sl.headBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]],"condition":32},
-      {"type":"seg","key":"toolBtn","label":"sl.toolBtn","help":"sl.toolBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]]}
+      {"type":"rng","key":"glowW","label":"sl.glowW","help":"sl.glowWNote","options":[2,30,1,"pt"],"condition":30}
     ]}
   ]},
   { "id":"ringShape", "title":"set.page.ringShape", "desc":"set.desc.ringShape", "sections":[
@@ -80,7 +91,8 @@ export const pageData: PageData[] = [
       {"type":"seg","key":"open","label":"sl.004","help":"","options":[["hover","sl.005"],["click","sl.006"],["mod","sl.007"],["off","sl.008"]]},
       {"type":"sel","key":"modKey","label":"sl.009","help":"sl.010","options":[["alt","sl.011"],["ctrl","sl.012"],["meta","sl.013"],["shift","sl.014"]],"condition":0},
       {"type":"rng","key":"delay","label":"sl.015","help":"sl.016","options":[0,600,20,"ms"],"condition":1},
-      {"type":"sw","key":"glide","label":"sl.017","help":"sl.018","condition":2}
+      {"type":"sw","key":"glide","label":"sl.017","help":"sl.018","condition":2},
+      {"type":"seg","key":"followBy","label":"sl.followBy","help":"sl.followByNote","options":[["rest","sl.followRest"],["edge","sl.followEdge"]],"condition":36}
     ]},
     {"title":"sl.019","rows":[
       {"type":"sw","key":"hotOn","label":"sl.020","help":"sl.021"},
@@ -108,10 +120,10 @@ export const pageData: PageData[] = [
       {"type":"seg","key":"posMode","label":"sl.034","help":"sl.052","options":[["cursor","sl.053"],["fixed","sl.054"]]},
       {"type":"rng","key":"pos","label":"sl.055","help":"sl.035","options":[5,95,1,"%"],"condition":8},
       {"type":"rng","key":"corner","label":"sl.056","help":"sl.057","options":[80,400,10,"pt"]},
-      {"type":"sw","key":"hotAway","label":"sl.hotAway","help":"sl.hotAwayNote"}
+      {"type":"sw","key":"hotAway","label":"sl.hotAway","help":"sl.hotAwayNote","condition":33}
     ]},
     {"title":"sl.058","rows":[
-      {"special":"cornerPs"}
+      {"special":"cornerPs","condition":34}
     ]},
     {"title":"sl.059","rows":[
       {"type":"seg","key":"notch","label":"sl.060","help":"","options":[["side","sl.061"],["hide","sl.062"],["over","sl.063"]],"condition":9},
@@ -119,11 +131,14 @@ export const pageData: PageData[] = [
     ]}
   ]},
   { "id":"bars", "title":"set.page.bars", "desc":"set.desc.bars", "sections":[
+    {"title":"","rows":[
+      {"special":"barsFloat","condition":35}
+    ]},
     {"title":"zone.menuBar","rows":[
-      {"special":"menuPs"}
+      {"special":"menuPs","condition":34}
     ]},
     {"title":"sl.074","rows":[
-      {"special":"dockPs"}
+      {"special":"dockPs","condition":34}
     ]}
   ]}
 ];
@@ -136,15 +151,15 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>, device: string)=>s.hotOn&&s.hotAt==='fixed'&&s.hotPlace.length<2,
 (s: Record<string, any>, device: string)=>s.closeBy==='leave',
 (s: Record<string, any>, device: string)=>s.posMode==='fixed',
-(s: Record<string, any>,device: string)=>device==='notch',
-(s: Record<string, any>,device: string)=>device==='notch'&&s.notch!=='over',
+(s: Record<string, any>,device: string)=>device==='notch'&&s.boxForm!=='float',
+(s: Record<string, any>,device: string)=>device==='notch'&&s.notch!=='over'&&s.boxForm!=='float',
 (s: Record<string, any>,device: string)=>device==='island'&&s.mat!=='bar',
 (s: Record<string, any>,device: string)=>device==='island'&&s.isl==='swallow'&&s.mat!=='bar',
 (s: Record<string, any>,device: string)=>device==='island',
 (s: Record<string, any>,device: string)=>device==='island',
 (s: Record<string, any>,device: string)=>s.mat==='glass'&&device!=='win',
 (s: Record<string, any>, device: string)=>s.mat!=='bar'||device!=='win',
-(s: Record<string, any>, device: string)=>s.mat==='solid'&&s.clear>0,
+(s: Record<string, any>, device: string)=>s.mat==='solid'&&s.clear>0&&device!=='win',
 (s: Record<string, any>, device: string)=>!s.fitR,
 (s: Record<string, any>, device: string)=>s.rings==='both'||s.rings==='all',
 (s: Record<string, any>, device: string)=>s.rings==='both'||s.rings==='all',
@@ -159,4 +174,8 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>, device: string)=>s.mainColor,
 (s: Record<string, any>, device: string)=>s.mat!=='solid'&&device!=='win'&&s.glow>0,
 (s: Record<string, any>, device: string)=>s.mat!=='solid'&&device!=='win',
-(s: Record<string, any>)=>s.header];
+(s: Record<string, any>)=>s.header,
+(s: Record<string, any>, device: string)=>device!=='win',
+(s: Record<string, any>)=>s.boxForm!=='float',
+(s: Record<string, any>)=>s.boxForm==='float',
+(s: Record<string, any>)=>s.glide&&s.open!=='off'];

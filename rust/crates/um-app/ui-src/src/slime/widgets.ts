@@ -8,6 +8,7 @@ export const multi: Info[] = [
   { t: 'trend', label: 'sl.w.trend', note: 'sl.w.trendNote' },
   { t: 'pace', label: labels['소진 예상'], note: labels['지금 속도로 다 쓰는 시각'] },
   { t: 'reset', label: labels['다음 초기화'], note: 'sl.w.resetNote' },
+  { t: 'detail', label: 'sl.w.detail', note: 'sl.w.detailNote' },
   { t: 'limits', label: 'sl.w.limits', note: 'sl.w.limitsNote' },
   { t: 'week', label: 'sl.w.week', note: 'sl.w.weekNote' },
   { t: 'days', label: 'sl.w.days', note: 'sl.w.daysNote' },

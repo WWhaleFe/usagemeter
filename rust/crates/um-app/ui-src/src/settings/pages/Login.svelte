@@ -7,6 +7,12 @@
   const providers = $derived(settingsProviders(s));
   let editing = $state<string | null>(null);
   let label = $state('');
+  /** 쉼표로 나눈 태그. 저장할 때 앱이 다듬는다(계정마다 다섯 개까지). */
+  let tags = $state('');
+  const used = $derived([...new Set(providers.flatMap((p) => p.tags))]);
+  const split = (v: string) => v.split(',').map((x) => x.trim()).filter(Boolean);
+  const toggle = (tag: string) => { const v = split(tags); tags = (v.includes(tag) ? v.filter((x) => x !== tag) : [...v, tag]).join(', '); };
+  const keys = (e: KeyboardEvent, id: string) => { if (e.key === 'Enter' && !e.isComposing) save(id); if (e.key === 'Escape') editing = null; };
   let deleting = $state<string | null>(null);
   let adding = $state<string | null>(null);
 
@@ -14,7 +20,7 @@
   function focus(input: HTMLInputElement) { input.focus(); }
 
   async function save(id: string) {
-    await act('renameAccount', { id, label });
+    await act('renameAccount', { id, label, tags: split(tags) });
     editing = null;
   }
   async function remove(id: string) {
@@ -38,17 +44,20 @@
           <div class="row account-row">
             <span class="dot" class:on={p.loggedIn} aria-hidden="true"></span>
             {#if editing === p.id}
-              <input use:focus aria-label={t('acct.rename')} bind:value={label} maxlength={40}
-                onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) save(p.id); if (e.key === 'Escape') editing = null; }} />
-              <button onclick={() => save(p.id)}>{t('acct.save')}</button>
-              <button onclick={() => editing = null}>{t('acct.cancel')}</button>
+              <div class="edit">
+                <label><span>{t('acct.nick')}</span><input use:focus bind:value={label} placeholder={serviceNames[service]} maxlength={40} onkeydown={(e) => keys(e, p.id)} /></label>
+                <label><span>{t('acct.tags')}</span><input bind:value={tags} placeholder={t('acct.tagHint')} maxlength={120} onkeydown={(e) => keys(e, p.id)} /></label>
+                {#if used.length}<div class="used"><span class="caption">{t('acct.tagUsed')}</span>{#each used as tag (tag)}<button class="tag" aria-pressed={split(tags).includes(tag)} onclick={() => toggle(tag)}>{tag}</button>{/each}</div>{/if}
+                <div class="ends"><button onclick={() => editing = null}>{t('acct.cancel')}</button><button class="primary" onclick={() => save(p.id)}>{t('acct.save')}</button></div>
+              </div>
             {:else}
               <span class="name">{p.name}</span>
+              {#each p.tags as tag (tag)}<span class="tag">{tag}</span>{/each}
               <span class="caption">{p.loggedIn ? t('acct.loggedIn') : t('acct.loggedOut')}</span>
               {#if p.experimental}<span class="caption warn">{t('acct.experimental')}</span>{/if}
               <span class="grow"></span>
               <button onclick={() => act(p.loggedIn ? 'logout' : 'login', { id: p.id })}>{t(p.loggedIn ? 'acct.logout' : 'acct.login')}</button>
-              <button onclick={() => { editing = p.id; label = p.label; deleting = null; }}>{t('acct.rename')}</button>
+              <button onclick={() => { editing = p.id; label = p.label; tags = p.tags.join(', '); deleting = null; }}>{t('acct.edit')}</button>
               {#if p.extra}
                 <button class:warn={deleting === p.id} onclick={() => remove(p.id)}>{t(deleting === p.id ? 'acct.confirmRemove' : 'acct.remove')}</button>
                 {#if deleting === p.id}<button onclick={() => deleting = null}>{t('acct.cancel')}</button>{/if}
@@ -84,6 +93,13 @@
   .caption { font-size: 12px; }
   .experimental { margin: 8px 0; line-height: 1.5; }
   .add { margin-top: 8px; }
+  .edit { flex: 1; display: flex; flex-direction: column; gap: 8px; }
+  .edit label { display: grid; grid-template-columns: 56px 1fr; align-items: center; gap: 8px; font-size: 13px; }
+  .used, .ends { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding-left: 64px; }
+  .ends { justify-content: flex-end; }
+  .tag { padding: 2px 8px; border-radius: 6px; background: var(--hover); font-size: 12px; line-height: 20px; font-weight: 500; }
+  button.tag { min-height: 24px; }
+  button.tag[aria-pressed="true"] { background: var(--ink); color: var(--card); }
   input { flex: 1; min-width: 120px; font: inherit; }
   :global(:root[data-skin="macos"]) .dot { width: 9px; height: 9px; }
   :global(:root[data-skin="macos"]) .name { font-size: 12px; }

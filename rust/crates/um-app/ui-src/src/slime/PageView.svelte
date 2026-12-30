@@ -21,7 +21,8 @@
   let timer: ReturnType<typeof setTimeout> | undefined;
   const sections = $derived(pageData.find(p => p.id === id)!.sections);
   const config = $derived({ ...defaults, ...ui.s?.slime, ...drafts, aiColors: mergedColors(ui.s?.providers || [], ({ ...ui.s?.slime, ...drafts } as Config).aiColors) });
-  const device = $derived(ui.s?.displays.some(d => d.notch) ? 'notch' : 'mac');
+  const win = $derived(ui.s?.platform === 'win');
+  const device = $derived(win ? 'win' : ui.s?.displays.some(d => d.notch) ? 'notch' : 'mac');
   $effect(() => {
     const saved = ui.s?.slime as Config | null;
     if (!saved) return;
@@ -44,6 +45,8 @@
   const visible = (r: SettingRow) => {
     if (r.special === 'device' || r.special === 'info' || r.special === 'hub') return false;
     if (r.key?.startsWith('isl')) return false;
+    // Windows의 작업 표시줄은 위에 두면 메뉴바처럼, 다른 변에 두면 Dock처럼 다룬다.
+    if (win && r.special === (ui.s?.dockSide === 'top' ? 'dockPs' : 'menuPs')) return false;
     if (r.condition !== undefined && !conditions[r.condition](config,device)) return false;
     if (r.special === 'swatch') return config.mainColor && config.ringColor === 'one';
     return true;
@@ -62,12 +65,12 @@
     {#each sections as section}
       {@const rows = section.rows.filter(visible)}
       {#if rows.length}
-        <Section title={t(section.title)} bare={rows.some(r => !!r.special && ['cornerPs','menuPs','dockPs','matPs','ringPv'].includes(r.special))}>
+        <Section title={t(section.title)} bare={rows.some(r => !!r.special && ['formPs','cornerPs','menuPs','dockPs','matPs','ringPv'].includes(r.special))}>
           {#each rows as row}
             {#if row.special}
               <Special kind={row.special} {config} {change} />
             {:else if row.type === 'sw'}
-              <Toggle label={t(row.label!)} help={t(row.help || '')} note={row.key === 'delOn' ? t(labels['입력 모니터링 권한이 있을 때만 동작합니다']) : undefined} checked={value(row.key!)} onchange={(v) => update(row.key!,v)} />
+              <Toggle label={t(row.label!)} help={t(row.help || '')} note={row.key === 'delOn' && !win ? t(labels['입력 모니터링 권한이 있을 때만 동작합니다']) : undefined} checked={value(row.key!)} onchange={(v) => update(row.key!,v)} />
             {:else if row.type === 'rng'}
               <Slider label={t(row.label!)} help={t(row.help || '')} value={value(row.key!) / (row.options![4] ?? 1)} min={row.options![0]} max={row.key === 'thSub' ? 100 : row.options![1]} step={row.options![2]} unit={t(row.options![3])} onchange={(v) => update(row.key!,v * (row.options![4] ?? 1),true)} />
             {:else if row.type === 'col'}

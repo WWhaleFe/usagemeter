@@ -247,8 +247,8 @@ fn remove(g: &mut Grid, k: Kind, i: usize) -> Result<Option<usize>, Deny> {
 /// 새로 넣을 때의 칸 수.
 fn first_size(t: Widget, k: Kind) -> (i32, i32) {
     match (t, k) {
-        (Widget::Trend | Widget::Trends | Widget::Heat, Kind::H) => (3, 2),
-        (Widget::Trend | Widget::Trends | Widget::Bars | Widget::Heat, Kind::V) => (2, 2),
+        (Widget::Trend | Widget::Trends | Widget::Heat | Widget::Detail, Kind::H) => (3, 2),
+        (Widget::Trend | Widget::Trends | Widget::Bars | Widget::Heat | Widget::Detail, Kind::V) => (2, 2),
         (Widget::Chart, Kind::V) => (1, 1),
         _ if t.graph() => (2, 1),
         _ => (1, 1),

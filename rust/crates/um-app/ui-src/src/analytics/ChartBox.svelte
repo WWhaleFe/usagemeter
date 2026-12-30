@@ -13,5 +13,5 @@
   .box { flex: 1; min-height: 0; min-width: 0; position: relative; }
   .in { position: absolute; inset: 0; }
   .in :global(svg) { display: block; }
-  .in :global(text) { fill: var(--muted); font-size: 12px; }
+  .in :global(text) { fill: var(--text2); font-size: 13px; }
 </style>

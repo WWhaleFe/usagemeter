@@ -43,6 +43,7 @@
 <Section title={t('tray.clickMode')}>
   <Row label={t('tray.left')}><Segmented label={t('tray.left')} value={s.slime.trayLeft} options={does.map(value => ({ value, label: t('tray.do.' + value) }))} onchange={(trayLeft) => set('slime', { trayLeft })} /></Row>
   <Row label={t('tray.right')} note={t('tray.doNote')}><Segmented label={t('tray.right')} value={s.slime.trayRight} options={does.map(value => ({ value, label: t('tray.do.' + value) }))} onchange={(trayRight) => set('slime', { trayRight })} /></Row>
+  <Row label={t('tray.swap')} note={t('tray.swapNote')}><button class="btn" disabled={s.slime.trayLeft === s.slime.trayRight} onclick={() => set('slime', { trayLeft: s.slime!.trayRight, trayRight: s.slime!.trayLeft })}>{t('tray.swapDo')}</button></Row>
   <Toggle label={t('tray.info')} checked={s.slime.trayInfo} onchange={(trayInfo) => set('slime', { trayInfo })} />
 </Section>
 {:else}

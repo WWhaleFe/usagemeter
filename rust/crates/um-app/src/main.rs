@@ -5,6 +5,7 @@
 
 mod agy_activity;
 mod analytics_ui;
+mod chart_colors;
 mod data;
 mod direct;
 mod export;
@@ -19,11 +20,8 @@ mod overlay;
 mod panels;
 #[cfg(target_os = "macos")]
 mod widgets;
-#[cfg(target_os = "macos")]
 mod slime;
-#[cfg(target_os = "macos")]
 mod slime_data;
-#[cfg(target_os = "macos")]
 mod slime_edit;
 mod state;
 #[cfg(all(windows, feature = "store"))]
@@ -216,7 +214,6 @@ fn redraw(app: &AppHandle) {
         let st = st.lock().unwrap();
         let _ = panels::reset_hover();
         OVERLAY.with(|o| o.borrow_mut().redraw(&st));
-        #[cfg(target_os = "macos")]
         slime::refresh(&st);
         update_tray(&h, &st);
         drop(st);
@@ -299,7 +296,7 @@ fn update_tray(app: &AppHandle, st: &AppState) {
         tip.push(tr("menu.noAI", lang));
     }
     // 호버 패널을 쓰는 동안 시스템 툴팁이 겹치지 않게 한다.
-    let _ = tray.set_tooltip(if cfg!(target_os = "macos") || st.main.menu_bar_hover_info_enabled { None } else { Some(tip.join("\n")) });
+    let _ = tray.set_tooltip(if cfg!(target_os = "macos") || st.slime.tray_hover { None } else { Some(tip.join("\n")) });
 }
 
 /// AI 하나 조회. Gemini는 agy를 먼저, 없으면 웹. (Swift WebSession.fetchUsage)
@@ -392,6 +389,20 @@ fn refresh_ids(app: &AppHandle, ids: &[String]) {
                 if let Some(s) = fetch_one(app, id) { apply_current(app, id, generation, s); }
             });
         }
+    });
+    tidy();
+}
+
+/// 상자나 창이 닫히고 조회가 끝난 뒤 남은 메모리를 정리한다. 화면이 다 사라진 뒤에 하도록 조금 기다리고, 겹친 요청은 한 번만 한다.
+fn tidy() {
+    use std::sync::atomic::{AtomicBool, Ordering};
+    static WAITING: AtomicBool = AtomicBool::new(false);
+    if WAITING.swap(true, Ordering::SeqCst) { return; }
+    std::thread::spawn(|| {
+        std::thread::sleep(Duration::from_secs(3));
+        WAITING.store(false, Ordering::SeqCst);
+        um_render::text::trim();
+        um_platform::release_memory();
     });
 }
 
@@ -642,7 +653,6 @@ fn main() {
                                 TrayIconEvent::Click { button, button_state, rect, .. } if matches!(button, MouseButton::Left | MouseButton::Right) => {
                                     let st = shared(app);
                                     let does = panels::tray_does(&st.lock().unwrap(), button == MouseButton::Left);
-                                    #[cfg(target_os = "macos")]
                                     if does == TrayDo::Box {
                                         if button_state == MouseButtonState::Up { slime::tray_click(app, tray_rect(app, &rect)); }
                                         return;
@@ -669,9 +679,10 @@ fn main() {
                     .on_menu_event(|app, e| menu::on_event(app, e.id().as_ref()))
                     .build(app)?;
                 panels::init(app.handle());
+                slime::init(app.handle());
                 #[cfg(target_os = "macos")]
-                { slime::init(app.handle()); widgets::init(app.handle()); }
-                #[cfg(all(target_os = "macos", debug_assertions))]
+                widgets::init(app.handle());
+                #[cfg(debug_assertions)]
                 slime::script::start(app.handle());
             }
             // 작업 표시줄이 앞으로 오면 테두리 띠를 다시 그 위로 올린다.
@@ -773,7 +784,6 @@ fn main() {
                         if OVERLAY.with(|o| o.borrow_mut().check_displays()) {
                             shared(&h2).lock().unwrap().sync_displays(&um_platform::display::displays());
                             panels::refresh_displays();
-                            #[cfg(target_os = "macos")]
                             slime::refresh_displays();
                             ipc::changed(&h2);
                         }

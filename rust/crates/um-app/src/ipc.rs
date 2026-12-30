@@ -59,14 +59,11 @@ fn snapshot_value(s: &Settings) -> Value {
     serde_json::to_value(s.to_snapshot()).unwrap_or(Value::Null)
 }
 
-/// Windows에서 작업 표시줄 문구로 바꿔 보여 줄 Dock 관련 키(`win.<키>`가 i18n에 있어야 한다).
-const WIN_TERMS: [&str; 28] = [
-    "tab.menuBar", "sec.menuIcon", "menuHover.enable", "menuHover.enableDesc", "tray.clickMode", "disp.iconDesc", "disp.iconUsedDesc", "notify.desc", "display.desc",
-    "login.autostart", "corner.linkMainDock", "part.dockHeight", "part.dockLine", "preset.dockWrap",
-    "seg.hDock", "seg.lDock", "seg.rDock", "zone.dock", "hoverArea.dockLine",
-    "part.dockBoundaryHeight", "part.dockWidth", "seg.dockVertical", "seg.dockTop", "seg.dockBottom", "seg.dockOuter",
-    "help.menuIcon", "help.dockLine", "help.partition",
-];
+/// Windows에는 메뉴바와 Dock이 없어 트레이, 작업 표시줄이라 부른다. 다르게 부를 말은 i18n에 `win.<키>`로 둔다.
+pub fn os_key(k: &str) -> String {
+    let win = format!("win.{k}");
+    if cfg!(windows) && um_core::i18n::has(&win) { win } else { k.to_string() }
+}
 
 /// 화면이 그릴 값 전부. 창이 늦게 뜨는 원인을 찾을 수 있게 오래 걸리면 기록한다.
 #[tauri::command]
@@ -131,6 +128,7 @@ fn state_value(app: AppHandle) -> Value {
                 "id": id, "name": st.main.account_name(id), "loggedIn": ps.logged_in,
                 "service": sp.id, "extra": um_core::accounts::is_extra(id),
                 "label": st.main.account_labels.get(id).cloned().unwrap_or_default(),
+                "tags": st.main.account_tags.get(id).cloned().unwrap_or_default(),
                 "experimental": matches!(sp.id, "gemini" | "grok"),
                 "color": rgba_hex(um_render::border::provider_color(&st.main, id)),
                 "items": items_v, "itemsLive": live,
@@ -142,12 +140,7 @@ fn state_value(app: AppHandle) -> Value {
             }))
         })
         .collect();
-    // Windows에는 Dock이 없어 같은 구역을 작업 표시줄이라 부른다(win.<키> 문구로 바꿔 보냄).
-    let shown_key = |k: &'static str| -> String {
-        let k = st.main.bar_fill_mode.text_key(k);
-        if cfg!(windows) && WIN_TERMS.contains(&k) { format!("win.{k}") } else { k.to_string() }
-    };
-    let strings: Map<String, Value> = um_core::i18n::keys().map(|k| (k.to_string(), Value::String(tr(&shown_key(k), lang)))).collect();
+    let strings: Map<String, Value> = um_core::i18n::keys().map(|k| (k.to_string(), Value::String(tr(&os_key(st.main.bar_fill_mode.text_key(k)), lang)))).collect();
     json!({
         "dockSide": ds.iter().find(|d| edit.as_ref().or(st.main_display_id.as_ref()).map_or(d.is_primary, |id| id == &d.id))
             .or_else(|| ds.first()).and_then(|d| d.taskbar).map(|t| match t.side {
@@ -160,12 +153,11 @@ fn state_value(app: AppHandle) -> Value {
         "lang": lang.code(),
         "strings": strings,
         "main": snapshot_value(&st.main),
-        // 솟는 상자는 아직 맥에만 있다. 없으면 화면이 관련 메뉴를 숨긴다.
-        "slime": if cfg!(target_os = "macos") { serde_json::to_value(&st.slime).unwrap_or(Value::Null) } else { Value::Null },
+        "slime": serde_json::to_value(&st.slime).unwrap_or(Value::Null),
         "slimeAis": slime_ais(&st), "slimeMain": slime_main(&st),
         "slimeLayouts": slime_edit(&st).0,
         "slimeEdit": slime_edit(&st).1,
-        "glass": glass(),
+        "glass": glass(), "chart": crate::chart_colors::value(&st),
         "border": snapshot_value(border),
         "cornerUsed": corner_used_value(border, side),
         "editing": edit,
@@ -320,6 +312,7 @@ fn corner_used_value(s: &Settings, side: BorderEdge) -> Value {
 /// 상태가 바뀌었음을 모든 창에 알리고 메뉴·테두리를 갱신한다.
 pub fn changed(app: &AppHandle) {
     let _ = app.emit("ui-state", ());
+    crate::windows::refresh_chart_theme(app);
     #[cfg(target_os = "macos")]
     crate::windows::refresh_titles(app);
     crate::menu::rebuild(app);
@@ -351,22 +344,13 @@ fn patch_slime(c: &mut SlimeConfig, patch: &Value) -> Result<(), String> {
 }
 
 /// 상자에 고리로 놓을 수 있는 계정.
-#[cfg(target_os = "macos")]
 fn slime_ais(st: &AppState) -> Vec<String> { crate::slime_data::active_ids(st) }
-#[cfg(not(target_os = "macos"))]
-fn slime_ais(_: &AppState) -> Vec<String> { vec![] }
 
 /// AI를 정하지 않은 위젯이 지금 보이는 AI.
-#[cfg(target_os = "macos")]
 fn slime_main(st: &AppState) -> String { crate::slime_data::main_id(st) }
-#[cfg(not(target_os = "macos"))]
-fn slime_main(_: &AppState) -> String { String::new() }
 
 /// (지금 쓰는 배치, 편집 상태)
-#[cfg(target_os = "macos")]
 fn slime_edit(st: &AppState) -> (Value, Value) { (json!(crate::slime_edit::current(st)), crate::slime_edit::state(st)) }
-#[cfg(not(target_os = "macos"))]
-fn slime_edit(_: &AppState) -> (Value, Value) { (Value::Null, Value::Null) }
 
 #[cfg(target_os = "macos")]
 fn glass() -> bool { um_platform::slime::glass_supported() }
@@ -471,7 +455,8 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
         "renameAccount" => {
             let id = s("id").ok_or("id")?;
             let label = s("label").unwrap_or_default();
-            with_state(&app, |st| st.main.rename_account(&id, &label));
+            let tags: Vec<String> = arg.get("tags").and_then(Value::as_array).into_iter().flatten().filter_map(|t| t.as_str().map(String::from)).collect();
+            with_state(&app, |st| { st.main.rename_account(&id, &label); st.main.tag_account(&id, &tags); });
         }
         "login" | "logout" => {
             let id = s("id").ok_or("id")?;
@@ -660,14 +645,12 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
             return Ok(json!({"svg": svg, "url": KAKAO_URL}));
         }
         // 설정 창에서 상자를 열어 둔다. place가 없으면 닫는다.
-        #[cfg(target_os = "macos")]
         "slimePreview" => {
             let place = arg.get("place").cloned().and_then(|v| serde_json::from_value(v).ok());
             let fixed = arg.get("fixed").and_then(Value::as_bool).unwrap_or(false);
             let h = app.clone();
             let _ = app.run_on_main_thread(move || crate::slime::preview(&h, place, fixed));
         }
-        #[cfg(target_os = "macos")]
         "slimeEdit" => return crate::slime_edit::command(&app, arg),
         "openAnalytics" => crate::windows::open(&app, "analytics"),
         #[cfg(target_os = "macos")]

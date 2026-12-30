@@ -625,7 +625,7 @@ fn 요청하면_확정_시안_미리보기를_png로_저장한다() {
         let p = Paint { chart_nav: true, ..paint(&cfg) };
         composite(&items, &d, &p, 15.0 * (cw + 8.0) + 8.0, 18.0 * (ch + 8.0), [0.0, 0.0, 0.0, 1.0]).save_png(dir.join(format!("{name}.png"))).unwrap();
         let mut items = Vec::new();
-        for (row, t) in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models].into_iter().enumerate() {
+        for (row, t) in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models, Widget::Detail].into_iter().enumerate() {
             let mut x = 8.0;
             for (c, r) in [(1, 1), (2, 1), (3, 1), (2, 2), (3, 2), (4, 3)] {
                 if t == Widget::Reset && r > 2 { continue; }
@@ -634,7 +634,7 @@ fn 요청하면_확정_시안_미리보기를_png로_저장한다() {
                 x += w + 8.0;
             }
         }
-        composite(&items, &d, &p, 15.0 * (cw + 8.0) + 8.0, 24.0 * (ch + 8.0), [0.0, 0.0, 0.0, 1.0]).save_png(dir.join(format!("{name}-new.png"))).unwrap();
+        composite(&items, &d, &p, 15.0 * (cw + 8.0) + 8.0, 27.0 * (ch + 8.0), [0.0, 0.0, 0.0, 1.0]).save_png(dir.join(format!("{name}-new.png"))).unwrap();
     }
     for (name, kind, w, h) in [
         ("detail", ItemKind::Detail, 400.0, 340.0),
@@ -982,7 +982,8 @@ fn 추이_화살표는_넓은_칸과_좁은_칸에서_눌린다() {
         p.chart_nav = false;
         assert_eq!(hit(&it, &p, w - 16.0, 50.0), None);
         p.chart_nav = true;
-        let y = if cw > 1 { 16.0 } else { 54.0 };
+        // AI 이름이 있는 제목 줄에 나란히 있다.
+        let y = 16.0;
         let prev = if cw > 1 { w - 40.0 } else { 14.0 };
         assert_eq!(hit(&it, &p, prev, y).unwrap().action, Some(Action::ChartPrev));
         assert_eq!(hit(&it, &p, w - 14.0, y).unwrap().action, Some(Action::ChartNext));
@@ -1093,13 +1094,13 @@ fn 새_위젯은_자료가_없어도_모든_크기에서_그려진다() {
     let empty = SlimeData { ais: full.ais.clone(), ..Default::default() };
     for size in [RingSize::M, RingSize::S, RingSize::Xs] {
         let cfg = SlimeConfig { ring_size: size, ..Default::default() };
-        for t in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models] {
+        for t in [Widget::Reset, Widget::Limits, Widget::Week, Widget::Days, Widget::Heat, Widget::Resets, Widget::TokenDays, Widget::Models, Widget::Detail] {
             for (c, r) in [(1, 1), (2, 1), (6, 3)] {
                 let it = widget(t, c as f64 * 64.0 - 8.0, r as f64 * 64.0 - 8.0, c, r);
                 let a = render_item(&it, &full, &paint(&cfg), 1.0);
                 let b = render_item(&it, &empty, &paint(&cfg), 1.0);
                 assert!(a.pixels().iter().any(|p| p.alpha() > 0), "{t:?}");
-                if !matches!(t, Widget::Limits | Widget::Week | Widget::Resets) { assert_ne!(a.data(), b.data(), "{t:?}"); }
+                if !matches!(t, Widget::Limits | Widget::Week | Widget::Resets | Widget::Detail) { assert_ne!(a.data(), b.data(), "{t:?}"); }
             }
         }
     }

@@ -1,6 +1,6 @@
 //! 트레이 전체 메뉴(Swift StatusBarController.swift:87-207 `populateMenu`, 계획서 부록 A-3).
 //! 상태(언어·로그인·프리셋·업데이트)가 바뀌면 메뉴를 통째로 다시 만든다(`rebuild`).
-//! macOS는 클릭 설정에 따라 열며 함께 표시 모드에서는 카드·차트를 메뉴 위에 넣는다.
+//! 클릭 설정에 따라 열며, 함께 표시하면 카드·차트를 macOS는 메뉴 위에, Windows는 메뉴 옆에 놓는다.
 
 use tauri::menu::{CheckMenuItem, IsMenuItem, Menu, MenuItem, PredefinedMenuItem, Submenu};
 use tauri::{AppHandle, Wry};
@@ -9,6 +9,7 @@ use um_core::settings::{MAX_PRESETS, REFRESH_PRESETS, ScreenInfo, Settings, devi
 use um_core::types::AppLanguage;
 use um_providers::spec;
 
+use crate::ipc::os_key;
 use crate::state::AppState;
 use crate::update::{DownloadState, UpdateState};
 
@@ -142,49 +143,12 @@ fn version_item(app: &AppHandle, lang: AppLanguage) -> R<MenuItem<Wry>> {
     item(app, "version", format!("UsageMeter {}", tf("update.version", lang, crate::update::current_version())), false, None)
 }
 
-/// 메뉴 전체를 만든다.
-#[cfg(windows)]
+/// 메뉴 전체를 만든다. 자주 바꾸는 설정을 바로 펼쳐 두고, 드물게 쓰는 것은 '더 보기'에 모은다.
 pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
     let s = &st.main;
     let lang = s.language;
     let menu = Menu::new(app)?;
-    menu.append(&item(app, "analytics", tr("menu.analytics", lang), true, None)?)?;
-    menu.append(&info_menu(app, s)?)?;
-    menu.append(&interval_menu(app, s)?)?;
-    menu.append(&lang_menu(app, lang)?)?;
-    menu.append(&sep(app)?)?;
-    menu.append(&account_menu(app, st)?)?;
-    menu.append(&item(app, "refresh", tr("menu.refresh", lang), true, Some("CmdOrCtrl+R"))?)?;
-    menu.append(&sep(app)?)?;
-    menu.append(&item(app, "settings", tr("menu.settings", lang), true, Some("CmdOrCtrl+,"))?)?;
-    menu.append(&preset_menu(app, st)?)?;
-    menu.append(&border_menu(app, s)?)?;
-    menu.append(&check(app, "hide", tr("menu.hideBorder", lang), st.hide_overlay)?)?;
-    menu.append(&item(app, "fit", tr("menu.deviceFit", lang), true, None)?)?;
-    menu.append(&sep(app)?)?;
-    if !cfg!(feature = "store") {
-        menu.append(&report_menu(app, lang)?)?;
-        menu.append(&sep(app)?)?;
-        menu.append(&item(app, "support", format!("☕ {}", tr("menu.support", lang)), true, None)?)?;
-        menu.append(&sep(app)?)?;
-    }
-    menu.append(&version_item(app, lang)?)?;
-    if !cfg!(feature = "store") {
-        for it in update_items(app, st, lang)? {
-            menu.append(it.as_ref())?;
-        }
-    }
-    menu.append(&sep(app)?)?;
-    menu.append(&item(app, "quit", tr("menu.quit", lang), true, Some("CmdOrCtrl+Q"))?)?;
-    Ok(menu)
-}
-
-/// 맥 메뉴: 자주 바꾸는 설정을 바로 펼쳐 두고, 드물게 쓰는 것은 '더 보기'에 모은다.
-#[cfg(target_os = "macos")]
-pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
-    let s = &st.main;
-    let lang = s.language;
-    let menu = Menu::new(app)?;
+    #[cfg(target_os = "macos")]
     if crate::panels::menu_with_card(st) {
         menu.append(&item(app, "card", crate::panels::MENU_CARD_TITLE, false, None)?)?;
         menu.append(&sep(app)?)?;
@@ -233,7 +197,6 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
 }
 
 /// 자주 바꾸는 설정 묶음. 상자를 끈 동안에는 상자에만 쓰는 것을 뺀다.
-#[cfg(target_os = "macos")]
 fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
     use um_core::settings::BarFillMode;
     use um_core::slime::config::*;
@@ -246,6 +209,8 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
         ("open", "slime.open", on, vec![
             ("hover", "slime.openHover", c.open == Open::Hover), ("click", "slime.openClick", c.open == Open::Click),
             ("mod", "slime.openMod", c.open == Open::Mod), ("off", "slime.openOff", c.open == Open::Off)]),
+        ("tray", "tray.clickMode", true, vec![
+            ("menuLeft", "tray.menuLeft", c.tray_left == TrayDo::Menu && c.tray_right != TrayDo::Menu), ("popLeft", "tray.popLeft", c.tray_left != TrayDo::Menu)]),
         ("card", "hover.view", line, vec![
             ("glance", "slime.glance", c.card_view == CardView::Glance), ("detail", "slime.detail", c.card_view == CardView::Detail)]),
         ("color", "menu.color", true, vec![
@@ -261,23 +226,28 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
             ("remaining", "sl.106", st.main.bar_fill_mode == BarFillMode::Remaining), ("used", "sl.107", st.main.bar_fill_mode == BarFillMode::Used)]),
     ];
     groups.into_iter().filter(|g| g.2).map(|(g, title, _, choices)| {
-        let sub = Submenu::with_id(app, format!("slime:{g}"), tr(title, lang), true)?;
-        for (v, key, on) in choices { sub.append(&check(app, &format!("slime:{g}:{v}"), tr(key, lang), on)?)?; }
+        let sub = Submenu::with_id(app, format!("slime:{g}"), tr(&os_key(title), lang), true)?;
+        for (v, key, on) in choices.into_iter().filter(|c| c.0 != "glass" || cfg!(target_os = "macos")) { sub.append(&check(app, &format!("slime:{g}:{v}"), tr(&os_key(key), lang), on)?)?; }
         Ok(sub)
     }).collect()
 }
 
 /// 상자의 "테두리 선" 단추: 상자만 ↔ 상자와 선.
-#[cfg(target_os = "macos")]
 pub fn toggle_lines(app: &AppHandle) {
     use um_core::slime::config::Mode;
     change(app, |st| st.slime.mode = if st.slime.mode == Mode::Both { Mode::Box } else { Mode::Both });
 }
 
 /// "slime:<묶음>:<값>" 메뉴를 설정에 반영한다. 값 이름은 저장 형식과 같다.
-#[cfg(target_os = "macos")]
 fn set_slime(c: &mut um_core::slime::config::SlimeConfig, group: &str, value: &str) {
-    let key = match group { "mode" => "mode", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "color" => "ringColor", "hours" => "chartH", _ => return };
+    let key = match group { "tray" => "trayLeft", "mode" => "mode", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "color" => "ringColor", "hours" => "chartH", _ => return };
+    if group == "tray" {
+        use um_core::slime::config::TrayDo;
+        // 메뉴가 아닌 쪽에서 고른 것(상자나 정보 카드)은 자리를 옮겨도 지킨다.
+        let pop = [c.tray_left, c.tray_right].into_iter().find(|d| *d != TrayDo::Menu).unwrap_or(TrayDo::Box);
+        (c.tray_left, c.tray_right) = if value == "popLeft" { (pop, TrayDo::Menu) } else { (TrayDo::Menu, pop) };
+        return;
+    }
     if group == "color" {
         c.main_color = value != "white";
         if !c.main_color { return; }
@@ -347,7 +317,6 @@ pub fn on_event(app: &AppHandle, id: &str) {
     let store_update_ok = crate::update::STORE_WIN && matches!(id, "update:check" | "update:install");
     if cfg!(feature = "store") && ((id.starts_with("update:") && !store_update_ok) || id.starts_with("report:") || id == "support") { return; }
     tracing::info!("메뉴 선택: {id}");
-    #[cfg(target_os = "macos")]
     if let Some(rest) = id.strip_prefix("slime:") {
         match rest.split_once(':') {
             Some(("fill", v)) => change(app, |st| st.main.bar_fill_mode = if v == "used" { um_core::settings::BarFillMode::Used } else { um_core::settings::BarFillMode::Remaining }),

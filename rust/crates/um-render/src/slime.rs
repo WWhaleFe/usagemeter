@@ -101,6 +101,8 @@ pub struct Words {
     pub detail: String,
     pub settings: String,
     pub close: String,
+    /// 배치 편집을 끝내는 단추.
+    pub done: String,
     pub refresh: String,
     pub analytics: String,
     pub lines: String,
@@ -155,6 +157,7 @@ impl Default for Words {
             detail: "자세히".into(),
             settings: "설정".into(),
             close: "닫기".into(),
+            done: "편집 닫기".into(),
             refresh: "새로고침".into(),
             analytics: "분석".into(),
             lines: "테두리 선".into(),
@@ -1187,28 +1190,42 @@ fn buttons(item: &Item, p: &Paint<'_>) -> Vec<Button> {
             })
             .collect()
     } else if turns(item) && p.chart_nav && p.edit.is_none() {
-        let xs = p.cfg.ring_size == RingSize::Xs;
-        let b = |action, x, y| Button {
-            action,
-            r: [x, y, 24.0, 24.0],
-            label: false,
-        };
-        // 넓은 칸은 제목 줄 오른쪽, 좁은 칸은 그래프 양옆(마우스를 올렸을 때만 그린다).
+        // 화살표는 바뀌는 AI 이름과 같은 줄에 둔다. 넓은 칸은 줄 오른쪽 끝, 좁은 칸은 이름 양옆.
+        let cy = name_line(item, p);
+        let half = 12f64.min(item.h - cy);
+        let b = |action, x, w| Button { action, r: [x, cy - half, w, half * 2.0], label: false };
         if item.cw > 1 {
-            let y = if xs { 0.0 } else { 4.0 };
-            vec![
-                b(Action::ChartPrev, item.w - 52.0, y),
-                b(Action::ChartNext, item.w - 28.0, y),
-            ]
+            vec![b(Action::ChartPrev, item.w - 52.0, 24.0), b(Action::ChartNext, item.w - 28.0, 24.0)]
         } else {
-            let y = item.h - if xs { 30.0 } else { 38.0 };
-            vec![
-                b(Action::ChartPrev, 2.0, y),
-                b(Action::ChartNext, item.w - 26.0, y),
-            ]
+            let w = item.w / 3.0;
+            vec![b(Action::ChartPrev, 0.0, w), b(Action::ChartNext, item.w - w, w)]
         }
     } else {
         Vec::new()
+    }
+}
+
+/// 좁은 칸에서 이름 양옆 화살표의 가운데와 칸 끝 사이(pt).
+fn nav_inset(p: &Paint<'_>) -> f64 {
+    if p.cfg.ring_size == RingSize::Xs { 4.0 } else { 7.0 }
+}
+
+/// 글 항목의 [글자 크기, 줄 높이].
+fn text_size(item: &Item, p: &Paint<'_>) -> (f64, f64) {
+    match (p.cfg.ring_size == RingSize::Xs, item.cw <= 1) {
+        (true, true) => (14.0, 18.0),
+        (true, false) => (16.0, 20.0),
+        (false, true) => (16.0, 22.0),
+        (false, false) => (18.0, 24.0),
+    }
+}
+
+/// 보고 있는 AI의 이름이 적힌 줄의 가운데 높이. 글 항목은 맨 아래 줄, 나머지는 제목 줄.
+fn name_line(item: &Item, p: &Paint<'_>) -> f64 {
+    if matches!(item.kind, ItemKind::Widget { t: Widget::Reset | Widget::Pace, .. }) {
+        item.h / 2.0 + text_size(item, p).1 / 2.0 + 8.0
+    } else {
+        inset(item, p).1 + 8.0
     }
 }
 
@@ -1357,7 +1374,11 @@ fn chart(c: &mut Canvas, item: &Item, t: Widget, data: &SlimeData, p: &Paint<'_>
     let trend = data.trends.iter().find(|t| t.ai == ai.id);
     let title = trend.filter(|_| !small).map_or(&ai.name, |t| &t.title_wide);
     let nav = if small || buttons(item, p).is_empty() { 0.0 } else { 48.0 };
-    c.text(&ellipsize(title, item.w - pad * 2.0 - nav, 12.0, 500), pad, top + 8.0, 12.0, 500, pal.muted);
+    if small && !buttons(item, p).is_empty() {
+        between(c, item, &ai.name, p);
+    } else {
+        c.text(&ellipsize(title, item.w - pad * 2.0 - nav, 12.0, 500), pad, top + 8.0, 12.0, 500, pal.muted);
+    }
     let points: &[(f64, f64)] = trend.map_or(&[], |t| &t.points);
     let used = main_used(ai).filter(|_| !ai.failed);
     let color = tone(ai, used.or(points.last().map(|l| l.1)).unwrap_or(0.0), p.cfg, None);
@@ -1589,10 +1610,21 @@ fn mark(ai: &AiData, used: f64, p: &Paint<'_>) -> Rgba {
 /// 제목 줄. 제목 아래에서 내용이 시작하는 높이를 돌려준다.
 fn title(c: &mut Canvas, item: &Item, wide: &str, small: &str, p: &Paint<'_>) -> f64 {
     let (pad, top) = inset(item, p);
-    let nav = if item.cw <= 1 || buttons(item, p).is_empty() { 0.0 } else { 48.0 };
+    let turn = !buttons(item, p).is_empty();
+    if item.cw <= 1 && turn {
+        between(c, item, small, p);
+        return top + 18.0;
+    }
+    let nav = if turn { 48.0 } else { 0.0 };
     let s = if item.cw <= 1 { small } else { wide };
     c.text(&ellipsize(s, item.w - pad * 2.0 - nav, 12.0, 500), pad, top + 8.0, 12.0, 500, Palette::new(p.look).muted);
     top + 18.0
+}
+
+/// 좁은 칸의 제목: 양옆 화살표 사이 가운데에 AI 이름을 적는다.
+fn between(c: &mut Canvas, item: &Item, name: &str, p: &Paint<'_>) {
+    let s = ellipsize(name, item.w - (nav_inset(p) + 4.0) * 2.0, 12.0, 500);
+    c.text(&s, (item.w - width(&s, 12.0, 500)) / 2.0, name_line(item, p), 12.0, 500, Palette::new(p.look).muted);
 }
 
 /// 항목 안쪽 여백 [좌우, 위].
@@ -1826,45 +1858,28 @@ fn heat_tile(c: &mut Canvas, item: &Item, ai: &AiData, data: &SlimeData, p: &Pai
 fn chart_nav(c: &mut Canvas, item: &Item, p: &Paint<'_>) {
     let pal = Palette::new(p.look);
     let hover = p.hover.as_ref().filter(|h| h.key == item.key());
-    let small = item.cw <= 1;
-    if small && hover.is_none() {
-        return;
-    }
     for b in buttons(item, p) {
         let on = hover.is_some_and(|h| h.action == Some(b.action));
-        if small || on {
-            c.rect(b.r, 8.0, if on { pal.hover } else { pal.card });
-        }
-        icon(
-            c,
-            b.action,
-            b.r[0] + 4.0,
-            b.r[1] + 4.0,
-            if on { pal.fg } else { pal.muted },
-        );
+        // 좁은 칸은 누르는 자리가 이름과 겹치므로 바탕을 칠하지 않는다.
+        let cx = if item.cw > 1 {
+            if on { c.rect(b.r, 8.0, pal.hover); }
+            b.r[0] + 12.0
+        } else if b.action == Action::ChartPrev {
+            nav_inset(p)
+        } else {
+            item.w - nav_inset(p)
+        };
+        icon(c, b.action, cx - 8.0, b.r[1] + b.r[3] / 2.0 - 8.0, if on { pal.fg } else { pal.muted });
     }
 }
 
 fn text_tile(c: &mut Canvas, item: &Item, tile: &TextTile, p: &Paint<'_>) {
     let pal = Palette::new(p.look);
     let small = item.cw <= 1;
-    let xs = p.cfg.ring_size == RingSize::Xs;
     card(c, item, p);
     let select = |s: &(String, String)| if small { s.1.clone() } else { s.0.clone() };
-    let size = if xs {
-        if small { 14.0 } else { 16.0 }
-    } else if small {
-        16.0
-    } else {
-        18.0
-    };
-    let line = if xs {
-        if small { 18.0 } else { 20.0 }
-    } else if small {
-        22.0
-    } else {
-        24.0
-    };
+    let (size, line) = text_size(item, p);
+    let nav = !buttons(item, p).is_empty();
     for (s, cy, fs, weight, col) in [
         (
             select(&tile.label),
@@ -1882,7 +1897,11 @@ fn text_tile(c: &mut Canvas, item: &Item, tile: &TextTile, p: &Paint<'_>) {
             pal.muted,
         ),
     ] {
-        let nav = if !small && cy < item.h / 2.0 - 1.0 && !buttons(item, p).is_empty() { 48.0 } else { 0.0 };
+        let nav = match nav && cy > item.h / 2.0 {
+            true if small => (nav_inset(p) + 4.0) * 2.0 - 8.0,
+            true => 48.0,
+            false => 0.0,
+        };
         let max = item.w - nav - if small { 8.0 } else { 24.0 };
         let s = ellipsize(&s, max, fs, weight);
         let x = if small {
@@ -1921,75 +1940,69 @@ pub fn detail_hit(item: &Item, data: &SlimeData, cfg: &SlimeConfig, x: f64, y: f
 }
 
 fn detail(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
-    let pal = Palette::new(p.look);
-    for (n, (ai, [x, y, col_w, _])) in data.ais.iter().zip(detail_cells(item, &data.ais)).enumerate() {
+    for (n, (ai, [x, y, w, _])) in data.ais.iter().zip(detail_cells(item, &data.ais)).enumerate() {
         let on = p.hover.as_ref().is_some_and(|h| h.key == item.key() && h.row == Some(n));
         let lit = if on { lit(ai, p.cfg) } else { None };
-        let cfg = lit.as_ref().unwrap_or(p.cfg);
-        {
-            // 막대가 AI 색이 아닐 때는 이름 앞 점이 다른 뜻으로 읽히므로 뺀다.
-            let dot = match p.cfg.detail_color {
-                DetailColor::Ring => p.cfg.ring_color == RingColor::Ai,
-                DetailColor::Ai | DetailColor::Shade => true,
-                DetailColor::Item | DetailColor::Sub => false,
-            };
-            if dot {
-                c.rect([x, y + 6.5, 7.0, 7.0], 3.5, ai_color(ai, p.cfg));
-            }
-            let tx = x + if dot { 13.0 } else { 0.0 };
-            let name = ellipsize(&ai.name, col_w - (tx - x), 14.0, 600);
-            c.text(&name, tx, y + 10.0, 14.0, 600, pal.fg);
-            if let Some(plan) = &ai.plan {
-                let px = tx + width(&name, 14.0, 600) + 6.0;
-                c.text(
-                    &ellipsize(plan, (x + col_w - px).max(0.0), 12.0, 500),
-                    px,
-                    y + 10.0,
-                    12.0,
-                    500,
-                    pal.muted,
-                );
-            }
-            for (i, l) in ai.items.iter().enumerate() {
-                let yy = y + 24.0 + i as f64 * 34.0;
-                let number = format!("{:.0}%", value(l.used, p.fill));
-                let nw = width(&number, 12.0, 600);
-                let max = col_w - nw - 8.0;
-                let label = ellipsize(&l.label, max, 12.0, 500);
-                c.text(&label, x, yy + 9.0, 12.0, 500, pal.secondary);
-                let lx = x + width(&label, 12.0, 500) + 4.0;
-                let time = data.words.time_left(l.hours_left);
-                c.text(
-                    &ellipsize(&time, (x + max - lx).max(0.0), 12.0, 500),
-                    lx,
-                    yy + 9.0,
-                    12.0,
-                    500,
-                    if p.look == Look::Solid {
-                        hex("8f939b")
-                    } else {
-                        pal.muted
-                    },
-                );
-                c.text(&number, x + col_w - nw, yy + 9.0, 12.0, 600, pal.fg);
-                let track = if p.look == Look::Solid {
-                    hex("33353a")
-                } else {
-                    pal.track
-                };
-                c.rect([x, yy + 20.0, col_w, 4.0], 2.0, track);
-                let color = if ai.failed {
-                    hex("777777")
-                } else {
-                    tone(ai, l.used, cfg, Some(detail_color(ai, l, cfg)))
-                };
-                c.rect(
-                    [x, yy + 20.0, col_w * value(l.used, p.fill) / 100.0, 4.0],
-                    2.0,
-                    color,
-                );
-            }
+        let limits: Vec<_> = ai.items.iter().collect();
+        ai_block(c, ai, &limits, [x, y, w, w], 34.0, lit.as_ref().unwrap_or(p.cfg), data, p);
+    }
+}
+
+/// 자세히 보기의 AI 한 칸을 항목으로. 자리가 모자라면 줄 사이를 좁히고, 그래도 넘치면 앞에서부터 보인다.
+fn detail_tile(c: &mut Canvas, item: &Item, ai: &AiData, data: &SlimeData, p: &Paint<'_>) {
+    let (pad, top) = inset(item, p);
+    let nav = if item.cw <= 1 || buttons(item, p).is_empty() { 0.0 } else { 48.0 };
+    let (w, y) = (item.w - pad * 2.0, top - 2.0);
+    let limits = all_limits(ai);
+    let high = item.h - y - 24.0 - top + 6.0;
+    let n = limits.len().min((high / 27.0) as usize).max(1);
+    // 좁으면 이름이 화살표 사이로 가고, 한 칸에는 한도만 그린다.
+    let small = item.cw <= 1 && !buttons(item, p).is_empty();
+    if small { between(c, item, &ai.name, p); }
+    ai_block(c, ai, &limits[..n.min(limits.len())], [pad, y, w, if small { 0.0 } else { w - nav }], (high / n as f64).min(34.0), p.cfg, data, p);
+    if limits.is_empty() {
+        message(c, item, y + 24.0, if ai.failed { &data.words.retrying } else { &data.words.no_data }, p);
+    }
+}
+
+/// 이름과 요금제, 그 아래 한도마다 이름, 남은 시간, 값, 막대. `[x, y, 폭, 제목 폭]`이고 제목 폭이 0이면 이름을 뺀다.
+#[allow(clippy::too_many_arguments)]
+fn ai_block(c: &mut Canvas, ai: &AiData, limits: &[&Limit], [x, y, col_w, name_w]: [f64; 4], step: f64, cfg: &SlimeConfig, data: &SlimeData, p: &Paint<'_>) {
+    let pal = Palette::new(p.look);
+    // 막대가 AI 색이 아닐 때는 이름 앞 점이 다른 뜻으로 읽히므로 뺀다.
+    let dot = match p.cfg.detail_color {
+        DetailColor::Ring => p.cfg.ring_color == RingColor::Ai,
+        DetailColor::Ai | DetailColor::Shade => true,
+        DetailColor::Item | DetailColor::Sub => false,
+    };
+    if name_w > 0.0 {
+        if dot {
+            c.rect([x, y + 6.5, 7.0, 7.0], 3.5, ai_color(ai, p.cfg));
         }
+        let tx = x + if dot { 13.0 } else { 0.0 };
+        let name = ellipsize(&ai.name, name_w - (tx - x), 14.0, 600);
+        c.text(&name, tx, y + 10.0, 14.0, 600, pal.fg);
+        if let Some(plan) = &ai.plan {
+            let px = tx + width(&name, 14.0, 600) + 6.0;
+            c.text(&ellipsize(plan, (x + name_w - px).max(0.0), 12.0, 500), px, y + 10.0, 12.0, 500, pal.muted);
+        }
+    }
+    for (i, l) in limits.iter().enumerate() {
+        let yy = y + 24.0 + i as f64 * step;
+        let number = format!("{:.0}%", value(l.used, p.fill));
+        let nw = width(&number, 12.0, 600);
+        let max = col_w - nw - 8.0;
+        let label = ellipsize(&l.label, max, 12.0, 500);
+        c.text(&label, x, yy + 9.0, 12.0, 500, pal.secondary);
+        let lx = x + width(&label, 12.0, 500) + 4.0;
+        let time = data.words.time_left(l.hours_left);
+        let muted = if p.look == Look::Solid { hex("8f939b") } else { pal.muted };
+        c.text(&ellipsize(&time, (x + max - lx).max(0.0), 12.0, 500), lx, yy + 9.0, 12.0, 500, muted);
+        c.text(&number, x + col_w - nw, yy + 9.0, 12.0, 600, pal.fg);
+        let track = if p.look == Look::Solid { hex("33353a") } else { pal.track };
+        c.rect([x, yy + 20.0, col_w, 4.0], 2.0, track);
+        let color = if ai.failed { hex("777777") } else { tone(ai, l.used, cfg, Some(detail_color(ai, l, cfg))) };
+        c.rect([x, yy + 20.0, col_w * value(l.used, p.fill) / 100.0, 4.0], 2.0, color);
     }
 }
 
@@ -2098,11 +2111,12 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
             }
             Widget::Tokens => text_tile(&mut c, item, &data.tokens, p),
             Widget::Tools => tools(&mut c, item, p),
-            Widget::Limits | Widget::Week | Widget::Days | Widget::Heat => {
+            Widget::Limits | Widget::Week | Widget::Days | Widget::Heat | Widget::Detail => {
                 card(&mut c, item, p);
                 if let Some(a) = data.seen(item) {
                     match t {
                         Widget::Limits => limits_tile(&mut c, item, a, data, p),
+                        Widget::Detail => detail_tile(&mut c, item, a, data, p),
                         Widget::Week => week_tile(&mut c, item, a, data, p),
                         Widget::Days => {
                             let none = DayBars::default();
@@ -2276,6 +2290,26 @@ pub fn render_close(hovered: bool, look: Look, scale: f32) -> Pixmap {
         c.rect([0.0, 0.0, CLOSE, CLOSE], 8.0, pal.hover);
     }
     icon(&mut c, Action::Close, 4.0, 4.0, if hovered { pal.fg } else { pal.secondary });
+    c.pm
+}
+
+/// 편집 닫기 단추의 크기(pt).
+pub fn done_size(words: &Words) -> (f64, f64) {
+    ((width(&words.done, 13.0, 600) + 28.0).ceil(), 32.0)
+}
+
+/// 편집 중에만 상자 옆에 뜨는 편집 닫기 단추. 바탕은 상자와 같은 재질이라 글자와 마우스 올림만 그린다.
+pub fn render_done(words: &Words, hovered: bool, scale: f32) -> Pixmap {
+    let (w, h) = done_size(words);
+    let px = |v: f64| (v * scale as f64).round().max(1.0) as u32;
+    let mut c = Canvas {
+        pm: Pixmap::new(px(w), px(h)).expect("편집 닫기 단추 크기"),
+        scale,
+    };
+    // 편집 중임을 놓치지 않게 어느 재질에서나 빨간 바탕에 흰 글씨로 그린다.
+    let red = if hovered { [180.0 / 255.0, 35.0 / 255.0, 24.0 / 255.0, 1.0] } else { [217.0 / 255.0, 45.0 / 255.0, 32.0 / 255.0, 1.0] };
+    c.rect([0.0, 0.0, w, h], h / 2.0, red);
+    c.text(&words.done, 14.0, h / 2.0, 13.0, 600, [1.0; 4]);
     c.pm
 }
 

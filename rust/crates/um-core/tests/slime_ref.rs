@@ -364,17 +364,16 @@ fn 상자_위에서는_멈춤() {
     });
 }
 #[test]
-fn 끝을_넘은_만큼만_끌려옴() {
+fn 가장자리에서는_늘_마우스가_가운데다() {
     with_ctx(|c| {
         let mut t = Tracker::default();
         open(&mut t, c);
-        let (_, l) = t.want(c);
-        let l = l.unwrap();
-        let right = l.a[2];
-        t.pointer(c, right + 10., 1., false, Mods::default(), 1.);
-        let (_, new) = t.want(c);
-        let new = new.unwrap();
-        assert!((new.a[2] - right - 10.).abs() < 1e-6);
+        // 상자 안쪽에 있든, 끝을 넘었든 같다.
+        for x in [760., 800., 1000., 700.] {
+            t.pointer(c, x, 1., false, Mods::default(), 1.);
+            let l = t.want(c).1.unwrap();
+            assert!(((l.a[0] + l.a[2]) / 2. - x).abs() < 1e-6, "{x} {:?}", l.a);
+        }
     });
 }
 #[test]
@@ -437,7 +436,7 @@ fn 단축키로_열고_닫기() {
 fn 메뉴바_아이콘_아래로_열리고_사초_뒤_닫힘() {
     with_ctx(|c| {
         let mut t = Tracker::default();
-        assert!(t.open_under(c, 1100., 1.));
+        assert!(t.open_under(c, Place::T, 1100., 0., 1.));
         let (phase, l) = t.want(c);
         let l = l.unwrap();
         assert_eq!((phase, l.p), (Phase::Open, Place::T));
@@ -579,7 +578,7 @@ fn 메뉴바에서_띄우지_않기() {
         assert_eq!(c.zone_at(0., 60., false).unwrap().p, Place::L);
         assert_eq!(c.zone_at(756., 981., false).unwrap().p, Place::B);
         // 메뉴바 아이콘으로는 열린다.
-        assert!(Tracker::default().open_under(&c, 1100., 1.));
+        assert!(Tracker::default().open_under(&c, Place::T, 1100., 0., 1.));
     });
 }
 #[test]
@@ -630,7 +629,7 @@ fn 가장자리를_따라가면_마우스에_붙어_다닌다() {
             }
         }
         println!("뒤처짐 최대 {worst:.0}pt, 끝 {last:.0}pt, {moved}틀");
-        assert!(moved > 5 && worst < 60. && last < 40., "{worst} {last} {moved}");
+        assert!(moved > 5 && worst < 30. && last < 1., "{worst} {last} {moved}");
     });
 }
 #[test]
@@ -847,4 +846,110 @@ fn 핫코너가_있는_꼭짓점에서는_열지_않는다() {
     // 다른 꼭짓점과 변 가운데는 그대로다.
     assert_eq!(at(br, 0.0, h - 1.0), Some(Place::Bl));
     assert_eq!(at(br, w - 1.0, h / 2.0), Some(Place::R));
+}
+
+#[test]
+fn windows_작업_표시줄이_어느_변에_있어도_상자를_연다() {
+    let (w, h, bar) = (1536., 864., 48.);
+    let lay = layouts();
+    let base = Env { w, h, windows: true, ..Env::default() };
+    let sides = [(Place::B, [0., h - bar, w, h]), (Place::L, [0., 0., bar, h]), (Place::R, [w - bar, 0., w, h])];
+    for (p, r) in sides {
+        let env = Env { dock: Some((p, r)), ..base.clone() };
+        for (way, opens) in [(DockWay::Behind, true), (DockWay::Cover, true), (DockWay::Above, true), (DockWay::Side, false), (DockWay::Hide, false)] {
+            let cfg = SlimeConfig { dock_way: way, ..Default::default() };
+            let ctx = Ctx { env: &env, cfg: &cfg, layouts: &lay, view: View::Glance, detail_rows: &[2, 2, 2, 2] };
+            let mut t = Tracker::default();
+            assert_eq!(t.open_under(&ctx, p, 700., 400., 1.), opens, "{p:?} {way:?}");
+            if way == DockWay::Behind {
+                // 화면 끝까지 차지하되 정보는 작업 표시줄을 비켜 놓인다.
+                let l = ctx.aim(p, false).and_then(|t| ctx.solve(&t, false).ok()).unwrap();
+                assert!(match p { Place::B => l.a[3] == h, Place::L => l.a[0] == 0., _ => l.a[2] == w }, "{p:?} {:?}", l.a);
+                for i in &l.items {
+                    let q = [l.ox + i.x * l.s, l.oy + i.y * l.s, l.ox + (i.x + i.w) * l.s, l.oy + (i.y + i.h) * l.s];
+                    assert!(!cross(q, r), "{p:?} {q:?}");
+                }
+            }
+        }
+    }
+    // 작업 표시줄과 같은 색이면 바로 위에서 자란다. 위쪽에 두면 메뉴바처럼 그 아래에서 솟을 수 있다.
+    let at = |env: &Env, cfg: &SlimeConfig, p| {
+        let ctx = Ctx { env, cfg, layouts: &lay, view: View::Glance, detail_rows: &[] };
+        ctx.aim(p, false).and_then(|t| ctx.solve(&t, false).ok()).unwrap().a
+    };
+    let same = SlimeConfig { mat: Material::Bar, ..Default::default() };
+    assert_eq!(at(&Env { task_h: bar, ..base.clone() }, &same, Place::B)[3], h - bar);
+    let below = SlimeConfig { menu_way: MenuWay::Below, ..Default::default() };
+    assert_eq!(at(&Env { menu_h: bar, ..base }, &below, Place::T)[1], bar);
+}
+#[test]
+fn 떨어진_상자는_모든_자리에서_메뉴바와_독_안쪽에_뜬다() {
+    for (ds, r) in [(Place::B, [0., 910., 1512., 982.]), (Place::L, [0., 0., 72., 982.]), (Place::R, [1440., 0., 1512., 982.])] {
+        for (view, p) in [View::Glance, View::Detail].into_iter().flat_map(|v| Place::EDGES.map(|p| (v, p))) {
+            let env = Env { dock: Some((ds, r)), ..screen() };
+            let cfg = SlimeConfig { box_form: BoxForm::Float, float_gap: 20., ..Default::default() };
+            let layouts = Layouts::base(&["a".into(), "b".into(), "c".into()]);
+            let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &[3, 3, 2] };
+            let l = c.solve(&c.aim(p, false).unwrap(), false).unwrap();
+            let z = [
+                if ds == Place::L { 92. } else { 20. },
+                env.menu_h.max(env.notch.map_or(0., |n| n.1)) + 20.,
+                if ds == Place::R { 1420. } else { 1492. },
+                if ds == Place::B { 890. } else { 962. },
+            ];
+            let near = |a: f64, b: f64| (a - b).abs() < 1e-6;
+            assert!(l.a[0] >= z[0] - 1e-6 && l.a[1] >= z[1] - 1e-6 && l.a[2] <= z[2] + 1e-6 && l.a[3] <= z[3] + 1e-6, "{ds:?} {p:?} {:?}", l.a);
+            // 연 변에서는 꼭 간격만큼 떨어진다.
+            assert!(!p.top() || near(l.a[1], z[1]));
+            assert!(!p.bottom() || near(l.a[3], z[3]));
+            assert!(!p.left() || near(l.a[0], z[0]));
+            assert!(!p.right() || near(l.a[2], z[2]));
+        }
+    }
+}
+#[test]
+fn 떨어진_상자까지_가는_동안_닫히지_않고_닫으면_처음_화면으로_돌아간다() {
+    with_ctx(|c| {
+        let cfg = SlimeConfig { box_form: BoxForm::Float, float_gap: 80., close_delay: 300, ..c.cfg.clone() };
+        let c = Ctx { cfg: &cfg, ..*c };
+        let mut t = Tracker::default();
+        (t.base, t.view) = (View::Detail, View::Detail);
+        assert!(t.open_under(&c, Place::T, 700., 0., 0.));
+        t.want(&c);
+        let top = t.last.as_ref().unwrap().1.a[1];
+        for i in 0..20 {
+            t.pointer(&c, 700., top * i as f64 / 20., false, Mods::default(), 0.1 * i as f64);
+            t.tick(&c, 0.1 * i as f64);
+            assert!(t.hover.is_some(), "{i}");
+        }
+        t.set_view(&c, View::Glance);
+        assert_eq!(t.view, View::Glance);
+        t.close_now(&c);
+        assert_eq!(t.view, View::Detail);
+    });
+}
+#[test]
+fn 다른_가장자리로_가는_때는_설정을_따른다() {
+    with_ctx(|c| {
+        for (follow_by, moves) in [(FollowBy::Rest, true), (FollowBy::Edge, false)] {
+            let cfg = SlimeConfig { follow_by, ..c.cfg.clone() };
+            let c = Ctx { cfg: &cfg, ..*c };
+            let mut t = Tracker::default();
+            open(&mut t, &c);
+            // 화면을 가로질러 왼쪽 끝으로 간다. 닿은 순간에는 그대로 있고, 멈춰 있으면 설정대로다.
+            t.pointer(&c, 700., 600., false, Mods::default(), 1.);
+            t.pointer(&c, 1., 600., false, Mods::default(), 1.5);
+            assert_eq!(t.want(&c).1.unwrap().p, Place::T);
+            t.pointer(&c, 1., 600., false, Mods::default(), 1.8);
+            assert_eq!(t.want(&c).1.unwrap().p == Place::L, moves);
+            // 가장자리를 떠나지 않고 돌아가면 어느 쪽이든 바로 따라온다.
+            let mut t = Tracker::default();
+            open(&mut t, &c);
+            for (i, (x, y)) in [(700., 1.), (400., 1.), (100., 1.), (1., 100.), (1., 400.), (1., 600.)].into_iter().enumerate() {
+                t.pointer(&c, x, y, false, Mods::default(), 1. + i as f64 * 0.1);
+                t.want(&c);
+            }
+            assert_eq!(t.want(&c).1.unwrap().p, Place::L);
+        }
+    });
 }

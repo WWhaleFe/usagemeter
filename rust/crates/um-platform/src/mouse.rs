@@ -10,7 +10,7 @@ pub enum MouseKind {
     Move,
     /// 아무 버튼이나 눌림(패널 바깥 클릭으로 닫기용).
     Down,
-    /// 오른쪽 버튼이 눌림(맥만 구분한다).
+    /// 오른쪽 버튼이 눌림.
     RightDown,
 }
 
@@ -80,11 +80,20 @@ impl MouseMonitor {
                     f(p.x as f64, p.y as f64, MouseKind::Move);
                 }
                 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON, VK_RBUTTON, VK_MBUTTON};
-                let pressed = [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().enumerate().fold(0, |bits, (i, key)| {
-                    bits | ((unsafe { GetAsyncKeyState(key.0 as i32) } < 0) as u8) << i
-                });
-                if pressed & !buttons != 0 && unsafe { GetCursorPos(&mut p) }.is_ok() {
-                    f(p.x as f64, p.y as f64, MouseKind::Down);
+                use windows::Win32::UI::WindowsAndMessaging::{GetSystemMetrics, SM_SWAPBUTTON};
+                let (mut pressed, mut fresh) = (0u8, 0u8);
+                for (i, key) in [VK_LBUTTON, VK_RBUTTON, VK_MBUTTON].iter().enumerate() {
+                    let v = unsafe { GetAsyncKeyState(key.0 as i32) };
+                    pressed |= ((v < 0) as u8) << i;
+                    // 살피는 사이에 눌렀다 뗀 짧은 클릭도 놓치지 않는다.
+                    fresh |= ((v & 1 != 0) as u8) << i;
+                }
+                let new = pressed & !buttons | fresh;
+                HELD.store(pressed != 0, std::sync::atomic::Ordering::Relaxed);
+                if new != 0 && unsafe { GetCursorPos(&mut p) }.is_ok() {
+                    // 물리 단추로 읽히므로 왼손잡이 설정이면 오른쪽 클릭이 0번이다.
+                    let right = if unsafe { GetSystemMetrics(SM_SWAPBUTTON) } != 0 { 1 } else { 2 };
+                    f(p.x as f64, p.y as f64, if new == right { MouseKind::RightDown } else { MouseKind::Down });
                 }
                 buttons = pressed;
                 std::thread::sleep(std::time::Duration::from_millis(16));
@@ -104,6 +113,10 @@ impl Drop for MouseMonitor {
         self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
     }
 }
+
+/// 마우스 단추를 누르고 있는지. 감시 스레드만 단추를 묻는다(다른 곳에서 물으면 "짧은 클릭" 기록이 지워진다).
+#[cfg(windows)]
+pub(crate) static HELD: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
 /// 현재 전역 커서 위치. Windows의 y축 변환은 패널 층에서 한 번만 한다.
 pub fn cursor_position() -> Option<(f64, f64)> {

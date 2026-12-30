@@ -109,11 +109,11 @@ pub fn init(app: &AppHandle) {
     let h = app.clone();
     let mouse = MouseMonitor::start(move |x, y, kind| {
         #[cfg(target_os = "macos")]
-        if !crate::slime::on_mouse(&h, x, y, kind) { on_mouse(&h, x, y, kind); }
+        self::mouse(&h, x, y, kind);
         #[cfg(windows)]
         {
             let app = h.clone();
-            let _ = h.run_on_main_thread(move || on_mouse(&app, x, native_y(y), kind));
+            let _ = h.run_on_main_thread(move || self::mouse(&app, x, y, kind));
         }
     });
     PANELS.with(|p| {
@@ -291,22 +291,17 @@ fn near_cursor(d: &DisplayInfo, cx: f64, cy: f64, w: f64, h: f64) -> (f64, f64) 
     if y + h > top {
         y = cy - h - gap;
     }
-    #[cfg(windows)]
-    { clamp_to_screen(d, x, y, w, h) }
-    #[cfg(target_os = "macos")]
-    {
-        // 상자처럼 메뉴바와 Dock을 가리지 않는다.
-        let (mut l, mut r, mut b) = (left, right, top - d.height_pt);
-        if let Some(t) = d.taskbar {
-            use um_platform::display::TaskbarSide::*;
-            match t.side { Left => l += t.thickness, Right => r -= t.thickness, Bottom => b += t.thickness, Top => {} }
-        }
-        clamp_in_screen(Rect { x: l, y: b, w: r - l, h: top - d.menu_h - b }, x, y, w, h)
+    // 상자처럼 메뉴바와 Dock(작업 표시줄)을 가리지 않는다.
+    let (mut l, mut r, mut b, mut t) = (left, right, top - extent(d.height_pt, d.scale), top - extent(d.menu_h, d.scale));
+    if let Some(bar) = d.taskbar {
+        use um_platform::display::TaskbarSide::*;
+        let n = extent(bar.thickness, d.scale);
+        match bar.side { Left => l += n, Right => r -= n, Bottom => b += n, Top => t -= n }
     }
+    clamp_in_screen(Rect { x: l, y: b, w: r - l, h: t - b }, x, y, w, h)
 }
 
-/// 솟는 상자(`Slime::apply_look`)와 같은 글자 모습과 바탕색.
-#[cfg(target_os = "macos")]
+/// 솟는 상자(`Slime::apply_look`)와 같은 글자 모습과 바탕색. Windows는 뒤를 흐리게 할 수 없어 거의 불투명하게 깐다.
 pub fn slime_back(st: &AppState) -> (um_render::slime::Look, [u8; 4]) {
     use um_core::slime::config::{Material, Tone};
     use um_render::slime::Look;
@@ -314,14 +309,13 @@ pub fn slime_back(st: &AppState) -> (um_render::slime::Look, [u8; 4]) {
     let dark = match cfg.tone { Tone::Auto => theme(&st.main).dark, Tone::Dark => true, Tone::Light => false };
     let (look, [r, g, b, a]) = match cfg.mat {
         Material::Solid => (Look::Solid, [0, 0, 0, 255]),
-        _ if dark => (Look::Glass, [16, 18, 24, 143]),
-        _ => (Look::Light, [250, 251, 253, 158]),
+        _ if dark => (Look::Glass, [16, 18, 24, if cfg!(windows) { 240 } else { 143 }]),
+        _ => (Look::Light, [250, 251, 253, if cfg!(windows) { 240 } else { 158 }]),
     };
     (look, [r, g, b, (f64::from(a) * (1.0 - cfg.clear / 100.0)) as u8])
 }
 
 /// 솟는 상자와 같은 자료·그림으로 만든 정보 창 한 장. 보일 AI가 없으면 None.
-#[cfg(target_os = "macos")]
 fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>) -> Option<panel::Rendered> {
     use um_core::slime::config::CardView;
     use um_core::slime::layout::{Ctx, Env, ItemKind, View};
@@ -337,7 +331,9 @@ fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>
     let (w, h, items) = ctx.card();
     let (look, [r, g, b, alpha]) = slime_back(st);
     let mut pm = tiny_skia::Pixmap::new((w * scale as f64).round() as u32, (h * scale as f64).round() as u32)?;
-    pm.fill(tiny_skia::Color::from_rgba8(r, g, b, alpha));
+    let back = [r, g, b, alpha].map(|v| f64::from(v) / 255.0);
+    // 맥은 패널 창이 모서리를 깎고, Windows는 그림에서 깎는다.
+    panel::fill_rrect(&mut pm, scale, 0.0, 0.0, w as f32, h as f32, if cfg!(windows) { HOVER_CORNER as f32 } else { 0.0 }, back);
     let row = emphasis.and_then(|id| data.ais.iter().position(|a| a.id == id));
     for i in &items {
         let ring = matches!(&i.kind, ItemKind::Widget { ai, .. } if !ai.is_empty() && Some(ai.as_str()) == emphasis);
@@ -350,8 +346,7 @@ fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>
     Some(panel::Rendered { width: pm.width() as f32 / scale, height: pm.height() as f32 / scale, pixmap: pm })
 }
 
-/// 맥의 정보 창 띄우기. 띄울 것이 없으면 false.
-#[cfg(target_os = "macos")]
+/// 상자와 같은 모습의 정보 창 띄우기. 띄울 것이 없으면 false.
 fn show_slime_card(p: &mut Panels, app: &AppHandle, st: &AppState, scale: f32, place: &impl Fn(f64, f64) -> (f64, f64)) -> bool {
     let emphasis = p.emphasis.first().filter(|_| st.main.hover_text_emphasis).map(|e| e.0.clone());
     // 마우스가 움직일 때마다 다시 만들지 않도록 내용이 달라질 때만 그린다(남은 시간 때문에 1분마다도).
@@ -363,17 +358,14 @@ fn show_slime_card(p: &mut Panels, app: &AppHandle, st: &AppState, scale: f32, p
         return true;
     }
     let Some(r) = slime_card(app, st, scale, emphasis.as_deref()) else { return false };
-    let (x, y) = place(r.width as f64, r.height as f64);
+    let (x, y) = place(extent(r.width as f64, scale as f64), extent(r.height as f64, scale as f64));
     if p.hover.show(r.pixmap.data(), r.pixmap.width(), r.pixmap.height(), scale as f64, x, y).is_ok() { p.hover_key = key; }
     true
 }
 
 fn show_hover_at(p: &mut Panels, app: &AppHandle, st: &AppState, scale: f32, border: bool, place: impl Fn(f64, f64) -> (f64, f64)) {
     if !border { set_emphasis(p, None, false); }
-    #[cfg(target_os = "macos")]
     if border && show_slime_card(p, app, st, scale, &place) { return; }
-    #[cfg(windows)]
-    let _ = app;
     let lines = hover_lines(st, border, if border && st.main.hover_text_emphasis { &p.emphasis } else { &[] });
     let key = format!("{scale}:{:?}:{:?}:{}", st.main.appearance, p.emphasis, lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("\n"));
     if key != p.hover_key || !p.hover.is_visible() {
@@ -481,6 +473,11 @@ fn with<R>(f: impl FnOnce(&mut Panels) -> R) -> Option<R> {
     PANELS.with(|p| p.borrow_mut().as_mut().map(f))
 }
 
+/// 마우스 소식(OS 전역 좌표)을 상자에 먼저 넘기고, 상자가 쓰지 않으면 정보 창이 쓴다.
+pub fn mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) {
+    if !crate::slime::on_mouse(app, x, y, kind) { on_mouse(app, x, native_y(y), kind); }
+}
+
 pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) {
     let st = crate::shared(app);
     let Ok(st) = st.try_lock() else { return };
@@ -517,7 +514,7 @@ pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) {
             p.tray_hover_rect = None;
         }
         #[cfg(target_os = "macos")]
-        if tray_hover_on(&st) && !crate::slime::is_open()
+        if st.slime.tray_hover && !crate::slime::is_open()
             && let Some(r) = p.tray
             && let Some((d, _, _)) = screen_of(&p.displays, r.x + r.w / 2.0, r.y + r.h / 2.0)
         {
@@ -571,34 +568,21 @@ fn card_chart_hover(p: &mut Panels, st: &AppState, x: f64, y: f64) {
 
 /// 핫코너가 설정된 꼭짓점인가(상자와 같은 거리로 본다).
 fn at_hot_corner(st: &AppState, d: &DisplayInfo, x: f64, y: f64) -> bool {
-    #[cfg(target_os = "macos")]
-    {
-        let near = |v: f64| v < st.slime.corner;
-        let (l, r, t, b) = (near(x), near(d.width_pt - x), near(y), near(d.height_pt - y));
-        [t && l, t && r, b && l, b && r].iter().zip(crate::slime::hot_corners(st)).any(|(at, hot)| *at && hot)
-    }
-    #[cfg(windows)]
-    { let _ = (st, d, x, y); false }
+    let near = |v: f64| v < st.slime.corner;
+    let (l, r, t, b) = (near(x), near(d.width_pt - x), near(y), near(d.height_pt - y));
+    [t && l, t && r, b && l, b && r].iter().zip(crate::slime::hot_corners(st)).any(|(at, hot)| *at && hot)
 }
 
-/// 메뉴바·트레이 아이콘을 누르면 할 일. 맥은 버튼마다 고르고, 상자를 끈 동안 '상자'는 정보 카드가 대신한다.
+/// 메뉴바·트레이 아이콘을 누르면 할 일. 버튼마다 고르고, 상자를 끈 동안 '상자'는 정보 카드가 대신한다.
 pub fn tray_does(st: &AppState, left: bool) -> TrayDo {
-    if cfg!(target_os = "macos") {
-        match if left { st.slime.tray_left } else { st.slime.tray_right } {
-            TrayDo::Box if !st.slime.box_on() => TrayDo::Card,
-            d => d,
-        }
-    } else if st.main.tray_click_mode.opens_card(left) { TrayDo::Card } else { TrayDo::Menu }
+    match if left { st.slime.tray_left } else { st.slime.tray_right } {
+        TrayDo::Box if !st.slime.box_on() => TrayDo::Card,
+        d => d,
+    }
 }
 
 /// 메뉴와 정보 카드를 함께 보이는가.
-pub fn menu_with_card(st: &AppState) -> bool {
-    if cfg!(target_os = "macos") { st.slime.tray_info } else { st.main.tray_click_mode == um_core::settings::TrayClickMode::Together }
-}
-
-fn tray_hover_on(st: &AppState) -> bool {
-    if cfg!(target_os = "macos") { st.slime.tray_hover } else { st.main.menu_bar_hover_info_enabled }
-}
+pub fn menu_with_card(st: &AppState) -> bool { st.slime.tray_info }
 
 /// 트레이 아이콘에 커서가 들어오거나 나감. `rect`는 패널 전역 좌표.
 pub fn tray_hover(app: &AppHandle, rect: Rect, inside: bool) {
@@ -608,7 +592,7 @@ pub fn tray_hover(app: &AppHandle, rect: Rect, inside: bool) {
         p.tray = Some(rect);
         #[cfg(windows)]
         { p.tray_hover_rect = inside.then_some(rect); }
-        if MENU_TRACKING.load(Ordering::Relaxed) > 0 || !inside || p.card_open || !tray_hover_on(&st) {
+        if MENU_TRACKING.load(Ordering::Relaxed) > 0 || !inside || p.card_open || !st.slime.tray_hover || crate::slime::is_open() {
             return hide_hover(p);
         }
         let ds = p.displays.clone();
@@ -738,7 +722,7 @@ pub fn refresh_cards(st: &AppState) {
 }
 
 // Windows 전역 좌표는 물리 픽셀을 유지하고 y축만 반전한다. DPI는 길이에만 적용한다.
-fn native_y(y: f64) -> f64 {
+pub fn native_y(y: f64) -> f64 {
     if cfg!(windows) { -y } else { y }
 }
 

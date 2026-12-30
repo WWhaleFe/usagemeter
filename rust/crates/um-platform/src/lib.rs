@@ -6,6 +6,9 @@
 pub mod dialog;
 pub mod display;
 pub mod mouse;
+#[cfg(any(windows, test))]
+mod soft;
+mod strip;
 pub mod store;
 pub mod toast;
 pub mod webview_proxy;
@@ -25,6 +28,20 @@ pub use mac::{corners, keys, scene, slime, wallpaper};
 pub use win::overlay::{OverlayStrip, keep_strips_on_top, raise_strips};
 #[cfg(windows)]
 pub use win::panel::InfoPanel;
+#[cfg(windows)]
+pub use win::{corners, keys, scene, slime, wallpaper};
+
+/// 다 쓰고 비었지만 앱이 쥐고 있는 메모리를 OS에 돌려준다. Windows는 힙이 스스로 돌려주므로 하지 않는다.
+pub fn release_memory() {
+    #[cfg(target_os = "macos")]
+    {
+        unsafe extern "C" {
+            fn malloc_zone_pressure_relief(zone: *mut std::ffi::c_void, goal: usize) -> usize;
+        }
+        // 빈 포인터와 0 = 모든 구역에서 돌려줄 수 있는 만큼 전부.
+        unsafe { malloc_zone_pressure_relief(std::ptr::null_mut(), 0) };
+    }
+}
 
 /// 시스템이 어두운 모드인지(앱 외관이 "시스템"일 때 패널 글자색을 정한다).
 pub fn system_dark() -> bool {

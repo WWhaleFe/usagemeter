@@ -241,3 +241,14 @@ option, optgroup { background-color: var(--surface); }
 .st.st.an .chip .dot { width:8px; height:8px; border-radius:4px; background:var(--off); }
 .st.st.an .chip.on .dot { background:var(--c, var(--ink)); }
 .st.st.an .chip.off { opacity:.5; }
+/* 분석 창은 읽는 화면이라 글자를 한 단계 키우고 대비를 높인다. */
+.st.st.an { --track:color-mix(in srgb, var(--ink) 12%, transparent); --tip:#fff; --text2:#363B43; --muted:#50555D; }
+:root[data-theme="light"] .st.st.an { --ok:#1D7A34; }
+:root[data-theme="dark"] .st.st.an { --tip:#16181D; --text2:#DDE0E5; --muted:#B4B9C2; }
+/* 바탕은 상자의 재질을 따른다. 검정은 상자와 같은 검정, 유리는 창 뒤 색이 여백에만 은은하게 비치고(맥) 카드는 거의 불투명하다. */
+:root[data-mat="solid"] .st.st.an { --win:#000; --card:#17181C; --seg:#17181C; --on:#3A3D45; }
+:root[data-mat="glass"][data-platform="mac"], :root[data-mat="glass"][data-platform="mac"] body { background:transparent; }
+:root[data-mat="glass"][data-platform="mac"] .st.st.an { --win:rgb(20 22 28 / calc(50% + var(--see) * .4)); --card:rgb(36 38 45 / .94); --seg:rgb(36 38 45 / .94); --on:#4A4D56; --line:rgb(255 255 255 / .14); }
+:root[data-mat="glass"][data-platform="mac"][data-theme="light"] .st.st.an { --win:rgb(238 240 245 / calc(50% + var(--see) * .4)); --card:rgb(255 255 255 / .94); --seg:rgb(224 227 233 / .94); --on:#fff; --line:rgb(22 24 29 / .1); }
+:root[data-mat="glass"][data-platform="mac"] .st.st.an button.primary { color:#16181D; }
+:root[data-mat="glass"][data-platform="mac"][data-theme="light"] .st.st.an button.primary { color:#fff; }

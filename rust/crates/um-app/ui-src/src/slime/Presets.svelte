@@ -43,8 +43,10 @@
     if (group === 'ring' || group === 'color') return ring(0, group === 'ring' ? 54 : 46,o,fill) + (group === 'color' ? ring(2,46,o,fill) : '');
     if (o.mode === 'line') return `<svg width="120" height="80" viewBox="0 0 96 56">${formArt.line}</svg>`;
     const bg = o.mat === 'glass' ? (o.tone === 'light' ? '#d2d6d9' : '#303841') : o.mat === 'bar' ? '#36434e' : '#000';
-    const r = (o.fitR ? 26 : o.radius) * .6;
-    return `<svg width="128" height="80" viewBox="0 0 128 80">${o.mode === 'both' ? '<rect x="1" y="1" width="126" height="78" rx="6" fill="none" stroke="#d97857" stroke-width="2"/>' : ''}<path d="M${8-o.flare*.2} 0Q8 0 8 8V${64-r}Q8 64 ${8+r} 64H${120-r}Q120 64 120 ${64-r}V8Q120 0 ${120+o.flare*.2} 0" fill="${bg}" fill-opacity="${1-o.clear/100}"/><g transform="translate(18 8)">${ring(0,42,o,fill)}</g><g transform="translate(68 8)">${ring(2,42,o,fill)}</g></svg>`;
+    const r = (o.fitR ? (ui.s?.platform === 'win' ? 12 : 26) : o.radius) * .6;
+    const box = o.boxForm === 'float' ? `M8 ${8+r}Q8 8 ${8+r} 8H${120-r}Q120 8 120 ${8+r}V${72-r}Q120 72 ${120-r} 72H${8+r}Q8 72 8 ${72-r}` : `M${8-o.flare*.2} 0Q8 0 8 8V${64-r}Q8 64 ${8+r} 64H${120-r}Q120 64 120 ${64-r}V8Q120 0 ${120+o.flare*.2} 0`;
+    const y = o.boxForm === 'float' ? 19 : 8;
+    return `<svg width="128" height="80" viewBox="0 0 128 80">${o.mode === 'both' ? '<rect x="1" y="1" width="126" height="78" rx="6" fill="none" stroke="#d97857" stroke-width="2"/>' : ''}<path d="${box}" fill="${bg}" fill-opacity="${1-o.clear/100}"/><g transform="translate(18 ${y})">${ring(0,42,o,fill)}</g><g transform="translate(68 ${y})">${ring(2,42,o,fill)}</g></svg>`;
   }
   const items = $derived((presets[group] || []).filter(p => ui.s?.glass || p.s?.mat !== 'glass').map((p,i) => ({value:String(i),name:p.n,desc:p.d,art:art(p),active:same(p)})));
   function remember() { const { myColors: _keep, ...rest } = JSON.parse(JSON.stringify(cfg)); previous = rest; }

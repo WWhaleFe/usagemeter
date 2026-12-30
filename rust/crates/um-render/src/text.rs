@@ -81,6 +81,13 @@ fn fonts() -> &'static Mutex<Fonts> {
     FONTS.get_or_init(|| Mutex::new(build()))
 }
 
+/// 그려 둔 글자 그림을 비운다(크기와 글자마다 쌓이기만 한다). 다음에 그릴 때 다시 만든다.
+pub fn trim() {
+    if let Some(f) = FONTS.get() {
+        f.lock().unwrap_or_else(|e| e.into_inner()).cache = SwashCache::new();
+    }
+}
+
 /// 한 줄 높이(pt). Swift NSTextField/SwiftUI 기본 줄 간격에 가깝게 글자 크기의 1.2배를 올림한다.
 pub fn line_height(size: f32) -> f32 {
     (size * 1.2).ceil()

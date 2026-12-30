@@ -38,7 +38,6 @@ pub struct AppState {
     /// 솟는 상자(3.0) 설정. 2.3으로 되돌려도 남도록 `slime.json`에 따로 둔다.
     pub slime: um_core::slime::config::SlimeConfig,
     /// 상자 배치를 고치는 중이면 그 상태(저장하지 않는다).
-    #[cfg(target_os = "macos")]
     pub slime_edit: Option<crate::slime_edit::SlimeEdit>,
     pub history: Option<HistoryDb>,
     /// 저장 프리셋(최대 10개)과 "기본 상태"(설정 창에서 저장·되돌리기).
@@ -69,7 +68,6 @@ impl AppState {
             seeds: BTreeMap::new(),
             hide_overlay: false,
             slime: Default::default(),
-            #[cfg(target_os = "macos")]
             slime_edit: None,
             history: None,
             presets: vec![],
@@ -326,6 +324,7 @@ impl AppState {
         for settings in self.displays.values_mut() {
             settings.extra_accounts.clone_from(&self.main.extra_accounts);
             settings.account_labels.clone_from(&self.main.account_labels);
+            settings.account_tags.clone_from(&self.main.account_tags);
             settings.provider_order.clone_from(&self.main.provider_order);
         }
     }
@@ -366,7 +365,7 @@ fn read_json(p: &Path) -> Option<Settings> {
 
 /// 상자 설정을 읽는다. 읽을 수 없는 파일은 지우지 않고 옆으로 옮겨 둔다.
 fn read_slime(dir: &Path, known_user: bool) -> um_core::slime::config::SlimeConfig {
-    use um_core::slime::config::{Mode, SlimeConfig};
+    use um_core::slime::config::{Material, Mode, SlimeConfig};
     let path = dir.join("slime.json");
     let mut c = match std::fs::read_to_string(&path).map(|t| serde_json::from_str::<SlimeConfig>(&t)) {
         Ok(Ok(c)) => c,
@@ -377,8 +376,8 @@ fn read_slime(dir: &Path, known_user: bool) -> um_core::slime::config::SlimeConf
         }
         Err(_) => SlimeConfig { mode: if known_user { Mode::Both } else { Mode::Box }, ..Default::default() },
     };
-    // Windows 상자는 아직 없다(계획서: 맥 먼저).
-    if cfg!(windows) { c.mode = Mode::Line; }
+    // 유리는 맥에만 있다.
+    if cfg!(windows) && c.mat == Material::Glass { c.mat = Material::Solid; }
     c.normalize();
     c
 }

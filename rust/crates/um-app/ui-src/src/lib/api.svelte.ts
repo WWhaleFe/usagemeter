@@ -5,7 +5,7 @@ import { listen } from '@tauri-apps/api/event';
 // Rust `ipc::ui_state`가 돌려주는 값(필드는 그쪽 주석 참고). 설정 스냅샷 키는 Swift 저장 형식(camelCase) 그대로.
 export type Snapshot = Record<string, any>;
 export interface Provider {
-  service: string; extra: boolean; label: string;
+  service: string; extra: boolean; label: string; tags: string[];
   id: string; name: string; loggedIn: boolean; experimental: boolean; color: string;
   items: { id: string; name: string; ratio: number; color: string; key: string }[];
   itemsLive: boolean;
@@ -13,7 +13,7 @@ export interface Provider {
 }
 export type SlimePlace = 't' | 'b' | 'l' | 'r' | 'tl' | 'tr' | 'bl' | 'br' | 'm';
 export type TrayDo = 'menu' | 'card' | 'box';
-export interface SlimeCell { t: 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models'; ai?: string; x?: number; y?: number; w: number; h?: number }
+export interface SlimeCell { t: 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models' | 'detail'; ai?: string; x?: number; y?: number; w: number; h?: number }
 export interface SlimeGrid { c: number; r: number; w: SlimeCell[] }
 export interface SlimeLayouts { h: SlimeGrid; v: SlimeGrid; c: SlimeGrid }
 export interface SlimeCfg {
@@ -78,6 +78,8 @@ export interface SlimeCfg {
   itemColors: string[];
   hoverColor: boolean;
   cardView: 'glance' | 'detail';
+  followBy: 'edge' | 'rest';
+  boxForm: 'slime' | 'float'; floatGap: number; openView: 'glance' | 'detail';
   hotAway: boolean;
   trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; headBtn: 'icon' | 'text'; toolBtn: 'icon' | 'text'; trayHover: boolean;
   mainColor: boolean;
@@ -98,6 +100,8 @@ export interface SlimeCfg {
 
 export interface UiState {
   slime: SlimeCfg | null; slimeAis: string[]; slimeMain: string; glass: boolean;
+  /** 분석 창의 색. ai = AI마다 농도 여섯 단계. */
+  chart: { dark: boolean; mat: 'solid' | 'bar' | 'glass'; clear: number; ai: Record<string, string[]>; accent: string };
   slimeLayouts: SlimeLayouts | null;
   slimeEdit: { kind: 'h' | 'v' | 'c'; sel: number | null; undo: boolean } | null;
   dockSide: 'top' | 'bottom' | 'left' | 'right' | null;

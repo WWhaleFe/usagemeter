@@ -18,12 +18,17 @@ objc2-core-graphics = { workspace = true, features = ["CGImage", "CGColorSpace",
 objc2-core-foundation = { version = "0.3.2", features = ["CFData", "CFString", "CFUUID", "CFArray", "CFCGTypes", "CFDictionary", "CFNumber", "CFURL"] }
 objc2-image-io = { version = "0.3.2", default-features = false, features = ["std", "CGImageSource", "objc2-core-graphics"] }
 
+[dev-dependencies]
+tiny-skia.workspace = true
+
 [target.'cfg(windows)'.dependencies]
+tiny-skia.workspace = true
 windows = { workspace = true, features = [
   "Win32_Foundation",
   "Wdk_System_SystemServices",
   "Win32_System_SystemInformation",
   "Win32_Graphics_Gdi",
+  "Win32_Graphics_Dwm",
   "Win32_Devices_Display",
   "Win32_System_LibraryLoader",
   "Win32_UI_WindowsAndMessaging",

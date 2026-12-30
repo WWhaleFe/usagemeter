@@ -102,7 +102,8 @@ struct Stats {
 /// 하루마다의 합을 오늘까지 7일로 채운다. `starts` = 날마다의 시작 시각.
 fn week_bars(starts: &[f64], week: &[char], of: impl Fn(f64) -> f64, text: impl Fn(f64) -> String) -> DayBars {
     DayBars { days: starts.iter().map(|&t| {
-        let v = of(t);
+        // 쓴 것이 없으면 빈 합이 -0.0이라 "-0%"로 적힌다.
+        let v = of(t) + 0.0;
         let name = week.get(analytics::local_weekday(&Local, t) as usize).map(|c| c.to_string()).unwrap_or_default();
         (name, v, text(v))
     }).collect() }
@@ -185,6 +186,7 @@ fn stats(app: &AppHandle, st: &AppState, ais: &[AiData], now: f64, all: bool) ->
 pub fn build(app: &AppHandle, st: &AppState, views: &HashMap<String, String>) -> SlimeData { gather(app, st, views, false) }
 
 /// 맥 위젯에 내보낼 자료. 배치와 상관없이 모두 담는다.
+#[cfg(target_os = "macos")]
 pub fn everything(app: &AppHandle, st: &AppState) -> SlimeData { gather(app, st, &HashMap::new(), true) }
 
 fn gather(app: &AppHandle, st: &AppState, views: &HashMap<String, String>, all: bool) -> SlimeData {
@@ -250,7 +252,7 @@ fn gather(app: &AppHandle, st: &AppState, views: &HashMap<String, String>, all: 
 
     let Stats { days, heat, token_days, models } = stats(app, st, &ais, now_s, all);
     SlimeData { days, heat, token_days, models, trends, main, views: views.clone(), reset, pace, tokens, toast: None, ais, words: Words {
-        glance: t("slime.glance"), detail: t("slime.detail"), settings: t("slime.btnSettings"), close: t("sl.036"), refresh: t("slime.btnRefresh"), analytics: t("slime.btnAnalytics"), lines: t("slime.btnLines"),
+        glance: t("slime.glance"), detail: t("slime.detail"), settings: t("slime.btnSettings"), close: t("sl.036"), done: t("slime.editDone"), refresh: t("slime.btnRefresh"), analytics: t("slime.btnAnalytics"), lines: t("slime.btnLines"),
         retrying: t("slime.retrying"), five: t("slime.fiveHour"), weekly: t("slime.weekly"),
         day: t("slime.day"), hour: t("cd.hour"), minute: t("cd.min"),
         all: t("slime.allAis"), all_wide: format!("{} {range}", t("slime.allAis")), ago: tf("slime.agoFmt", lang, &range), now: t("slime.now"),

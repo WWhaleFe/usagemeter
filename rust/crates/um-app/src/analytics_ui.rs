@@ -145,9 +145,10 @@ pub(crate) fn eta(stt: &a::SeriesStats, reset_at: Option<f64>, now: f64) -> Eta 
     }
 }
 
-/// 분석 창 데이터. `range` = day1|day3|week|month, `scope` = AI id(없으면 전체), `items` = 고른 세부 항목 id(비면 전체).
+/// 분석 창 데이터. `range` = day1|day3|week|month, `scope` = AI id(없으면 전체), `items` = 고른 세부 항목 id(비면 전체),
+/// `tags` = 고른 계정 태그(비면 모든 계정).
 #[tauri::command]
-pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items: Vec<String>) -> Value {
+pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items: Vec<String>, tags: Vec<String>) -> Value {
     let now = chrono::Utc::now().timestamp_millis() as f64 / 1000.0;
     let r = range_of(&range);
     let since = r.since(now);
@@ -155,11 +156,14 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
     let st = crate::shared(&app);
     let st = st.lock().unwrap();
 
-    let ai_all = ai_series(&st, since);
-    let has_data: Vec<String> = st
-        .main
-        .provider_order
+    let colors = crate::chart_colors::Colors::new(&st);
+    let accounts: Vec<&String> = st.main.provider_order.iter().filter(|id| st.main.has_tag(id, &tags)).collect();
+    let mut ai_all = ai_series(&st, since);
+    ai_all.retain(|s| accounts.contains(&&s.provider));
+    for s in &mut ai_all { s.color = hex(colors.ai(&s.provider)); }
+    let has_data: Vec<String> = accounts
         .iter()
+        .copied()
         .filter(|id| ai_all.iter().any(|s| &s.provider == *id) || st.history.as_ref().is_some_and(|db| !db.item_ids(id, since).unwrap_or_default().is_empty()))
         .cloned()
         .collect();
@@ -171,11 +175,13 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
     let mut shown: Vec<&S> = vec![];
     // 세부 항목 탭에서 "분석"을 끈 항목은 이 창에서만 뺀다(내보내기는 전부).
     let hidden = &st.main.sub_item_analytics_hidden;
-    let all_groups: Groups = st
-        .main
-        .provider_order
+    let all_groups: Groups = accounts
         .iter()
-        .map(|id| (id.clone(), item_series(&st, id, since).into_iter().filter(|s| !s.item.as_ref().is_some_and(|i| hidden.contains(&format!("{id}/{i}")))).collect()))
+        .copied()
+        .map(|id| (id.clone(), item_series(&st, id, since).into_iter().enumerate().map(|(n, mut s)| {
+            s.color = hex(colors.item(id, n, s.rgba));
+            s
+        }).filter(|s| !s.item.as_ref().is_some_and(|i| hidden.contains(&format!("{id}/{i}")))).collect()))
         .collect();
     let picked_groups: Groups;
     if let Some(id) = scope.as_ref().filter(|id| spec::for_account(id).is_some()) {
@@ -206,12 +212,31 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
     let busiest = busiest_hour(&tz, ai.iter().map(|s| &s.series));
     let heat = heat_cells(&tz, 0, ai.iter().map(|s| &s.series));
 
+    // 바로 앞 같은 길이 기간의 소비. 그때 기록이 없으면 비교하지 않는다.
+    let before = since - (now - since);
+    let earliest = st.history.as_ref().and_then(|db| db.earliest().ok().flatten());
+    let covered = earliest.is_some_and(|e| e <= before + (now - since) * 0.1);
+    let prev = |s: &S| -> Option<f64> {
+        let db = st.history.as_ref().filter(|_| covered)?;
+        let ev = match &s.item {
+            Some(i) => drops(&db.item_series(&s.provider, i, before).ok()?),
+            None => db.consumption_events(&s.provider, before).ok()?,
+        };
+        Some(ev.iter().filter(|e| e.t < since).map(|e| e.amount).sum())
+    };
+    let prev_total = ai.iter().map(|s| prev(s)).sum::<Option<f64>>();
+    // 고른 기간과 상관없이 남아 있는 기록(35일)을 하루씩 더한다. [AI, 날마다 [자정, 회분]].
+    let daily: Vec<Value> = ai.iter().filter_map(|s| {
+        let ev = st.history.as_ref()?.consumption_events(&s.provider, now - 35.0 * 86400.0).ok()?;
+        Some(json!({"provider": s.provider, "name": s.name, "color": s.color, "days": bucket_sums(&tz, AnalyticsRange::Month, &ev)}))
+    }).collect();
+
     let series_v: Vec<Value> = shown
         .iter()
         .map(|s| {
             json!({
                 "provider": s.provider, "item": s.item, "name": s.name, "color": s.color,
-                "consumed": s.series.consumed(),
+                "consumed": s.series.consumed(), "prev": prev(s),
                 "hours": hour_sums(&tz, &s.series.events).to_vec(),
                 "remaining": downsample(&s.series.points, since, now, 240).iter().map(|p| [p.t, p.r]).collect::<Vec<_>>(),
                 "buckets": bucket_sums(&tz, r, &s.series.events),
@@ -233,25 +258,27 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
                     };
                     json!({
                         "name": s.name, "color": s.color, "current": stt.current, "consumed": stt.consumed,
-                        "resets": stt.resets, "windowUse": stt.window_use, "limitHits": stt.limit_hits,
+                        "resets": stt.resets, "tone": colors.warn(stt.current).map_or_else(|| s.color.clone(), hex), "resetAt": s.reset_at.filter(|t| *t > now),
+                        "fiveHour": s.item.as_deref() == Some("5h"), "windowUse": stt.window_use, "limitHits": stt.limit_hits,
                         "ratePerHour": stt.rate_per_hour, "eta": eta,
                     })
                 })
                 .collect();
-            json!({"id": id, "name": st.main.account_name(id), "color": hex(provider_color(&st.main, id)), "rows": rows})
+            json!({"id": id, "name": st.main.account_name(id), "color": hex(colors.ai(id)), "rows": rows})
         })
         .collect();
 
     json!({
         "now": now, "since": since, "bucketSeconds": r.bucket_seconds(),
-        "earliest": st.history.as_ref().and_then(|db| db.earliest().ok().flatten()),
+        "earliest": earliest, "daily": daily,
         "hasData": has_data,
-        "providers": st.main.provider_order.iter().map(|id| json!({"id": id, "name": st.main.account_name(id), "color": hex(provider_color(&st.main, id))})).collect::<Vec<_>>(),
+        "tags": st.main.all_tags(),
+        "providers": accounts.iter().copied().map(|id| json!({"id": id, "name": st.main.account_name(id), "color": hex(colors.ai(id))})).collect::<Vec<_>>(),
         "scopedItems": scoped_items,
         "itemMode": shown_is_items,
         "kpi": {
             "total": a::times(total), "dailyAvg": a::times(total / days),
-            "busiest": busiest, "hits": hits,
+            "busiest": busiest, "hits": hits, "sum": total, "prev": prev_total,
         },
         "series": series_v,
         "heat": { "weekdays": heat.weekdays.to_vec(), "cells": heat.cells.iter().map(|c| [c.row as f64, c.hour as f64, c.amount]).collect::<Vec<_>>() },

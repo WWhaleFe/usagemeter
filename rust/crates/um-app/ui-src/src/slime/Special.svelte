@@ -15,11 +15,15 @@
     { value: 'bend', name: labels['ㄱ자로 꺾기'], desc: labels['가로와 세로에 함께 걸치고, 마우스를 따라 꺾이는 곳이 바뀝니다'], path: 'M0 0H122Q114 0 114 8V22Q114 30 106 30H38Q30 30 30 38V64Q30 72 22 72H8Q0 72 0 80Z', points: [[15,15],[39,15],[63,15],[87,15],[15,39],[15,58]] },
     { value: 'rect', name: labels['사각형'], desc: labels['위·아래 상자와 똑같은 배치로 꼭짓점에 붙습니다'], path: 'M0 0H112Q104 0 104 8V46Q104 54 96 54H8Q0 54 0 62Z', points: [[15,15],[39,15],[63,15],[87,15],[15,39],[39,39],[63,39],[87,39]] }
   ].map(o => ({ ...o, art: `<svg viewBox="0 0 280 80" preserveAspectRatio="xMinYMin slice"><path d="${o.path}" fill="#000"/>${o.points.map(([x,y]) => `<circle cx="${x}" cy="${y}" r="7" fill="none" stroke="#fff" stroke-width="3"/>`).join('')}</svg>` }));
+  const formItems = $derived([
+    { value: 'slime', name: 'sl.formSlime', desc: 'sl.formSlimeNote', path: 'M10 0Q18 0 18 8V44Q18 56 30 56H98Q110 56 110 44V8Q110 0 118 0Z', y: 7 },
+    { value: 'float', name: 'sl.formFloat', desc: 'sl.formFloatNote', path: 'M30 12H98Q110 12 110 24V56Q110 68 98 68H30Q18 68 18 56V24Q18 12 30 12Z', y: 19 }
+  ].map(o => ({ ...o, art: `<svg width="128" height="80" viewBox="0 0 128 80"><path d="${o.path}" fill="#000"/><g transform="translate(22 ${o.y})">${ring(0,42,config,fill)}</g><g transform="translate(64 ${o.y})">${ring(2,42,config,fill)}</g></svg>` })));
   const fill = $derived(ui.s?.main.barFillMode || 'remaining');
   const materialItems = $derived([
-    { value: 'solid', name: labels['검은 슬라임'], desc: labels['투명도를 올리면 뒤가 비칩니다'] },
+    { value: 'solid', name: 'slime.matSolid', desc: labels['투명도를 올리면 뒤가 비칩니다'] },
     { value: 'bar', name: labels['메뉴바와 같은 색'], desc: labels['메뉴바가 늘어난 것처럼 이어집니다'] },
-    ...(ui.s?.glass ? [{ value: 'glass', name: labels['유리 슬라임'], desc: labels['맥의 유리 디자인. 뒤가 흐리게 비치고 가장자리가 빛납니다'] }] : [])
+    ...(ui.s?.glass ? [{ value: 'glass', name: 'slime.matGlass', desc: labels['맥의 유리 디자인. 뒤가 흐리게 비치고 가장자리가 빛납니다'] }] : [])
   ].map(o => ({ ...o, art: `<svg width="120" height="80" viewBox="0 0 120 80"><rect x="8" width="104" height="64" rx="16" fill="${o.value === 'solid' ? '#000' : o.value === 'bar' ? '#36434e' : '#384047'}"/><g transform="translate(16 8)">${ring(0,42,config,fill)}</g><g transform="translate(62 8)">${ring(2,42,config,fill)}</g></svg>` })));
   function togglePlace(place: string) {
     const on = config.places.includes(place);
@@ -38,6 +42,10 @@
   </div>
 {:else if kind === 'cornerPs'}
   <Cards items={cornerChoices} value={config.cshape} columns={2} onchange={(v) => { preview.place = 'tr'; change({ cshape: v }); }} />
+{:else if kind === 'formPs'}
+  <Cards items={formItems} value={config.boxForm} columns={2} onchange={(v) => change({ boxForm: v })} />
+{:else if kind === 'barsFloat'}
+  <div class="row" data-label={t('sl.floatBars')}><div class="l">{t('sl.floatBars')}<small class="control-note">{t('sl.floatBarsNote')}</small></div></div>
 {:else if kind === 'menuPs'}
   <Cards items={choices.menu} value={config.menuWay} columns={4} onchange={(v) => { preview.place = 't'; change({ menuWay: v }); }} />
 {:else if kind === 'dockPs'}

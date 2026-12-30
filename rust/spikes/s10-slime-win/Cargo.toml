@@ -1,0 +1,21 @@
+[package]
+name = "s10-slime-win"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[workspace]
+
+[dependencies]
+um-core = { path = "../../crates/um-core" }
+um-render = { path = "../../crates/um-render" }
+um-platform = { path = "../../crates/um-platform" }
+tiny-skia = "0.12.0"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62.2", features = ["Win32_UI_WindowsAndMessaging", "Win32_UI_HiDpi", "Win32_Foundation"] }
+
+[profile.release]
+opt-level = "s"
+lto = "thin"
+strip = true

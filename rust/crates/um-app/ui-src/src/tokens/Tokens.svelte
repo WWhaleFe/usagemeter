@@ -62,7 +62,14 @@
   const OTHER = '__other';
   const order = $derived(d?.modelOrder ?? []);
   const modelKey = (m: string) => { const i = order.indexOf(m); return i >= 0 && i < palette.order.length ? m : OTHER; };
-  const modelColor = (k: string) => (k === OTHER ? 'var(--fg3)' : palette.order[order.indexOf(k)] ?? 'var(--fg3)');
+  // 모델은 그 모델을 만든 AI의 색을 쓰고, 같은 AI의 모델끼리는 농도로 가른다.
+  const maker = (m: string) => (/claude|opus|sonnet|haiku|fable/i.test(m) && m !== '__claude_gpt' ? 'claude' : /gpt|codex|^o\d/i.test(m) ? 'codex' : /gemini/i.test(m) ? 'gemini' : /grok/i.test(m) ? 'grok' : '');
+  const shades = (service: string) => ui.s!.chart.ai[service] ?? ui.s!.chart.ai[ui.s!.providers.find((x) => x.service === service)?.id ?? ''];
+  const colorOf = $derived.by(() => {
+    const seen: Record<string, number> = {};
+    return new Map(order.map((m) => { const s = maker(m), n = (seen[s] = (seen[s] ?? -1) + 1), c = shades(s); return [m, c?.[Math.min(n, c.length - 1)] ?? 'var(--fg3)']; }));
+  });
+  const modelColor = (k: string) => (k === OTHER ? 'var(--fg3)' : colorOf.get(k) ?? 'var(--fg3)');
   const modelName = (k: string) => (k === OTHER ? t('tokens.other') : k === '__claude_gpt' ? t('tokens.agyThirdParty') : k || '?');
 
   // ---------- 추이(쌓은 세로 막대) ----------
@@ -137,7 +144,8 @@
   // ---------- 요일 × 시간 ----------
   const heat = $derived((kind === 'all' ? d?.weekdayHour : d?.weekdayHourNoCache) ?? []);
   const heatMax = $derived(Math.max(1, ...heat.flat()));
-  const ramp = palette.sequential;
+  // 분석 창의 대표 색을 옅은 데서 진한 데로.
+  const ramp = $derived([14, 26, 40, 54, 68, 84, 100].map((p) => `color-mix(in srgb, ${ui.s!.chart.accent} ${p}%, transparent)`));
   const heatColor = (v: number) => (v <= 0 ? 'var(--seg)' : ramp[Math.min(ramp.length - 1, Math.floor(Math.sqrt(v / heatMax) * (ramp.length - 1) + 0.5))]);
   const weekdayNames = $derived(Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(ui.s?.lang ?? 'ko', { weekday: 'short' }).format(new Date(2026, 10, 16 + i))));
   const anyOn = $derived(ll?.sources.some((s) => s.enabled) ?? false);
@@ -315,12 +323,12 @@
               {@const tt = t0 + (t1 - t0) * f}
               <text x={tx(tt)} y={h - 4} text-anchor={f === 0 ? 'start' : f === 1 ? 'end' : 'middle'}>{fmtMD(new Date(tt * 1000))} {pad(new Date(tt * 1000).getHours())}:00</text>
             {/each}
-            <polyline class="ln" stroke={palette.order[3]} points={lim.filter((p) => p.primary != null).map((p) => `${tx(p.t)},${ty(p.primary!)}`).join(' ')} />
-            <polyline class="ln" stroke={palette.order[4]} points={lim.filter((p) => p.secondary != null).map((p) => `${tx(p.t)},${ty(p.secondary!)}`).join(' ')} />
+            <polyline class="ln" stroke={(shades('codex')?.[0] ?? 'var(--ink)')} points={lim.filter((p) => p.primary != null).map((p) => `${tx(p.t)},${ty(p.primary!)}`).join(' ')} />
+            <polyline class="ln" stroke={(shades('codex')?.[3] ?? 'var(--fg3)')} points={lim.filter((p) => p.secondary != null).map((p) => `${tx(p.t)},${ty(p.secondary!)}`).join(' ')} />
           </svg>
         {/snippet}
       </ChartBox>
-      <div class="legend"><span><i class="ln-key" style:background={palette.order[3]}></i>{t('menu.line5h')}</span><span><i class="ln-key" style:background={palette.order[4]}></i>{t('menu.lineWeekly')}</span></div>
+      <div class="legend"><span><i class="ln-key" style:background={(shades('codex')?.[0] ?? 'var(--ink)')}></i>{t('menu.line5h')}</span><span><i class="ln-key" style:background={(shades('codex')?.[3] ?? 'var(--fg3)')}></i>{t('menu.lineWeekly')}</span></div>
     </Card>
   {/if}
   <p class="caption">{t(d.agy ? 'tokens.agyFoot' : 'tokens.note')}</p>
@@ -335,8 +343,8 @@
   .kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
   .kpis.four { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .tile { background: var(--card-bg); border: var(--card-border); border-radius: var(--card-r); padding: 16px 20px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
-  .tt { font-size: 13px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .tile b { font-size: 24px; line-height: 32px; font-weight: 700; }
+  .tt { font-size: 14px; line-height: 20px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tile b { font-size: 28px; line-height: 36px; font-weight: 700; }
 
   .cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   @media (max-width: 860px) { .cols { grid-template-columns: minmax(0, 1fr); } .kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -347,14 +355,14 @@
   .col:hover :global(.hit) { fill: color-mix(in srgb, var(--fg) 6%, transparent); }
   .ln { fill: none; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 
-  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; line-height: 20px; color: var(--text2); }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 13px; line-height: 20px; color: var(--text2); }
   .legend span { display: inline-flex; align-items: center; gap: 5px; }
   .sw { display: inline-block; width: 9px; height: 9px; border-radius: 2px; flex: none; }
   .ln-key { display: inline-block; width: 12px; height: 2px; border-radius: 1px; }
 
   /* 순위 가로 막대: 이름 · 막대(가는 8px) · 값 · 비율. 값은 열로 맞춘다. */
   .ranked { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  .ranked li { display: grid; grid-template-columns: minmax(90px, 38%) minmax(40px, 1fr) 56px 36px; gap: 10px; align-items: center; font-size: 12px; }
+  .ranked li { display: grid; grid-template-columns: minmax(90px, 38%) minmax(40px, 1fr) 56px 36px; gap: 10px; align-items: center; font-size: 13px; }
   .name { display: flex; align-items: center; gap: 6px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .track { height: 8px; border-radius: 4px; background: color-mix(in srgb, var(--fg) 8%, transparent); overflow: hidden; }
   .fill { display: block; height: 100%; min-width: 2px; border-radius: 0 4px 4px 0; }
@@ -365,10 +373,10 @@
   .sub { grid-column: 1 / -1; margin-top: -4px; }
 
   .heat { display: grid; grid-template-columns: 28px repeat(24, minmax(0, 1fr)); gap: 2px; align-items: center; }
-  .wd, .hx { font-size: 12px; color: var(--muted); }
+  .wd, .hx { font-size: 13px; color: var(--muted); }
   .hx { white-space: nowrap; overflow: visible; }
   .cell { height: 14px; border-radius: 2px; }
-  .scale { display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: 12px; color: var(--muted); }
+  .scale { display: flex; align-items: center; gap: 3px; justify-content: flex-end; font-size: 13px; color: var(--muted); }
   .scale i { width: 14px; height: 8px; border-radius: 2px; }
   .scale span { margin: 0 3px; }
 </style>

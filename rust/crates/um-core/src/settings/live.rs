@@ -182,6 +182,8 @@ pub struct Settings {
     pub hover_corner_size: f64,
     pub extra_accounts: Vec<String>,
     pub account_labels: BTreeMap<String, String>,
+    /// 계정마다 사용자가 붙인 태그(분석 창에서 거르는 데 쓴다).
+    pub account_tags: BTreeMap<String, Vec<String>>,
     pub provider_order: Vec<String>,
     pub notify_enabled: bool,
     pub notify_thresholds: BTreeSet<u32>,
@@ -277,6 +279,7 @@ impl Settings {
         if !is_extra(id) || !self.extra_accounts.iter().any(|s| s == id) { return false; }
         self.extra_accounts.retain(|s| s != id);
         self.account_labels.remove(id);
+        self.account_tags.remove(id);
         self.provider_layouts.remove(id);
         self.provider_colors.remove(id);
         self.border_hidden_ids.remove(id);
@@ -298,11 +301,37 @@ impl Settings {
         if label.is_empty() { self.account_labels.remove(id); } else { self.account_labels.insert(id.into(), label); }
     }
 
-    /// 프리셋은 계정 목록과 이름을 유지한다.
+    /// 태그를 통째로 바꾼다. 빈 것과 겹치는 것을 빼고, 하나에 20자, 계정마다 다섯 개까지.
+    pub fn tag_account(&mut self, id: &str, tags: &[String]) {
+        if !self.provider_order.iter().any(|s| s == id) { return; }
+        let mut out: Vec<String> = Vec::new();
+        for t in tags {
+            let t: String = t.trim().chars().take(20).collect();
+            if !t.is_empty() && !out.contains(&t) && out.len() < 5 { out.push(t); }
+        }
+        if out.is_empty() { self.account_tags.remove(id); } else { self.account_tags.insert(id.into(), out); }
+    }
+
+    /// 쓰고 있는 태그 전부(계정 순서대로, 겹치지 않게).
+    pub fn all_tags(&self) -> Vec<String> {
+        let mut out: Vec<String> = Vec::new();
+        for t in self.provider_order.iter().filter_map(|id| self.account_tags.get(id)).flatten() {
+            if !out.contains(t) { out.push(t.clone()); }
+        }
+        out
+    }
+
+    /// 고른 태그가 하나라도 붙은 계정인지. 고른 것이 없으면 모두 맞다.
+    pub fn has_tag(&self, id: &str, tags: &[String]) -> bool {
+        tags.is_empty() || self.account_tags.get(id).is_some_and(|v| v.iter().any(|t| tags.contains(t)))
+    }
+
+    /// 프리셋은 계정 목록과 이름, 태그를 유지한다.
     pub fn apply_preset(&mut self, snapshot: &SettingsSnapshot) {
         let mut snapshot = snapshot.clone();
         snapshot.extra_accounts = Some(self.extra_accounts.clone());
         snapshot.account_labels = Some(self.account_labels.clone());
+        snapshot.account_tags = Some(self.account_tags.clone());
         self.apply_snapshot(&snapshot);
     }
 
@@ -355,6 +384,7 @@ impl Settings {
     pub fn apply_snapshot(&mut self, s: &SettingsSnapshot) {
         self.extra_accounts = s.extra_accounts.clone().unwrap_or_default();
         self.account_labels = s.account_labels.clone().unwrap_or_default();
+        self.account_tags = s.account_tags.clone().unwrap_or_default();
         self.provider_order = s.provider_order.clone().unwrap_or_else(|| self.provider_order.clone());
         self.normalize_provider_order();
         self.thickness = s.thickness;
@@ -566,6 +596,7 @@ impl Settings {
             appearance: Some(raw(&self.appearance)),
             extra_accounts: Some(self.extra_accounts.clone()),
             account_labels: Some(self.account_labels.clone()),
+            account_tags: (!self.account_tags.is_empty()).then(|| self.account_tags.clone()),
             provider_order: Some(self.provider_order.clone()),
             hover_info_enabled: Some(self.hover_info_enabled),
             hover_emphasis_enabled: Some(self.hover_emphasis_enabled),
@@ -700,6 +731,10 @@ mod tests {
         assert_eq!(s.provider_order, ["claude-2", "codex", "claude", "gemini", "grok", "grok-3"]);
         assert_eq!(s.extra_accounts, ["claude-2", "grok-3"]);
         s.rename_account("claude-2", "  회사  ");
+        s.tag_account("claude-2", &[" 회사 ", "", "공용", "회사"].map(String::from));
+        s.tag_account("codex", &["개인".to_string()]);
+        assert_eq!(s.all_tags(), ["회사", "공용", "개인"]);
+        assert!(s.has_tag("claude-2", &["공용".into()]) && !s.has_tag("codex", &["공용".into()]) && !s.has_tag("claude", &["공용".into()]) && s.has_tag("claude", &[]));
         let json = serde_json::to_string(&s.to_snapshot()).unwrap();
         assert_eq!(Settings::from_snapshot(&serde_json::from_str(&json).unwrap()), s);
         assert_eq!(s.accounts_of("claude"), ["claude-2", "claude"]);

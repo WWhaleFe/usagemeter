@@ -1,4 +1,4 @@
-//! 솟는 상자(3.0) 제어: 마우스·단축키 → `Tracker` → `Motion` → 맥 창. 메인 스레드 전용.
+//! 솟는 상자(3.0) 제어: 마우스·단축키 → `Tracker` → `Motion` → 상자 창. 메인 스레드 전용.
 //!
 //! 닫혀 있을 때는 시계도 창도 없다. 마우스가 화면 가장자리에 닿으면 깨어나 화면 주기로 돌고,
 //! 다 가라앉으면 창을 숨기고 시계를 버린다.
@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use tauri::{AppHandle, Manager};
-use um_core::slime::config::{Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, Tone};
+use um_core::slime::config::{CardView, DockWay, Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, Tone};
 use um_core::slime::edit::{self, Op};
 use um_core::slime::layout::{Ctx, Env, G, ItemKind, Layout, Target, View, cell_size};
 use um_core::slime::motion::{self, Motion, Phase, Spring};
@@ -30,6 +30,11 @@ const SCENE_EVERY: f64 = 0.25;
 /// 끌어 놓을 자리를 보이는 그림의 열쇠.
 const DROP: &str = "drop";
 const CLOSE: &str = "close";
+const DONE: &str = "done";
+/// 편집 닫기 단추와 상자 사이(pt).
+const DONE_GAP: f64 = 12.0;
+/// 편집을 끝낸 뒤 고친 상자를 적어도 이만큼 보여 준다(초).
+const DONE_HOLD: f64 = 4.0;
 /// 배치를 고친 뒤 상자를 이만큼 더 보여 준다(초).
 const EDIT_HOLD: f64 = 6.0;
 /// 이만큼(초) 꾹 누르면 배치를 고친다. 그 전에 이만큼(pt) 움직이면 누르지 않은 것으로 본다.
@@ -175,7 +180,8 @@ pub fn refresh(st: &AppState) {
 /// 설정 창에서 바꾼 모습을 잠깐 보여 준다. None이면 가라앉는다. `fixed`면 설정 창을 가려도 그 자리에 띄운다.
 pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool) {
     let avoid = app.get_webview_window("settings").filter(|_| !fixed).and_then(|w| {
-        let (k, p, s) = (w.scale_factor().ok()?, w.outer_position().ok()?, w.outer_size().ok()?);
+        let (p, s) = (w.outer_position().ok()?, w.outer_size().ok()?);
+        let k = if cfg!(windows) { 1.0 } else { w.scale_factor().ok()? };
         let (x, y) = (p.x as f64 / k, p.y as f64 / k);
         Some([x, y, x + s.width as f64 / k, y + s.height as f64 / k])
     });
@@ -210,23 +216,32 @@ pub fn hot_corners(st: &AppState) -> [bool; 4] {
 /// 상자가 솟아 있는가.
 pub fn is_open() -> bool { with(|s| s.tracker.hover.is_some()).unwrap_or(false) }
 
-/// 메뉴바 아이콘 클릭. 아이콘 아래로 솟고, 열려 있었으면 닫는다.
+/// 메뉴바·트레이 아이콘 클릭. 아이콘이 있는 변에서 솟고, 열려 있었으면 닫는다.
 pub fn tray_click(app: &AppHandle, rect: crate::panels::Rect) {
     let st = crate::shared(app);
     let Ok(st) = st.lock() else { return };
-    let (x, y) = (rect.x + rect.w / 2.0, rect.y + rect.h / 2.0);
+    let (x, y) = (rect.x + rect.w / 2.0, crate::panels::native_y(rect.y + rect.h / 2.0));
     with(|s| {
         if s.edit.is_some() || now() - s.closed_at < 0.5 { return; }
-        let Some((id, lx)) = s.screen_of(x, y).map(|(d, lx, _)| (d.id.clone(), lx)) else { return };
+        let Some((id, lx, ly, p)) = s.screen_of(x, y).map(|(d, lx, ly)| (d.id.clone(), lx, ly, match d.taskbar.filter(|_| cfg!(windows)).map(|t| t.side) {
+            Some(TaskbarSide::Bottom) => Place::B,
+            Some(TaskbarSide::Left) => Place::L,
+            Some(TaskbarSide::Right) => Place::R,
+            _ => Place::T,
+        })) else { return };
         if (s.ticker.is_none() || s.display.as_ref().is_none_or(|d| d.id != id)) && !s.wake(&st, x, y) { return; }
         let now = now();
         let (tracker, ctx) = s.split();
-        if tracker.hover.is_some() { tracker.close_now(&ctx); } else { tracker.open_under(&ctx, lx, now); }
+        if tracker.hover.is_some() { return tracker.close_now(&ctx); }
+        // 작업 표시줄 자리에서 열지 않기로 했으면 위에서 솟는다.
+        if !tracker.open_under(&ctx, p, lx, ly, now) { tracker.open_under(&ctx, Place::T, lx, 0.0, now); }
     });
 }
 
-/// 마우스 감시에서 부른다. 전역 좌표(왼쪽 아래 원점). 상자가 처리한 클릭이면 true.
+/// 마우스 감시에서 부른다. OS 전역 좌표. 상자가 처리한 클릭이면 true.
 pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) -> bool {
+    #[cfg(debug_assertions)]
+    if script::other(x, y) { return false; }
     match kind {
         MouseKind::Move => {
             // 깨어 있으면 시계가 직접 커서를 읽는다.
@@ -253,6 +268,8 @@ enum Press {
     Edit(Act),
     /// 뜬 상자에서 고치기 시작(종류, 누른 항목).
     Begin(Kind, usize),
+    /// 편집 닫기 단추. 고치기만 끝내고 상자는 남긴다.
+    Done,
     /// 뜬 상자에서 고치기 끝. 상자 안을 눌러 끝냈으면 true.
     Finish(bool),
     /// 오른쪽 클릭으로 닫기. 고치던 중이면 고치기도 끝낸다.
@@ -267,6 +284,19 @@ fn run(app: &AppHandle, p: Press) {
         Press::Edit(a) => crate::slime_edit::run(app, a),
         Press::Begin(kind, i) => crate::slime_edit::begin(app, kind, i),
         Press::Finish(_) => crate::slime_edit::end(app),
+        Press::Done => {
+            let home = with(|s| s.home).flatten();
+            crate::slime_edit::end(app);
+            with(|s| {
+                let now = now();
+                // 커서가 상자 밖의 단추 위에 있으므로 단축키로 연 상자처럼 잠시 둔다.
+                s.tracker.hover = home.map(|t| Target { key: true, ..t });
+                s.tracker.t_out = Some(now + DONE_HOLD);
+                s.tracker.view = View::Glance;
+                s.tracker.touch(now);
+                (s.dirty, s.moving) = (true, true);
+            });
+        }
         Press::Close => {
             crate::slime_edit::end(app);
             with(|s| {
@@ -368,7 +398,7 @@ pub mod script {
                     if std::env::var_os("UM_SLIME_SAMPLE").is_some() && let Ok(mut st) = crate::shared(&h).try_lock() {
                         for s in crate::slime_data::sample::snapshots(chrono::Utc::now()) { st.snapshots.entry(s.id.clone()).or_insert(s); }
                     }
-                    if !on_mouse(&h, x, y, MouseKind::Move) { crate::panels::on_mouse(&h, x, y, MouseKind::Move); }
+                    crate::panels::mouse(&h, x, y, MouseKind::Move);
                     for (click, right, key) in fire {
                         if right { on_mouse(&h, x, y, MouseKind::RightDown); }
                         if click { tracing::info!("시험 클릭 {x},{y} 처리={}", on_mouse(&h, x, y, MouseKind::Down)); }
@@ -378,6 +408,13 @@ pub mod script {
             }
         });
     }
+
+    /// 길을 따라가는 동안 들어온 실제 마우스인지.
+    pub fn other(x: f64, y: f64) -> bool {
+        position().is_some_and(|p| (p.0 - x).hypot(p.1 - y) > 30.0)
+    }
+
+    pub fn active() -> bool { START.get().is_some() }
 
     pub fn held() -> Option<bool> {
         let (steps, t) = (STEPS.get()?, now() - START.get()?);
@@ -389,29 +426,30 @@ pub mod script {
         let i = steps.iter().rposition(|s| s.t <= t)?;
         let (a, b) = (&steps[i], steps.get(i + 1).unwrap_or(&steps[i]));
         let k = if b.t > a.t { ((t - a.t) / (b.t - a.t)).clamp(0.0, 1.0) } else { 0.0 };
-        let h = display_height()?;
-        Some((a.x + (b.x - a.x) * k, h - (a.y + (b.y - a.y) * k)))
-    }
-
-    fn display_height() -> Option<f64> {
-        static H: OnceLock<Option<f64>> = OnceLock::new();
-        *H.get_or_init(|| display::displays().first().map(|d| d.height_pt))
+        static MAIN: OnceLock<Option<DisplayInfo>> = OnceLock::new();
+        let main = MAIN.get_or_init(|| display::displays().into_iter().next()).as_ref()?;
+        Some(main.to_global(a.x + (b.x - a.x) * k, a.y + (b.y - a.y) * k))
     }
 }
 
 /// 단조 증가 시각(초). 화면 주기 시각과 같은 시계다.
 fn now() -> f64 { um_platform::slime::media_time() }
 
-fn env_of(d: &DisplayInfo, hot: [bool; 4]) -> Env {
+fn env_of(d: &DisplayInfo, cfg: &SlimeConfig, hot: [bool; 4]) -> Env {
     let (w, h) = (d.width_pt, d.height_pt);
+    let windows = cfg!(windows);
+    let bar = |side| d.taskbar.filter(|t| t.side == side).map_or(0.0, |t| t.thickness);
+    // 작업 표시줄과 같은 색이면 그 뒤가 아니라 바로 위에서 자라 한 덩어리로 보이게 한다.
+    let grow = windows && cfg.mat == Material::Bar && cfg.dock_way == DockWay::Behind;
+    let task_h = if grow { bar(TaskbarSide::Bottom) } else { 0.0 };
     // Dock의 실제 폭은 추가 권한 없이 알 수 없어 변 전체를 Dock 자리로 본다.
-    let dock = d.taskbar.filter(|t| t.thickness > 0.0).and_then(|t| Some(match t.side {
+    let dock = d.taskbar.filter(|t| t.thickness > 0.0 && task_h == 0.0).and_then(|t| Some(match t.side {
         TaskbarSide::Bottom => (Place::B, [0.0, h - t.thickness, w, h]),
         TaskbarSide::Left => (Place::L, [0.0, 0.0, t.thickness, h]),
         TaskbarSide::Right => (Place::R, [w - t.thickness, 0.0, w, h]),
         TaskbarSide::Top => return None,
     }));
-    Env { w, h, menu_h: d.menu_h, task_h: 0.0, windows: false, dock, notch: d.notch.map(|n| (n.width, n.height)), island: false, hot }
+    Env { w, h, menu_h: d.menu_h + bar(TaskbarSide::Top), task_h, windows, dock, notch: d.notch.map(|n| (n.width, n.height)), island: false, hot }
 }
 
 /// 다른 화면과 맞닿은 변인지. 마우스가 멈추지 않는 변에서는 상자를 열지 않는다.
@@ -453,7 +491,11 @@ impl Slime {
         let data = crate::slime_data::build(&self.app, st, &self.views);
         self.detail_rows = data.ais.iter().map(|a| a.items.len()).collect();
         self.layouts = edit::snug(crate::slime_edit::current(st));
+        if let Some(d) = &self.display { self.env = env_of(d, &self.cfg, hot_corners(st)); }
         self.data = Some(data);
+        self.tracker.base = if self.cfg.open_view == CardView::Detail { View::Detail } else { View::Glance };
+        // 닫혀 있을 때만 바꾼다. 열린 상자의 화면과 편집 중인 배치는 그대로 둔다.
+        if self.tracker.hover.is_none() && self.edit.is_none() { self.tracker.view = self.tracker.base; }
         self.revision += 1;
     }
 
@@ -465,12 +507,11 @@ impl Slime {
         self.scene = scene::scene(self.global_rect(&d));
         self.scene_at = now();
         if st.slime.full && self.scene.full_screen && !self.held() { return false; }
-        self.load(st);
-        self.env = env_of(&d, hot_corners(st));
         self.dark = um_platform::system_dark();
         self.reduce = reduce_flags();
         self.win.place(d.strip_frame(0.0, 0.0, d.width_pt, d.height_pt), d.scale);
         self.display = Some(d);
+        self.load(st);
         self.motion = Motion::default();
         self.shown = (Phase::Closed, None);
         self.painted.clear();
@@ -522,17 +563,19 @@ impl Slime {
         let avoid = self.preview.as_ref().filter(|_| self.edit.is_none()).and_then(|p| p.avoid).zip(self.display.as_ref());
         let Some((w, d)) = avoid else { return spots.next() };
         let g = self.global_rect(d);
+        let k = g[2] / d.width_pt;
         let hidden = |l: &Layout| [l.a, l.b].iter().map(|r| {
             let side = |a: f64, b: f64, c: f64, d: f64| (b.min(d) - a.max(c)).max(0.0);
-            side(r[0], r[2], w[0] - g[0], w[2] - g[0]) * side(r[1], r[3], w[1] - g[1], w[3] - g[1])
+            side(r[0] * k, r[2] * k, w[0] - g[0], w[2] - g[0]) * side(r[1] * k, r[3] * k, w[1] - g[1], w[3] - g[1])
         }).sum::<f64>();
         spots.min_by(|a, b| hidden(a).total_cmp(&hidden(b)))
     }
 
-    /// 창 목록과 같은 좌표(주 화면 왼쪽 위 원점).
+    /// 창 목록과 같은 좌표(주 화면 왼쪽 위 원점. 맥은 pt, Windows는 물리 픽셀).
     fn global_rect(&self, d: &DisplayInfo) -> [f64; 4] {
         let primary = self.displays.first().map_or(d.height_pt, |p| p.height_pt);
         let (x, y) = d.to_global(0.0, 0.0);
+        if cfg!(windows) { return [x, y, d.width_pt * d.scale, d.height_pt * d.scale]; }
         [x, primary - y, d.width_pt, d.height_pt]
     }
 
@@ -583,7 +626,7 @@ impl Slime {
 
     /// 상태를 화면 목표로 옮긴다. 자리가 바뀌었을 때만 용수철과 항목 그림을 고친다.
     fn settle(&mut self, cursor: Option<(f64, f64)>) {
-        let hover = cursor.filter(|_| self.edit.is_none()).and_then(|(x, y)| self.hit(x, y));
+        let hover = cursor.and_then(|(x, y)| self.hit(x, y)).filter(|h| self.edit.is_none() || h.key == DONE);
         if hover != self.hover { self.hover = hover; self.moving = true; }
         let (tracker, ctx) = self.split();
         let (mut phase, mut layout) = tracker.want(&ctx);
@@ -594,7 +637,7 @@ impl Slime {
             // Closed로 적어 두면 클릭은 뒤로 흐르고, 가라앉을 때 쓸 모양은 남는다.
             self.tracker.last = Some((Phase::Closed, l.clone()));
             if self.edit.is_some() {
-                let on = self.drag.is_some() || cursor.is_some_and(|(x, y)| on_box(&l, x, y));
+                let on = self.drag.is_some() || cursor.is_some_and(|(x, y)| on_box(&l, x, y) || self.on_done(&l, x, y));
                 // 상자 위에서 움직이는 동안만 늘린다. 마우스를 세워 두면 가라앉는다.
                 if on && cursor != self.edit_cursor { self.held_at = now(); }
                 self.edit_cursor = cursor;
@@ -615,8 +658,8 @@ impl Slime {
         if changed {
             if let Some(l) = &layout {
                 let behind = self.env.dock.is_some_and(|(p, _)| match p { Place::B => l.p.bottom(), Place::L => l.p.left(), _ => l.p.right() })
-                    && self.cfg.dock_way == um_core::slime::config::DockWay::Behind;
-                self.win.set_under(behind, self.cfg.menu_way == MenuWay::Behind && l.p.top());
+                    && self.cfg.dock_way == DockWay::Behind && !self.cfg.floats();
+                self.win.set_under(behind, self.cfg.menu_way == MenuWay::Behind && !self.cfg.floats() && l.p.top());
             }
             if self.shown.0 == Phase::Closed && phase != Phase::Closed { self.win.show(); }
             let menu = self.under_menu();
@@ -630,7 +673,7 @@ impl Slime {
 
     /// 메뉴바 글자가 상자 위에 놓이는 자리인지.
     fn under_menu(&self) -> bool {
-        self.cfg.menu_way == MenuWay::Behind && self.shown.1.as_ref().is_some_and(|l| l.p.top())
+        self.cfg.menu_way == MenuWay::Behind && !self.cfg.floats() && self.shown.1.as_ref().is_some_and(|l| l.p.top())
     }
 
     fn look(&self) -> Look {
@@ -662,11 +705,11 @@ impl Slime {
         let pale = 1.0 - self.cfg.clear / 60.0;
         let (dark, light) = if glass { (0.16 * pale, 0.3 + 0.12 * pale) } else { (0.4 * k, 0.5 * k) };
         let (fill, back, rim) = match (self.cfg.mat, look) {
-            // 뒤의 실제 화면이 비치는 유리에 메뉴바의 평균색만 물들인다.
+            // 뒤의 실제 화면이 비치는 유리에 메뉴바의 평균색만 물들인다. Windows는 작업 표시줄에서 읽은 색 그대로 채운다.
             (Material::Bar, _) => {
                 let dark = look != Look::Light;
                 let [r, g, b] = self.strip.as_ref().and_then(|s| s.1.as_ref()).map_or([if dark { 0.1 } else { 0.95 }; 3], Strip::mean);
-                let a = if self.reduce.1 { 1.0 } else if glass { 0.25 + 0.2 * pale } else { 0.6 * k };
+                let a = if self.reduce.1 || cfg!(windows) { 1.0 } else if glass { 0.25 + 0.2 * pale } else { 0.6 * k };
                 ([r, g, b, a], if self.reduce.1 { Backdrop::None } else { Backdrop::Glass { dark } }, false)
             }
             (_, Look::Glass) => ([16.0 / 255.0, 18.0 / 255.0, 24.0 / 255.0, dark], Backdrop::Glass { dark: true }, !glass),
@@ -745,12 +788,25 @@ impl Slime {
                 self.painted.insert(CLOSE.into(), sig);
             }
         }
-        self.win.retain_items(|k| k == DROP && drop.is_some() || k == CLOSE && close || l.items.iter().any(|i| i.key() == k));
+        let done = self.done_at(&l).is_some();
+        if done && let Some(data) = &self.data {
+            let hover = self.hover.as_ref().is_some_and(|h| h.key == DONE);
+            let sig = hover.to_string();
+            if self.painted.get(DONE) != Some(&sig) || !self.win.has_item(DONE) {
+                let pm = draw::render_done(&data.words, hover, scale as f32);
+                if let Err(e) = self.win.set_item(DONE, pm.data(), pm.width(), pm.height(), scale) { tracing::warn!("편집 닫기 단추 그리기 실패: {e}"); }
+                self.win.set_z(DONE, 3.0);
+                self.painted.insert(DONE.into(), sig);
+            }
+        }
+        self.win.retain_items(|k| k == DONE && done || k == DROP && drop.is_some() || k == CLOSE && close || l.items.iter().any(|i| i.key() == k));
     }
 
     fn present(&self, l: &Layout, phase: Phase, visible: bool) {
         let ctx = self.ctx();
-        let outline = self.motion.outline(&ctx, l, phase, self.reduce.0);
+        let mut outline = self.motion.outline(&ctx, l, phase, self.reduce.0);
+        let done = self.done_at(l);
+        outline.extend(done.map(pill));
         let rim = if self.cfg.mat == Material::Glass { motion::rim(&outline, ctx.work()) } else { vec![] };
         let keys: Vec<(String, f64, f64)> = l.items.iter().filter_map(|i| {
             let k = i.key();
@@ -759,6 +815,7 @@ impl Slime {
         let mut items: Vec<(&str, f64, f64)> = keys.iter().map(|(k, x, y)| (k.as_str(), *x, *y)).collect();
         items.extend(self.drag.as_ref().and_then(|d| d.drop).map(|d| (DROP, d.0, d.1)));
         items.extend(self.close_at(l).map(|(x, y)| (CLOSE, x, y)));
+        items.extend(done.map(|r| (DONE, r[0], r[1])));
         self.win.frame(&outline, &rim, ctx.work(), self.motion.content_alpha(l, visible), &items);
     }
 
@@ -769,8 +826,34 @@ impl Slime {
         Some((if l.p.right() { l.a[0] + near } else { l.a[2] - far }, if l.p.top() { l.a[3] - far } else { l.a[1] + near }))
     }
 
+    /// 편집 닫기 단추 자리. 뜬 상자를 고치는 동안에만 있고, 정보와 손잡이를 가리지 않게 상자 바깥에 둔다.
+    fn done_at(&self, l: &Layout) -> Option<[f64; 4]> {
+        if self.edit.is_none() || self.home.is_none() { return None; }
+        let (w, h) = draw::done_size(self.data.as_ref().map_or(&draw::NO_WORDS, |d| &d.words));
+        let work = self.ctx().work();
+        // ㄱ자 상자는 세로 팔 끝에 붙인다.
+        let arm = if l.a[3] - l.a[1] > l.b[3] - l.b[1] { l.a } else { l.b };
+        let (top, bottom) = (l.a[1].min(l.b[1]), l.a[3].max(l.b[3]));
+        let (left, right) = (l.a[0].min(l.b[0]), l.a[2].max(l.b[2]));
+        let x = ((arm[0] + arm[2] - w) / 2.0).clamp(work[0] + DONE_GAP, work[2] - DONE_GAP - w);
+        let below = [x, bottom + DONE_GAP, x + w, bottom + DONE_GAP + h];
+        let above = [x, top - DONE_GAP - h, x + w, top - DONE_GAP];
+        let y = (top + bottom - h) / 2.0;
+        let beside = if l.p.right() { [left - DONE_GAP - w, y, left - DONE_GAP, y + h] } else { [right + DONE_GAP, y, right + DONE_GAP + w, y + h] };
+        let dock = self.env.dock.map(|d| d.1);
+        let fits = |r: &[f64; 4]| r[1] >= work[1] + 4.0 && r[3] <= work[3] - 4.0
+            && dock.is_none_or(|d| r[2] <= d[0] || r[0] >= d[2] || r[3] <= d[1] || r[1] >= d[3]);
+        let order = if l.p.bottom() { [above, below] } else { [below, above] };
+        Some(order.into_iter().find(fits).unwrap_or(beside))
+    }
+
+    fn on_done(&self, l: &Layout, x: f64, y: f64) -> bool {
+        self.done_at(l).is_some_and(|r| x >= r[0] && y >= r[1] && x < r[2] && y < r[3])
+    }
+
     fn hit(&self, x: f64, y: f64) -> Option<HoverHit> {
         let l = self.shown.1.as_ref().filter(|_| self.shown.0 == Phase::Open)?;
+        if self.on_done(l, x, y) { return Some(HoverHit { key: DONE.into(), action: None, row: None }); }
         if self.close_at(l).is_some_and(|(cx, cy)| x >= cx && y >= cy && x < cx + draw::CLOSE && y < cy + draw::CLOSE) {
             return Some(HoverHit { key: CLOSE.into(), action: Some(Action::Close), row: None });
         }
@@ -837,9 +920,8 @@ impl Slime {
         if !mouse_down() {
             self.commit = h.action.map(Press::Act);
         } else if let (Some(t), Some(l)) = (self.tracker.hover, &self.shown.1) {
-            // 사각형 꼭짓점은 가로 배치를 함께 쓴다.
-            let rect = self.cfg.cshape == um_core::slime::config::CornerShape::Rect;
-            let kind = if rect && l.k == Kind::C { Kind::H } else { l.k };
+            // 사각형 꼭짓점과 떨어진 상자는 가로 배치를 함께 쓴다.
+            let kind = if self.cfg.corner_as_h() && l.k == Kind::C { Kind::H } else { l.k };
             (self.home, self.grab) = (Some(t), Some((h.i, h.x, h.y)));
             self.commit = Some(Press::Begin(kind, h.i));
         }
@@ -858,6 +940,7 @@ impl Slime {
     /// 편집 중에 누름: 빼기, 길이 바꾸기, 끌기 시작. 상자 바깥은 원래 앱으로 흘린다.
     fn edit_press(&mut self, kind: Kind, x: f64, y: f64) -> Press {
         let own = self.home.is_some();
+        if self.shown.1.as_ref().is_some_and(|l| self.on_done(l, x, y)) { return Press::Done; }
         let Some(l) = self.shown.1.as_ref().filter(|l| on_box(l, x, y)) else { return if own { Press::Finish(false) } else { Press::Pass } };
         if own && self.hit(x, y).and_then(|h| h.action) == Some(Action::Close) { return Press::Finish(true); }
         let hit = l.items.iter().rev().find_map(|w| Some((index(w)?, w.key(), draw::edit_hit(w, (x - l.ox) / l.s - w.x, (y - l.oy) / l.s - w.y)?)));
@@ -933,6 +1016,8 @@ impl Slime {
         let open = self.ticker.is_some() && (self.previewing() || self.home.is_some() && self.held() || self.tracker.last.as_ref().is_some_and(|l| l.0 == Phase::Open));
         if open == self.close_keys { return; }
         self.close_keys = open;
+        #[cfg(debug_assertions)]
+        if script::active() { return; }
         if !open { self.esc = None; self.delete = None; return; }
         if self.cfg.esc_on && self.esc.is_none() { self.esc = HotKey::register(Combo::ESC, close); }
         if self.cfg.del_on && self.delete.is_none() && keys::can_listen() { self.delete = Some(DeleteWatch::start(close)); }
@@ -948,6 +1033,7 @@ impl Slime {
         self.views.clear();
         self.hold = None;
         self.sync_close_keys();
+        crate::tidy();
     }
 
     fn reset(&mut self) {
@@ -967,6 +1053,17 @@ fn close_if_open(s: &mut Slime) {
 /// 배치에서 몇 번째 항목인지. 머리줄 같은 것은 None.
 fn index(i: &um_core::slime::layout::Item) -> Option<usize> {
     if let ItemKind::Widget { index, .. } = i.kind { Some(index) } else { None }
+}
+
+/// 양 끝이 둥근 단추의 윤곽.
+fn pill(r: [f64; 4]) -> Vec<(f64, f64)> {
+    let (k, cy) = ((r[3] - r[1]) / 2.0, (r[1] + r[3]) / 2.0);
+    let half = |cx: f64, from: f64| (0..=16).map(move |i| {
+        let a = from + std::f64::consts::PI * i as f64 / 16.0;
+        (cx + k * a.cos(), cy + k * a.sin())
+    });
+    let q = std::f64::consts::FRAC_PI_2;
+    half(r[2] - k, -q).chain(half(r[0] + k, q)).collect()
 }
 
 fn on_box(l: &Layout, x: f64, y: f64) -> bool {

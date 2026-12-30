@@ -13,6 +13,7 @@
     pie: 'M12 3a9 9 0 1 0 9 9h-9z M15 3.5A9 9 0 0 1 20.5 9H15z',
     clock: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 7v5l3.5 2',
     line: 'M3 5l5 7 4-3 9 10',
+    gauge: 'M4 17a9 9 0 1 1 16 0 M12 14l4-5',
     grid: 'M4 4h4v4H4z M10 4h4v4h-4z M16 4h4v4h-4z M4 10h4v4H4z M10 10h4v4h-4z M16 10h4v4h-4z M4 16h4v4H4z M10 16h4v4h-4z M16 16h4v4h-4z',
     table: 'M4 5h16v14H4z M4 10h16 M10 5v14',
     info: 'M12 3a9 9 0 1 0 0 18a9 9 0 0 0 0-18z M12 11v5 M12 8v.01',
@@ -35,7 +36,7 @@
     send: 'paperplane.fill', copy: 'doc.on.doc', check: 'checkmark', link: 'link',
     bars: 'chart.bar.fill', bars2: 'chart.bar', pie: 'chart.pie', clock: 'clock',
     line: 'chart.line.downtrend.xyaxis', grid: 'square.grid.3x3.fill', table: 'tablecells',
-    info: 'info.circle', warn: 'exclamationmark.triangle', cal: 'calendar',
+    gauge: 'gauge.with.needle', info: 'info.circle', warn: 'exclamationmark.triangle', cal: 'calendar',
     octagon: 'exclamationmark.octagon', gear: 'gearshape', doc: 'chart.bar.doc.horizontal',
     export: 'square.and.arrow.up', folder: 'folder',
   };

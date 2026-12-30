@@ -11,7 +11,8 @@ import Desk from './Desk.svelte';
 const extra: Record<string,string[]> = {
   place: [labels['ㄱ자로 꺾기'],labels['사각형']],
   bars: [...choices.menu.map(x => x.name),...choices.dock.map(x => x.name)],
-  look: [labels['검은 슬라임'],labels['메뉴바와 같은 색'],labels['유리 슬라임']],
+  shape: ['sl.formSlime','sl.formFloat'],
+  look: ['slime.matSolid','slime.matBar','slime.matGlass'],
   ringColor: [labels['메인 고리 색']]
 };
 const layoutFind = [
@@ -29,7 +30,8 @@ export const slimePages: Page[] = [
   { id:'presets', group:'slime', title:'menu.presets', desc:'sl.001', component:Presets, props:{ group:'kit' }, find:names('kit') },
   { id:'layout', group:'slime', title:'sl.159', desc:'sl.160', component:Layout, find:layoutFind },
   { id:'desk', group:'slime', title:'desk.page', desc:'desk.desc', component:Desk, find:['desk.how', 'desk.pick'] },
-  view('look', 'slime', 'box', 'sl.quick.shape'),
+  view('shape', 'slime', 'box', 'sl.quick.shape'),
+  view('look', 'slime', 'mat', 'sl.quick.mat'),
   view('ringShape', 'slime', 'ring', 'sl.quick.shape'),
   view('ringInfo', 'slime'),
   view('open', 'slime', 'form', 'sl.quick.way'),
