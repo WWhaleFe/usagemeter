@@ -39,8 +39,8 @@ impl Combo {
     const fn new(key: VIRTUAL_KEY, mods: u32) -> Self { Self { code: key.0 as u32, mods } }
     /// Ctrl+Alt+U
     pub const CTRL_OPT_U: Self = Self::new(VK_U, MOD_CONTROL.0 | MOD_ALT.0);
-    /// Alt+Space
-    pub const OPT_SPACE: Self = Self::new(VK_SPACE, MOD_ALT.0);
+    /// Ctrl+Alt+Space. Alt+Space는 Windows 창 메뉴가 쓴다.
+    pub const OPT_SPACE: Self = Self::new(VK_SPACE, MOD_CONTROL.0 | MOD_ALT.0);
     /// Ctrl+`
     pub const CTRL_TICK: Self = Self::new(VK_OEM_3, MOD_CONTROL.0);
     pub const ESC: Self = Self::new(VK_ESCAPE, 0);

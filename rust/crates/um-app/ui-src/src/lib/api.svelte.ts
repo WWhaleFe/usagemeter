@@ -77,7 +77,7 @@ export interface SlimeCfg {
   detailColor: 'ring' | 'ai' | 'shade' | 'item' | 'sub';
   itemColors: string[];
   hoverColor: boolean;
-  cardView: 'glance' | 'detail' | 'simple';
+  cardView: 'glance' | 'detail' | 'simple' | 'text';
   tapForm: 'slime' | 'float'; tapShape: 'long' | 'round' | 'thin' | 'arrow'; tapMark: 'none' | 'arrow' | 'dots'; tapSize: number; tapGap: number;
   boxForm: 'slime' | 'float'; floatGap: number; openView: 'glance' | 'detail' | 'simple';
   hotAway: boolean;
@@ -104,6 +104,8 @@ export interface UiState {
   chart: { dark: boolean; mat: 'solid' | 'bar' | 'glass'; clear: number; ai: Record<string, string[]>; accent: string };
   slimeLayouts: SlimeLayouts | null;
   slimeEdit: { kind: 'h' | 'v' | 'c'; sel: number | null; undo: boolean } | null;
+  /** 테두리 선이 숨겨져 있음(상자만 쓰는 것 포함), 고른 단축키를 다른 앱이 쓰는 중. */
+  hideOverlay: boolean; hotkeyTaken: boolean;
   dockSide: 'top' | 'bottom' | 'left' | 'right' | null;
   platform: 'mac' | 'win'; store: boolean; version: string; lang: 'ko' | 'en' | 'ja';
   strings: Record<string, string>;

@@ -1,9 +1,4 @@
 {
-  "part.menuWindows": [
-    "Windows에는 macOS 메뉴바가 없어 메뉴바 아래 선을 지원하지 않습니다.",
-    "Windows has no macOS menu bar, so the line below it is unavailable.",
-    "Windows には macOS のメニューバーがないため、その下の線は使用できません。"
-  ],
   "part.taskbarLine": [
     "작업 표시줄 선",
     "Taskbar line",
@@ -13,16 +8,6 @@
     "작업 표시줄의 실제 위치(위·아래·왼쪽·오른쪽)와 두께를 자동으로 따릅니다. 자동 숨김으로 작업 영역이 넓어지면 구역을 접습니다. 배치 그림도 작업 표시줄 위치에 맞춰 바뀝니다.",
     "Follows the taskbar position (top, bottom, left or right) and thickness automatically. The zone collapses when auto-hide widens the work area. The layout diagram follows the taskbar position too.",
     "タスクバーの位置(上・下・左・右)と太さに自動追従します。自動非表示で作業領域が広がると区画を畳みます。配置図もタスクバーの位置に合わせて変わります。"
-  ],
-  "platform.windowsUnsupported": [
-    "Windows에서는 지원하지 않습니다.",
-    "Not supported on Windows.",
-    "Windows ではサポートされていません。"
-  ],
-  "tab.menuBar": [
-    "메뉴바",
-    "Menu Bar",
-    "メニューバー"
   ],
   "hoverArea.menuLine": [
     "메뉴바 아래 선(화면 분할)",
@@ -35,14 +20,14 @@
     "Dock上の線(画面分割)"
   ],
   "hover.emphasis": [
-    "호버한 선 강조(맨 위로 올려 표시)",
-    "Emphasize hovered line (bring to top)",
-    "ホバー中の線を強調(最前面に表示)"
+    "가리킨 선을 맨 위로 올려 강조",
+    "Bring the pointed line to the front",
+    "指した線を最前面にして強調"
   ],
   "hover.textEmphasis": [
-    "호버 글에서 그 선의 줄을 굵고 크게",
-    "Bold and enlarge that line's text in hover info",
-    "ホバー情報でその線の行を太く大きく"
+    "정보 카드에서도 그 AI를 강조",
+    "Emphasize that AI in the card too",
+    "情報カードでもそのAIを強調"
   ],
   "window.settings": [
     "UsageMeter 설정",
@@ -254,30 +239,10 @@
     "Both: info card and menu together",
     "両方: 情報カードとメニューを一緒に表示"
   ],
-  "line.showBorder": [
-    "테두리에 선 표시",
-    "Show border line",
-    "枠線を表示"
-  ],
   "menu.borderLines": [
     "테두리 선",
     "Border lines",
     "枠線"
-  ],
-  "line.barFillMode": [
-    "바 표시 방식",
-    "Bar fill mode",
-    "バーの表示方式"
-  ],
-  "line.barFill.remaining": [
-    "남은 양(쓸수록 줄어듦)",
-    "Remaining (shrinks as used)",
-    "残量（使うほど減る）"
-  ],
-  "line.barFill.used": [
-    "쓴 양(쓸수록 차오름)",
-    "Used (fills as used)",
-    "使用量（使うほど増える）"
   ],
   "overlap.shortestDesc": [
     "겹치는 띠는 실제로 그려지는 길이가 짧은 띠가 맨 위에 표시됩니다. 겹침 분할을 켜면 공유 구간의 굵기를 나눠 나란히 표시합니다.",
@@ -338,11 +303,6 @@
     "본문 ↔ 작업 표시줄 곡률 연결 (맞닿은 꼭짓점 함께 조절)",
     "Link main ↔ taskbar radii (adjust touching corners together)",
     "メイン ↔ タスクバー丸み連動（接する角を一緒に調整）"
-  ],
-  "win.part.dockHeight": [
-    "작업 표시줄 경계 높이 (pt)",
-    "Taskbar line height (pt)",
-    "タスクバー境界の高さ（pt）"
   ],
   "win.part.dockLine": [
     "작업 표시줄 경계선",
@@ -519,11 +479,6 @@
     "Launch at Windows sign-in",
     "Windowsサインイン時に自動起動"
   ],
-  "win.tab.menuBar": [
-    "트레이",
-    "Tray",
-    "トレイ"
-  ],
   "win.sec.menuIcon": [
     "트레이 아이콘",
     "Tray Icon",
@@ -568,11 +523,6 @@
     "%@에서 로그아웃할까요?\n다시 로그인하기 전까지 이 AI의 사용량을 볼 수 없습니다.",
     "Sign out of %@?\nYou won't see this AI's usage until you sign in again.",
     "%@からログアウトしますか？\n再ログインするまでこのAIの使用量は表示されません。"
-  ],
-  "tab.export": [
-    "내보내기",
-    "Export",
-    "エクスポート"
   ],
   "export.button": [
     "내보내기…",
@@ -1140,9 +1090,9 @@
     "すべてのモニターの中央に番号と名前を3秒間表示し、リストのどの項目がどのモニターに対応しているかを示します。"
   ],
   "help.displayShow": [
-    "끄면 이 모니터에는 테두리 선을 그리지 않습니다. 모니터를 뺐다가 다시 연결해도 이 선택이 유지됩니다.",
-    "When disabled, border lines are not drawn on this monitor. This selection is preserved even if the monitor is disconnected and reconnected.",
-    "オフにすると、このモニターには枠線を描画しません。モニターを取り外して再接続してもこの選択は維持されます。"
+    "끄면 이 모니터에는 테두리 선, 솟는 상자, 정보 카드가 모두 나오지 않습니다. 모니터를 뺐다가 다시 연결해도 이 선택이 유지됩니다.",
+    "When off, border lines, the rising box and info cards do not appear on this monitor. The choice is kept even if the monitor is disconnected and reconnected.",
+    "オフにすると、このモニターには枠線、ボックス、情報カードがすべて表示されません。モニターを取り外して再接続してもこの選択は維持されます。"
   ],
   "help.copyToOthers": [
     "지금 편집 중인 모니터의 테두리 설정을 연결된 다른 모든 모니터에 그대로 덮어씁니다.",
@@ -1170,9 +1120,9 @@
     "現在の線・配置・色などの設定セットに名前を付けて保存し、名前をクリックしていつでも再読み込みできます。"
   ],
   "help.lang": [
-    "설정 창, 메뉴, 호버 정보에 쓰는 언어를 고릅니다.",
-    "Choose the language used in the settings window, menus, and hover info.",
-    "設定ウィンドウ、メニュー、ホバー情報で使用する言語を選択します。"
+    "설정 창, 메뉴, 정보 카드에 쓰는 언어를 고릅니다.",
+    "Choose the language used in the settings window, menus and info card.",
+    "設定ウィンドウ、メニュー、情報カードで使用する言語を選択します。"
   ],
   "help.appearance": [
     "설정 창과 정보 패널을 밝게 또는 어둡게 표시합니다. '시스템'은 운영체제 설정을 따릅니다.",
@@ -1180,14 +1130,9 @@
     "設定ウィンドウと情報パネルをライトまたはダークで表示します。「システム」はOSの設定に従います。"
   ],
   "help.providerOrder": [
-    "메뉴와 호버 정보에서 AI가 나오는 순서를 정합니다. 화살표로 위아래 자리를 바꿉니다.",
-    "Set the order in which AIs appear in the menu and hover info. Use the arrows to reorder them up and down.",
-    "メニューやホバー情報でAIが表示される順序を設定します。矢印で上下の位置を入れ替えます。"
-  ],
-  "help.hover": [
-    "화면 테두리의 색 선에 마우스를 올렸을 때 사용량 정보를 띄울지, 어디에서 띄울지 정합니다.",
-    "Set whether and where to display usage info when hovering over the colored lines on the screen border.",
-    "画面枠のカラー線にマウスを合わせたときに、使用量情報を表示するかどうか、またどこに表示するかを設定します。"
+    "메뉴와 정보 카드에서 AI가 나오는 순서를 정합니다. 화살표로 위아래 자리를 바꿉니다.",
+    "Set the order in which AIs appear in the menu and info card. Use the arrows to move them up and down.",
+    "メニューや情報カードでAIが表示される順序を設定します。矢印で上下の位置を入れ替えます。"
   ],
   "help.hoverEmphasis": [
     "마우스를 올린 선을 다른 선보다 위로 올려 더 잘 보이게 합니다.",
@@ -1195,9 +1140,9 @@
     "マウスを合わせた線を他の線より前面に表示し、見やすくします。"
   ],
   "help.hoverTextEmphasis": [
-    "호버 정보에서 마우스를 올린 선에 해당하는 AI의 줄을 크고 굵게 표시합니다.",
-    "In the hover info, displays the row for the AI corresponding to the hovered line larger and bolder.",
-    "ホバー情報で、マウスを合わせた線に該当するAIの行を大きく太字で表示します。"
+    "정보 카드에서 마우스로 가리킨 선의 AI를 눈에 띄게 표시합니다.",
+    "Makes the AI of the line you point at stand out in the info card.",
+    "情報カードで、マウスで指した線のAIを目立たせます。"
   ],
   "help.hoverEdges": [
     "체크한 변에서는 선이 있는 곳 어디에 마우스를 올려도 정보가 뜹니다.",
@@ -1284,11 +1229,6 @@
     "Higher values make the line more transparent, revealing the screen behind it.",
     "値が大きいほど線が透明になり、背後の画面が透けて見えます。"
   ],
-  "help.barFillMode": [
-    "선의 길이가 남은 사용량을 뜻할지, 이미 쓴 사용량을 뜻할지 고릅니다.",
-    "Choose whether the line's length represents remaining usage or used usage.",
-    "線の長さが残り使用量を表すか、使用済みの量を表すかを選択します。"
-  ],
   "help.track": [
     "선이 채워지지 않은 나머지 구간에 흐린 바탕 선을 깔아 전체 길이를 보여 줍니다.",
     "Displays a faint background line across unfilled sections to show the total length.",
@@ -1360,9 +1300,9 @@
     "オンにすると、1つの線に配置できるAIが1つのみになり、線同士が重ならなくなります。オンにした瞬間に、すでに重なっている線が整理されます。"
   ],
   "help.hoverFollowLayout": [
-    "켜면 실제로 선이 배치된 곳에 마우스를 올릴 때만 사용량 정보가 뜹니다. 선이 없는 변과 꼭짓점에서는 뜨지 않으며, 일반의 호버 영역(변·꼭짓점) 설정 대신 이 기준을 씁니다.",
-    "When on, usage info appears only when you hover where a line is actually placed. Edges and corners without lines never show it, and this replaces the hover area (edges and corners) settings in General.",
-    "オンにすると、実際に線が配置されている場所にマウスを合わせたときにのみ使用量情報が表示されます。線のない辺や角では表示されず、「一般」のホバー領域（辺・角）設定の代わりにこの基準が使用されます。"
+    "켜면 선이 실제로 놓인 곳에 마우스를 댈 때만 정보 카드가 뜹니다. 끄면 반응할 변과 꼭짓점을 직접 고릅니다.",
+    "When on, the card appears only where a line is actually placed. Turn it off to choose the edges and corners yourself.",
+    "オンにすると、線が実際に置かれた場所でのみ情報カードが表示されます。オフにすると反応する辺と角を自分で選べます。"
   ],
   "help.aiLayout": [
     "이 AI의 선을 화면의 어느 변·구역에 그릴지 오른쪽 그림에서 고릅니다. 선을 누르면 켜고 끄며, 더블 클릭하면 그 선 하나만 남깁니다. 위쪽 버튼은 자주 쓰는 배치를 한 번에 적용합니다.",
@@ -1450,14 +1390,14 @@
     "タスクバーの境界に線を配置して画面をゾーンに分割します。分割したゾーンは、下の配置で各AIが囲む場所として選択できます。"
   ],
   "lay.hoverFollowLayout": [
-    "호버 영역을 배치 영역과 같게 (선이 배치된 곳에서만 정보 표시)",
-    "Match hover area to layout area (show info only where lines are placed)",
-    "ホバー領域を配置領域に合わせる（線が配置された場所でのみ情報を表示）"
+    "선이 있는 곳에서만 정보 카드 띄우기",
+    "Show the card only where lines are drawn",
+    "線がある場所でのみ情報カードを表示"
   ],
   "hoverArea.followingLayout": [
-    "'호버 영역을 배치 영역과 같게'가 켜져 있어, 아래 변·꼭짓점 설정 대신 선이 배치된 곳에서만 정보가 뜹니다. 선 배치의 같은 옵션과 함께 바뀝니다.",
-    "\"Match hover area to layout area\" is on, so info appears only where lines are placed instead of following the edge and corner settings below. It is the same option as in Line layout.",
-    "「ホバー領域を配置領域に合わせる」がオンのため、下の辺・角の設定ではなく線が配置された場所でのみ情報が表示されます。「線の配置」の同じオプションと連動します。"
+    "'선이 있는 곳에서만 정보 카드 띄우기'가 켜져 있어 아래 선택은 쓰이지 않습니다.",
+    "\"Show the card only where lines are drawn\" is on, so the choices below are not used.",
+    "「線がある場所でのみ情報カードを表示」がオンのため、下の選択は使われません。"
   ],
   "display.identify": [
     "식별하기",
@@ -1478,11 +1418,6 @@
     "계정 추가",
     "Add account",
     "アカウント追加"
-  ],
-  "acct.rename": [
-    "이름 바꾸기",
-    "Rename",
-    "名前を変更"
   ],
   "acct.remove": [
     "삭제",
@@ -1514,30 +1449,10 @@
     "Experimental",
     "実験的"
   ],
-  "slime.title": [
-    "솟는 상자",
-    "Pop-up box",
-    "せり上がるボックス"
-  ],
   "slime.toggle": [
     "상자 열기·닫기",
     "Open or close the box",
     "ボックスを開く・閉じる"
-  ],
-  "slime.modeBox": [
-    "상자만",
-    "Box only",
-    "ボックスのみ"
-  ],
-  "slime.modeBoth": [
-    "상자와 테두리 선",
-    "Box and border lines",
-    "ボックスと枠線"
-  ],
-  "slime.modeLine": [
-    "테두리 선만",
-    "Border lines only",
-    "枠線のみ"
   ],
   "slime.open": [
     "여는 방법",
@@ -1583,11 +1498,6 @@
     "아주 작게",
     "Extra small",
     "極小"
-  ],
-  "slime.corner": [
-    "꼭짓점 모양",
-    "Corner shape",
-    "角の形"
   ],
   "slime.cornerBend": [
     "ㄱ자로 꺾기",
@@ -2074,11 +1984,6 @@
     "Arrow",
     "矢印"
   ],
-  "sl.tapArrowNote": [
-    "상자가 나올 쪽을 가리킵니다",
-    "Points to where the box opens",
-    "ボックスが出る方向を指します"
-  ],
   "sl.tapDots": [
     "점 셋",
     "Three dots",
@@ -2094,30 +1999,15 @@
     "Long",
     "長め"
   ],
-  "sl.tapLongNote": [
-    "눈에 잘 띄는 막대",
-    "A bar that is easy to spot",
-    "目につきやすいバー"
-  ],
   "sl.tapRound": [
     "동그랗게",
     "Round",
     "丸形"
   ],
-  "sl.tapRoundNote": [
-    "짧고 둥근 단추",
-    "A short, round button",
-    "短くて丸いボタン"
-  ],
   "sl.tapThin": [
     "길고 얇게",
     "Long and thin",
     "細長く"
-  ],
-  "sl.tapThinNote": [
-    "화면을 거의 가리지 않는 선",
-    "A line that hides very little",
-    "画面をほとんど隠さない線"
   ],
   "rel.title": [
     "함께 정하는 설정",
@@ -2439,26 +2329,6 @@
     "Border lines",
     "画面の枠線"
   ],
-  "set.visible": [
-    "화면에 보이는 것",
-    "Show on screen",
-    "画面に表示するもの"
-  ],
-  "set.mode.box": [
-    "상자만",
-    "Box only",
-    "ボックスのみ"
-  ],
-  "set.mode.both": [
-    "둘 다",
-    "Both",
-    "両方"
-  ],
-  "set.mode.line": [
-    "선만",
-    "Lines only",
-    "線のみ"
-  ],
   "set.version": [
     "버전과 업데이트",
     "Version and updates",
@@ -2475,9 +2345,9 @@
     "線の見た目"
   ],
   "set.desc.line": [
-    "2.3의 테두리 선을 이어 씁니다",
-    "Continue using the 2.3 border lines",
-    "2.3の枠線を引き続き使います"
+    "화면 테두리에 그리는 선의 굵기와 모습을 정합니다",
+    "Set the thickness and look of the line around the screen",
+    "画面の縁に描く線の太さと見た目を決めます"
   ],
   "set.page.lineLayout": [
     "선 배치",
@@ -2600,9 +2470,9 @@
     "このキーを押しながら画面端に合わせると上がります"
   ],
   "sl.011": [
-    "⌥ Option (Alt)",
-    "⌥ Option (Alt)",
-    "⌥ Option (Alt)"
+    "⌥ Option",
+    "⌥ Option",
+    "⌥ Option"
   ],
   "sl.012": [
     "⌃ Control",
@@ -2610,9 +2480,9 @@
     "⌃ Control"
   ],
   "sl.013": [
-    "⌘ Command (Win)",
-    "⌘ Command (Win)",
-    "⌘ Command (Win)"
+    "⌘ Command",
+    "⌘ Command",
+    "⌘ Command"
   ],
   "sl.014": [
     "⇧ Shift",
@@ -2784,11 +2654,6 @@
     "A menu or Dock popup is open",
     "メニューやDockのポップアップが開いているとき"
   ],
-  "sl.051": [
-    "솟는 자리",
-    "Open locations",
-    "上がる場所"
-  ],
   "sl.052": [
     "마우스를 댄 곳을 고르면 그 지점을 가운데로 솟습니다",
     "Center the box on the point where the pointer touches the edge",
@@ -2859,21 +2724,6 @@
     "Increase for an expanded notch app. Shown as a dashed line on screen",
     "ノッチアプリが広がる分だけ増やしてください。画面に点線で表示されます"
   ],
-  "sl.066": [
-    "다이나믹 아일랜드와 겹치면",
-    "When overlapping Dynamic Island",
-    "ダイナミックアイランドと重なったら"
-  ],
-  "sl.067": [
-    "삼켜서 솟기",
-    "Enclose and rise",
-    "取り込んで上がる"
-  ],
-  "sl.068": [
-    "화면 위쪽 모서리와",
-    "At the top screen edge",
-    "画面上部の端と"
-  ],
   "sl.069": [
     "붙이기",
     "Attach",
@@ -2884,35 +2734,10 @@
     "Float",
     "離す"
   ],
-  "sl.071": [
-    "아일랜드 폭",
-    "Island width",
-    "アイランドの幅"
-  ],
-  "sl.072": [
-    "자동으로 읽은 값이 맞지 않을 때만 바꿉니다",
-    "Adjust only if the detected value is incorrect",
-    "自動検出値が合わない場合だけ変更します"
-  ],
-  "sl.073": [
-    "아일랜드 높이",
-    "Island height",
-    "アイランドの高さ"
-  ],
   "sl.074": [
-    "Dock과 작업 표시줄",
-    "Dock and taskbar",
-    "Dockとタスクバー"
-  ],
-  "sl.075": [
-    "상자 모양",
-    "Box appearance",
-    "ボックスの外観"
-  ],
-  "sl.076": [
-    "바꾸면 열려 있는 상자에 바로 반영됩니다",
-    "Changes apply immediately to the open box",
-    "変更は開いているボックスにすぐ反映されます"
+    "Dock",
+    "Dock",
+    "Dock"
   ],
   "sl.077": [
     "배경",
@@ -4309,11 +4134,6 @@
     "Another item is in the way. Move or remove it first",
     "別の項目があります。先に移動するか外してください"
   ],
-  "card.oldNote": [
-    "솟는 상자와 내용이 같아 상자를 쓰는 동안에는 나오지 않습니다",
-    "It repeats the rising box, so it stays hidden while the box is in use",
-    "ボックスと内容が同じため、ボックスの使用中は表示されません"
-  ],
   "sl.placeNoteRect": [
     "꼭짓점은 위·아래 배치를 그대로 씁니다",
     "Corners use the top and bottom layout",
@@ -4338,26 +4158,6 @@
     "정보",
     "About",
     "情報"
-  ],
-  "set.page.lineHover": [
-    "마우스 정보",
-    "Hover info",
-    "ホバー情報"
-  ],
-  "set.desc.lineHover": [
-    "선에 마우스를 댔을 때 보일 정보를 정합니다",
-    "Choose what appears when you point at the line",
-    "線にマウスを重ねたときに表示する情報を選びます"
-  ],
-  "sl.ai.title": [
-    "AI별 색",
-    "AI colors",
-    "AI別の色"
-  ],
-  "sl.dt.title": [
-    "자세히 보기",
-    "Detail view",
-    "詳細表示"
   ],
   "sl.my.title": [
     "내 색",
@@ -4760,9 +4560,9 @@
     "どの上限を描き、どの文字を出すかを選びます"
   ],
   "set.desc.open": [
-    "마우스와 단축키로 여는 방법을 정합니다",
-    "How to open with the mouse or a shortcut",
-    "マウスとショートカットで開く方法を決めます"
+    "마우스를 대거나 단축키를 누르면 무엇이 어떻게 열릴지 여기서 모두 정합니다",
+    "Choose what opens, and how, when you point at an edge or press a shortcut",
+    "端にマウスを合わせたときやショートカットで、何がどう開くかをここでまとめて決めます"
   ],
   "set.page.close": [
     "닫는 방법",
@@ -4934,34 +4734,19 @@
     "When off, rings, bars and charts are all white. Your colors are kept and return when you turn it on. Colors for nearly reached limits are switched separately below",
     "オフにするとリング、バー、グラフがすべて白系になります。選んだ色は残り、オンにすると戻ります。上限が近いときの色は下で別に切り替えます"
   ],
-  "hover.way": [
-    "정보를 보여 주는 방법",
-    "How info appears",
-    "情報の表示方法"
-  ],
-  "hover.way.box": [
-    "솟는 상자",
-    "Rising box",
-    "せり出すボックス"
-  ],
   "hover.way.card": [
-    "선 옆 정보 창",
-    "Card by the line",
+    "선 옆 정보 카드",
+    "Card beside the line",
     "線の横の情報カード"
   ],
-  "hover.wayBoxNote": [
-    "가장자리에서 상자가 솟습니다. 선 옆 정보 창은 뜨지 않습니다",
-    "The box rises from the edge. The card by the line does not appear",
-    "画面の端からボックスがせり出します。線の横の情報カードは表示されません"
-  ],
   "hover.wayCardNote": [
-    "선에 마우스를 대면 그 옆에 정보 창이 뜹니다. 솟는 상자는 꺼집니다",
+    "선에 마우스를 대면 그 옆에 정보 카드가 뜹니다. 솟는 상자는 꺼집니다",
     "Point at the line and a card appears beside it. The rising box is off",
     "線にマウスを重ねると、その横に情報カードが表示されます。ボックスはオフになります"
   ],
   "hover.view": [
-    "정보 창에 보일 내용",
-    "What the card shows",
+    "정보 카드에 보일 내용",
+    "What the info card shows",
     "情報カードの内容"
   ],
   "hover.viewNote": [
@@ -5049,11 +4834,6 @@
     "Automatic (%@)",
     "自動(%@)"
   ],
-  "menu.quick": [
-    "빠른 설정",
-    "Quick settings",
-    "クイック設定"
-  ],
   "menu.more": [
     "더 보기",
     "More",
@@ -5119,11 +4899,6 @@
     "Show info at the top of the menu",
     "メニューの一番上に情報も表示"
   ],
-  "tray.infoTitle": [
-    "정보 카드에 보일 내용",
-    "Info card contents",
-    "情報カードの内容"
-  ],
   "tray.infoNote": [
     "솟는 상자와 따로 켜고 끕니다",
     "Separate from the rising box",
@@ -5135,7 +4910,7 @@
     "ホットコーナーを空けておく"
   ],
   "sl.hotAwayNote": [
-    "macOS에서 핫코너를 정해 둔 꼭짓점에서는 상자도 정보 창도 뜨지 않습니다",
+    "macOS에서 핫코너를 정해 둔 꼭짓점에서는 상자도 정보 카드도 뜨지 않습니다",
     "Neither the box nor the info card opens in corners set as macOS hot corners",
     "macOSでホットコーナーに設定した隅では、ボックスも情報カードも表示しません"
   ],
@@ -5440,9 +5215,9 @@
     "Ctrl + Alt + U"
   ],
   "win.sl.024": [
-    "Alt + Space",
-    "Alt + Space",
-    "Alt + Space"
+    "Ctrl + Alt + Space",
+    "Ctrl + Alt + Space",
+    "Ctrl + Alt + Space"
   ],
   "win.sl.025": [
     "Ctrl + `",
@@ -5479,25 +5254,10 @@
     "Same color as the taskbar",
     "タスクバーと同じ色"
   ],
-  "win.sl.189": [
-    "Alt를 누른 채 댈 때만",
-    "Only while holding Alt and hovering",
-    "Altを押して合わせたときだけ"
-  ],
   "win.sl.197": [
     "Alt를 누르고 대야 솟습니다",
     "Hold Alt and hover to open",
     "Altを押して合わせると上がります"
-  ],
-  "win.sl.267": [
-    "작업 표시줄에서 이어짐",
-    "Extend from the taskbar",
-    "タスクバーからつながる"
-  ],
-  "win.sl.268": [
-    "작업 표시줄 색",
-    "Taskbar color",
-    "タスクバーの色"
   ],
   "win.sl.292": [
     "화면 끝에서 솟아 작업 표시줄 뒤를 채우고, 정보는 그 위쪽에만 보입니다",
@@ -5578,5 +5338,70 @@
     "메뉴 옆에 정보도 보이기",
     "Show info beside the menu",
     "メニューの横に情報も表示"
+  ],
+  "line.hide": [
+    "테두리 선 숨기기",
+    "Hide border lines",
+    "枠線を隠す"
+  ],
+  "line.hideNote": [
+    "솟는 상자는 그대로 쓸 수 있습니다",
+    "The rising box keeps working",
+    "ボックスはそのまま使えます"
+  ],
+  "card.how": [
+    "보는 방법",
+    "View",
+    "表示方法"
+  ],
+  "card.text": [
+    "글자로",
+    "Text",
+    "文字"
+  ],
+  "card.textNote": [
+    "아래에서 고른 항목만 글자로 보입니다",
+    "Shows only the items chosen below, as text",
+    "下で選んだ項目だけを文字で表示します"
+  ],
+  "card.help": [
+    "아이콘을 누르거나 가리켰을 때, 그리고 선에 마우스를 댔을 때 뜨는 정보 카드가 모두 함께 바뀝니다",
+    "Applies to every info card: from the icon and beside the border line",
+    "アイコンから開くカードと線の横に出るカードがすべて一緒に変わります"
+  ],
+  "sl.hotTaken": [
+    "다른 앱이 쓰고 있는 단축키라 동작하지 않습니다. 다른 단축키를 골라 주세요",
+    "Another app is using this shortcut, so it does not work here. Choose a different one",
+    "ほかのアプリが使っているため動作しません。別のショートカットを選んでください"
+  ],
+  "sl.buttons": [
+    "단추",
+    "Buttons",
+    "ボタン"
+  ],
+  "win.sl.floatGapNote": [
+    "작업 표시줄이 있는 변에서는 작업 표시줄부터 잽니다",
+    "On the taskbar edge, measured from the taskbar",
+    "タスクバーのある辺ではタスクバーから測ります"
+  ],
+  "win.sl.floatBars": [
+    "떨어진 상자는 작업 표시줄을 가리지 않습니다",
+    "The floating box never covers the taskbar",
+    "離れたボックスはタスクバーを隠しません"
+  ],
+  "win.rel.noWay": [
+    "마우스와 단축키로 여는 방법이 모두 꺼져 있습니다. 트레이 아이콘을 눌러야만 열 수 있습니다",
+    "Opening by mouse and by shortcut are both off. Only the tray icon can open the box",
+    "マウスとショートカットで開く方法がどちらもオフです。トレイアイコンからのみ開けます"
+  ],
+  "win.sl.m.barNote": [
+    "작업 표시줄과 이어진 것처럼 보입니다",
+    "Looks joined to the taskbar",
+    "タスクバーとつながって見えます"
+  ],
+  "card.menuNote": [
+    "넓은 배치는 메뉴 안에서 간단히 보기로 나옵니다",
+    "Wide layouts appear as the simple view inside the menu",
+    "広い配置はメニュー内ではシンプル表示になります"
   ]
 }

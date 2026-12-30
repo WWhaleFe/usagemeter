@@ -1,6 +1,6 @@
 //! 문자열 표. (Swift Localization.swift)
 //!
-//! `strings.json` 은 `rust/tools/gen_i18n.py` 가 Swift 표에서 생성한다(직접 고치지 않는다).
+//! `strings.json` 은 Swift 표에서 가져온 키다. 이제는 직접 고치고, 쓰지 않는 키는 뺀다.
 //! Rust 이식에서 새로 생긴 키는 손으로 쓴 `extra.json` 에 둔다.
 
 use std::collections::HashMap;
@@ -78,8 +78,8 @@ mod tests {
     use super::*;
     use AppLanguage::*;
 
-    /// 생성기가 출력한 Swift 키 수. 표를 다시 생성하면 함께 갱신한다.
-    const SWIFT_KEYS: usize = 335;
+    /// `strings.json`의 키 수. 키를 더하거나 빼면 함께 고친다.
+    const SWIFT_KEYS: usize = 267;
 
     #[test]
     fn 사용량_표시_모드의_문구와_보조_값() {

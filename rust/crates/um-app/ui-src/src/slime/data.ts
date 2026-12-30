@@ -15,7 +15,9 @@ export const pageData: PageData[] = [
       {"type":"rng","key":"flare","label":"sl.089","help":"sl.090","options":[0,40,1,"pt"],"condition":34}
     ]},
     {"title":"sl.091","rows":[
-      {"type":"rng","key":"bounce","label":"sl.092","help":"sl.093","options":[0,100,5,"%"]},
+      {"type":"rng","key":"bounce","label":"sl.092","help":"sl.093","options":[0,100,5,"%"]}
+    ]},
+    {"title":"sl.buttons","rows":[
       {"type":"sw","key":"header","label":"sl.094","help":"sl.095"},
       {"type":"seg","key":"headBtn","label":"sl.headBtn","help":"sl.headBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]],"condition":32},
       {"type":"seg","key":"toolBtn","label":"sl.toolBtn","help":"sl.toolBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]]}
@@ -88,7 +90,7 @@ export const pageData: PageData[] = [
   ]},
   { "id":"open", "title":"slime.open", "desc":"set.desc.open", "sections":[
     {"title":"sl.003","rows":[
-      {"type":"seg","key":"open","label":"sl.004","help":"","options":[["hover","sl.005"],["click","sl.006"],["mod","sl.007"],["off","sl.008"]]},
+      {"type":"seg","key":"open","label":"sl.004","help":"","options":[["hover","sl.005"],["click","sl.006"],["mod","sl.007"],["card","hover.way.card"],["off","sl.008"]]},
       {"type":"sel","key":"modKey","label":"sl.009","help":"sl.010","options":[["alt","sl.011"],["ctrl","sl.012"],["meta","sl.013"],["shift","sl.014"]],"condition":0},
       {"type":"rng","key":"delay","label":"sl.015","help":"sl.016","options":[0,600,20,"ms"],"condition":1},
       {"type":"sw","key":"glide","label":"sl.017","help":"sl.018","condition":2}
@@ -150,6 +152,9 @@ export const pageData: PageData[] = [
     ]}
   ]}
 ];
+/** 선 옆 정보 창을 쓰는 동안에는 상자가 꺼져 있어 상자를 여는 설정이 쓰이지 않는다. */
+export const usable = (page: string, r: SettingRow, s: Record<string, any>, device: string) =>
+  (page !== 'open' || s.mode !== 'line' || r.key === 'open') && (r.condition === undefined || conditions[r.condition](s, device));
 export const conditions: ((s: Record<string, any>, device: string) => boolean)[] = [(s: Record<string, any>, device: string)=>s.open==='mod',
 (s: Record<string, any>, device: string)=>s.open==='hover',
 (s: Record<string, any>, device: string)=>s.open!=='off',

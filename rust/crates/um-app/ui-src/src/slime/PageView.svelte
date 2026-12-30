@@ -5,7 +5,8 @@
   import Special from './Special.svelte';
   import Presets from './Presets.svelte';
   import Field from './Field.svelte';
-  import { pageData, conditions, type SettingRow } from './data';
+  import LineCard from '../settings/pages/Hover.svelte';
+  import { pageData, usable, type SettingRow } from './data';
   import { preview } from './session.svelte';
   import { device, useConfig } from './config.svelte';
   let { id, cards = '', cardsTitle = '' }: { id: string; cards?: string; cardsTitle?: string } = $props();
@@ -14,14 +15,14 @@
   const visible = (r: SettingRow) => {
     // Windows의 작업 표시줄은 위에 두면 메뉴바처럼, 다른 변에 두면 Dock처럼 다룬다.
     if (device() === 'win' && r.special === (ui.s?.dockSide === 'top' ? 'dockPs' : 'menuPs')) return false;
-    if (r.condition !== undefined && !conditions[r.condition](s.config,device())) return false;
+    if (!usable(id, r, s.config, device())) return false;
     if (r.special === 'swatch') return s.config.mainColor && s.config.ringColor === 'one';
     return true;
   };
 </script>
 {#if ui.s?.slime}
   <div class="slime-page">
-    <Live place={['place', 'bars'].includes(id) ? preview.place : undefined} />
+    <Live quiet={id === 'open'} place={['place', 'bars'].includes(id) ? preview.place : undefined} />
     {#if cards}<Presets group={cards} title={t(cardsTitle)} />{/if}
     {#each sections as section}
       {@const rows = section.rows.filter(visible)}
@@ -34,6 +35,7 @@
         </Section>
       {/if}
     {/each}
+    {#if id === 'open' && s.config.mode === 'line' && ui.s.main.hoverInfoEnabled !== false}<LineCard />{/if}
   </div>
 {/if}
 <style>

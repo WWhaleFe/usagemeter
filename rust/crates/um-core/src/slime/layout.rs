@@ -15,7 +15,7 @@ pub enum View {
 impl From<CardView> for View {
     fn from(v: CardView) -> Self {
         match v {
-            CardView::Glance => Self::Glance,
+            CardView::Glance | CardView::Text => Self::Glance,
             CardView::Detail => Self::Detail,
             CardView::Simple => Self::Simple,
         }

@@ -157,6 +157,7 @@ fn state_value(app: AppHandle) -> Value {
         "slimeAis": slime_ais(&st), "slimeMain": slime_main(&st),
         "slimeLayouts": slime_edit(&st).0,
         "slimeEdit": slime_edit(&st).1,
+        "hideOverlay": st.lines_hidden(), "hotkeyTaken": crate::slime::hotkey_taken(),
         "glass": glass(), "chart": crate::chart_colors::value(&st),
         "border": snapshot_value(border),
         "cornerUsed": corner_used_value(border, side),
@@ -652,6 +653,11 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
             let _ = app.run_on_main_thread(move || crate::slime::preview(&h, place, fixed));
         }
         "slimeEdit" => return crate::slime_edit::command(&app, arg),
+        // 메뉴의 "테두리 숨기기"와 같은 값이다.
+        "hideOverlay" => {
+            let on = arg.get("on").and_then(Value::as_bool).ok_or("on")?;
+            with_state(&app, |st| st.hide_lines(on));
+        }
         "openAnalytics" => crate::windows::open(&app, "analytics"),
         #[cfg(target_os = "macos")]
         "pickColor" => {

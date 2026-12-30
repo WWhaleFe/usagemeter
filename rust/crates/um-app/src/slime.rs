@@ -228,6 +228,14 @@ pub fn hot_corners(st: &AppState) -> [bool; 4] {
     if st.slime.hot_away { um_platform::corners::hot() } else { [false; 4] }
 }
 
+/// 고른 단축키를 다른 앱이 쓰고 있어 등록하지 못했는가.
+static HOTKEY_TAKEN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+pub fn hotkey_taken() -> bool { HOTKEY_TAKEN.load(std::sync::atomic::Ordering::Relaxed) }
+fn set_hotkey_taken(app: &AppHandle, taken: bool) {
+    use tauri::Emitter;
+    if HOTKEY_TAKEN.swap(taken, std::sync::atomic::Ordering::Relaxed) != taken { let _ = app.emit("ui-state", ()); }
+}
+
 /// 상자가 솟아 있는가.
 pub fn is_open() -> bool { with(|s| s.tracker.hover.is_some()).unwrap_or(false) }
 
@@ -1093,17 +1101,19 @@ impl Slime {
         if t.set_view(&ctx, v) { self.revision += 1; self.moving = true; }
     }
 
+    /// 등록하지 못하면 설정 창이 알린다.
     fn sync_hotkey(&mut self) {
         let want = (self.cfg.hot_on && self.cfg.box_on()).then_some(self.cfg.hotkey);
         if want == self.hotkey.as_ref().map(|h| h.0) { return; }
         self.hotkey = None;
-        let Some(k) = want else { return };
+        let Some(k) = want else { return set_hotkey_taken(&self.app, false) };
         let combo = match k { Hotkey::Ctrl => Combo::CTRL_OPT_U, Hotkey::Alt => Combo::OPT_SPACE, Hotkey::Tick => Combo::CTRL_TICK };
         let app = self.app.clone();
         match HotKey::register(combo, move || toggle(&app)) {
             Some(h) => self.hotkey = Some((k, h)),
             None => tracing::warn!("상자 단축키를 등록하지 못했습니다(다른 앱이 쓰는 중): {k:?}"),
         }
+        set_hotkey_taken(&self.app, self.hotkey.is_none());
     }
 
     /// 닫는 키는 상자가 열려 있을 때만 받는다.

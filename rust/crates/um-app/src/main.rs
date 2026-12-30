@@ -224,7 +224,7 @@ fn redraw(app: &AppHandle) {
 /// 트레이 아이콘·툴팁. (Swift StatusBarController.swift:847-858, 813-842)
 fn update_tray(app: &AppHandle, st: &AppState) {
     #[cfg(windows)]
-    if panels::menu_tracking() { panels::refresh_cards(st); return; }
+    if panels::menu_tracking() { panels::refresh_cards(app, st); return; }
     let lang = st.main.language;
     let Some(tray) = app.tray_by_id(TRAY_ID) else {
         return;
@@ -236,7 +236,7 @@ fn update_tray(app: &AppHandle, st: &AppState) {
             t.set_show_menu_on_left_click(left);
             t.set_show_menu_on_right_click(right);
         });
-        panels::refresh_cards(st);
+        panels::refresh_cards(app, st);
     }
 
     let pick = st

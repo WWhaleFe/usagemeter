@@ -15,7 +15,7 @@
   import { makeLayout, type LayoutId } from './layouts';
   let previous = $state<Config | null>(null);
   // 색을 고르면 꺼 둔 메인 색도 함께 켠다.
-  const lighten = (s: Config = {}): Config => 'ringColor' in s || 'detailColor' in s ? { mainColor: true, ...s } : s;
+  const lighten = (s: Config = {}): Config => 'ringColor' in s || 'detailColor' in s ? { mainColor: true, ...s } : { ...s };
   // 그림에 쓸 값: 앱의 AI 색과 세부 항목 색을 채운다.
   const view = (s: Config = {}): Config => {
     const o: Config = { ...defaults, ...cfg, ...lighten(s) }, providers = ui.s?.providers || [];
@@ -27,6 +27,7 @@
   function same(p: Preset) {
     if (!cfg) return false;
     const s: Config = cfg;
+    if (group === 'form' && s.mode === 'line') return false;
     if (!Object.entries(lighten(p.s)).every(([k,v]) => canonical(s[k]) === canonical(v))) return false;
     if (!p.lay) return true;
     if (p.lay === 'base') return cfg.layouts === null;
@@ -55,6 +56,8 @@
     const p = (presets[group] || []).filter(p => ui.s?.glass || p.s?.mat !== 'glass')[Number(value)];
     remember();
     const patch: Config = lighten(p.s);
+    // 상자를 여는 방법을 고르면 꺼 둔 상자도 켠다.
+    if (group === 'form' && cfg.mode === 'line') patch.mode = 'both';
     if (p.lay) patch.layouts = p.lay === 'base' ? null : makeLayout(p.lay as LayoutId, ui.s?.slimeAis || []);
     await set('slime',patch);
   }

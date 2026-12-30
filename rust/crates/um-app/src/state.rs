@@ -363,6 +363,20 @@ fn read_json(p: &Path) -> Option<Settings> {
     Settings::from_json(&std::fs::read_to_string(p).ok()?).ok()
 }
 
+impl AppState {
+    /// 테두리 선이 숨겨져 있는가(상자만 쓰는 것도 숨긴 것이다).
+    pub fn lines_hidden(&self) -> bool { self.hide_overlay || !self.slime.line_on() }
+
+    /// 선 숨기기. 상자가 있으면 상자만 남기고, 선만 쓰는 중이면 다음에 켤 때도 숨긴 채로 둔다.
+    pub fn hide_lines(&mut self, on: bool) {
+        use um_core::slime::config::Mode;
+        match self.slime.mode {
+            Mode::Line => { self.hide_overlay = on; self.main.hide_overlay_on_launch = on; }
+            _ => { self.hide_overlay = false; self.slime.mode = if on { Mode::Box } else { Mode::Both }; }
+        }
+    }
+}
+
 /// 상자 설정을 읽는다. 읽을 수 없는 파일은 지우지 않고 옆으로 옮겨 둔다.
 fn read_slime(dir: &Path, known_user: bool) -> um_core::slime::config::SlimeConfig {
     use um_core::slime::config::{DockWay, Material, Mode, SlimeConfig};
@@ -398,6 +412,22 @@ mod tests {
     use super::*;
     use um_core::model::UsageStatus;
     use um_providers::state::KnownItem;
+
+    #[test]
+    fn 선_숨기기는_상자와_선만_쓸_때_모두_통한다() {
+        use um_core::slime::config::Mode;
+        let mut st = AppState::new(PathBuf::new());
+        st.slime.mode = Mode::Both;
+        st.hide_lines(true);
+        assert_eq!((st.slime.mode, st.lines_hidden()), (Mode::Box, true));
+        st.hide_lines(false);
+        assert_eq!((st.slime.mode, st.lines_hidden()), (Mode::Both, false));
+        st.slime.mode = Mode::Line;
+        st.hide_lines(true);
+        assert_eq!((st.slime.mode, st.lines_hidden(), st.main.hide_overlay_on_launch), (Mode::Line, true, true));
+        st.hide_lines(false);
+        assert!(!st.lines_hidden() && !st.main.hide_overlay_on_launch);
+    }
 
     #[test]
     fn 계정_목록과_표시_순서는_모든_화면에서_같다() {

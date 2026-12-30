@@ -130,7 +130,7 @@ fn border_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
         }
     }
     borders.append(&sep(app)?)?;
-    borders.append(&check(app, "hide", tr("menu.hideBorder", lang), st.hide_overlay)?)?;
+    borders.append(&check(app, "hide", tr("line.hide", lang), st.lines_hidden())?)?;
     borders.append(&item(app, "fit", tr("menu.deviceFit", lang), true, None)?)?;
     borders.append(&preset_menu(app, st)?)?;
     Ok(borders)
@@ -165,7 +165,7 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
     menu.append(&sep(app)?)?;
 
     for sub in quick_menus(app, st)? { menu.append(&sub)?; }
-    if st.slime.line_on() { menu.append(&border_menu(app, st)?)?; }
+    menu.append(&border_menu(app, st)?)?;
     menu.append(&check(app, "notify", tr("menu.notify", lang), s.notify_enabled)?)?;
     menu.append(&sep(app)?)?;
 
@@ -206,9 +206,10 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
     type Group<'a> = (&'a str, &'a str, bool, Vec<Choice<'a>>);
     let menus: Vec<(&str, &str, Vec<Group>)> = vec![
         ("box", "sl.317", vec![
-            ("open", "slime.open", on, vec![
-                ("hover", "slime.openHover", c.open == Open::Hover), ("click", "slime.openClick", c.open == Open::Click),
-                ("mod", "slime.openMod", c.open == Open::Mod), ("off", "slime.openOff", c.open == Open::Off)]),
+            ("open", "slime.open", true, vec![
+                ("hover", "slime.openHover", on && c.open == Open::Hover), ("click", "slime.openClick", on && c.open == Open::Click),
+                ("mod", "slime.openMod", on && c.open == Open::Mod),
+                ("card", "hover.way.card", line && st.main.hover_info_enabled), ("off", "slime.openOff", on && c.open == Open::Off)]),
             ("view", "sl.openView", on, vec![
                 ("glance", "slime.glance", c.open_view == CardView::Glance), ("simple", "slime.simple", c.open_view == CardView::Simple), ("detail", "slime.detail", c.open_view == CardView::Detail)]),
             ("close", "set.page.close", on, vec![
@@ -225,10 +226,8 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
                 ("m", "slime.sizeM", c.ring_size == RingSize::M), ("s", "slime.sizeS", c.ring_size == RingSize::S), ("xs", "slime.sizeXs", c.ring_size == RingSize::Xs)]),
         ]),
         ("show", "menu.show", vec![
-            ("mode", "set.visible", true, vec![
-                ("box", "slime.modeBox", c.mode == Mode::Box), ("both", "slime.modeBoth", c.mode == Mode::Both), ("line", "slime.modeLine", c.mode == Mode::Line)]),
-            ("card", "hover.view", line, vec![
-                ("glance", "slime.glance", c.card_view == CardView::Glance), ("simple", "slime.simple", c.card_view == CardView::Simple), ("detail", "slime.detail", c.card_view == CardView::Detail)]),
+            ("card", "hover.view", true, vec![
+                ("glance", "slime.glance", c.card_view == CardView::Glance), ("simple", "slime.simple", c.card_view == CardView::Simple), ("detail", "slime.detail", c.card_view == CardView::Detail), ("text", "card.text", c.card_view == CardView::Text)]),
             ("fill", "set.fill", true, vec![
                 ("remaining", "sl.106", st.main.bar_fill_mode == BarFillMode::Remaining), ("used", "sl.107", st.main.bar_fill_mode == BarFillMode::Used)]),
             ("hours", "menu.hours", true, vec![
@@ -248,7 +247,7 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
             for (v, key, on) in choices.into_iter().filter(|c| c.0 != "glass" || cfg!(target_os = "macos")) { sub.append(&check(app, &format!("slime:{g}:{v}"), tr(&os_key(key), lang), on)?)?; }
         }
         let page = match id { "box" => Some(("open:layout", "menu.layoutSet")), "look" => Some(("open:presets", "menu.presetPick")), _ => None };
-        if id == "show" {
+        if id == "show" && c.card_view == CardView::Text {
             sub.append(&sep(app)?)?;
             sub.append(&info_menu(app, &st.main)?)?;
         }
@@ -269,13 +268,19 @@ pub fn toggle_lines(app: &AppHandle) {
 
 /// "slime:<묶음>:<값>" 메뉴를 설정에 반영한다. 값 이름은 저장 형식과 같다.
 fn set_slime(c: &mut um_core::slime::config::SlimeConfig, group: &str, value: &str) {
-    let key = match group { "tray" => "trayLeft", "mode" => "mode", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "view" => "openView", "form" => "boxForm", "close" => "closeDelay", "color" => "ringColor", "hours" => "chartH", _ => return };
+    let key = match group { "tray" => "trayLeft", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "view" => "openView", "form" => "boxForm", "close" => "closeDelay", "color" => "ringColor", "hours" => "chartH", _ => return };
     if group == "tray" {
         use um_core::slime::config::TrayDo;
         // 메뉴가 아닌 쪽에서 고른 것(상자나 정보 카드)은 자리를 옮겨도 지킨다.
         let pop = [c.tray_left, c.tray_right].into_iter().find(|d| *d != TrayDo::Menu).unwrap_or(TrayDo::Box);
         (c.tray_left, c.tray_right) = if value == "popLeft" { (pop, TrayDo::Menu) } else { (TrayDo::Menu, pop) };
         return;
+    }
+    // 선 옆 정보 창은 상자를 끄고, 상자를 여는 방법을 고르면 상자를 다시 켠다.
+    if group == "open" {
+        use um_core::slime::config::Mode;
+        if value == "card" { c.mode = Mode::Line; return; }
+        if c.mode == Mode::Line { c.mode = Mode::Both; }
     }
     if group == "color" {
         c.main_color = value != "white";
@@ -349,7 +354,10 @@ pub fn on_event(app: &AppHandle, id: &str) {
     if let Some(rest) = id.strip_prefix("slime:") {
         match rest.split_once(':') {
             Some(("fill", v)) => change(app, |st| st.main.bar_fill_mode = if v == "used" { um_core::settings::BarFillMode::Used } else { um_core::settings::BarFillMode::Remaining }),
-            Some((g, v)) => change(app, |st| set_slime(&mut st.slime, g, v)),
+            Some((g, v)) => change(app, |st| {
+                if (g, v) == ("open", "card") { st.main.hover_info_enabled = true; }
+                set_slime(&mut st.slime, g, v);
+            }),
             None => crate::slime::toggle(app),
         }
         return;
@@ -368,7 +376,7 @@ pub fn on_event(app: &AppHandle, id: &str) {
             });
         }
         "notify" => change(app, |st| st.main.notify_enabled = !st.main.notify_enabled),
-        "hide" => change(app, |st| st.hide_overlay = !st.hide_overlay),
+        "hide" => change(app, |st| st.hide_lines(!st.lines_hidden())),
         "quit" => app.exit(0),
         "analytics" => crate::windows::open(app, "analytics"),
         "settings" => crate::windows::open(app, "settings"),
@@ -547,9 +555,21 @@ mod tests {
     #[test]
     fn 메뉴에서_고른_값이_상자_설정에_들어간다() {
         let mut c = SlimeConfig::default();
-        for (g, v) in [("view", "simple"), ("form", "float"), ("close", "5000"), ("open", "click"), ("hours", "168"), ("mat", "bar"), ("size", "xs"), ("mode", "both"), ("card", "detail")] { set_slime(&mut c, g, v); }
+        for (g, v) in [("view", "simple"), ("form", "float"), ("close", "5000"), ("open", "click"), ("hours", "168"), ("mat", "bar"), ("size", "xs"), ("card", "detail")] { set_slime(&mut c, g, v); }
         assert_eq!((c.open_view, c.box_form, c.close_delay), (CardView::Simple, BoxForm::Float, 5000));
         assert_eq!((c.open, c.chart_h, c.mat, c.ring_size), (Open::Click, 168, Material::Bar, RingSize::Xs));
-        assert_eq!((c.mode, c.card_view), (Mode::Both, CardView::Detail));
+        assert_eq!(c.card_view, CardView::Detail);
+    }
+
+    #[test]
+    fn 여는_방법_하나로_정보_창과_상자를_오간다() {
+        let mut c = SlimeConfig { mode: Mode::Box, ..Default::default() };
+        set_slime(&mut c, "open", "card");
+        assert_eq!(c.mode, Mode::Line);
+        set_slime(&mut c, "open", "click");
+        assert_eq!((c.mode, c.open), (Mode::Both, Open::Click));
+        c.mode = Mode::Box;
+        set_slime(&mut c, "open", "hover");
+        assert_eq!((c.mode, c.open), (Mode::Box, Open::Hover));
     }
 }

@@ -7,7 +7,6 @@ import General from './pages/General.svelte';
 import Interval from './pages/Interval.svelte';
 import Line from './pages/Line.svelte';
 import LineCorner from './pages/LineCorner.svelte';
-import LineHover from './pages/Hover.svelte';
 import LineLayout from './pages/LineLayout.svelte';
 import LineNotch from './pages/LineNotch.svelte';
 import LinePart from './pages/LinePart.svelte';
@@ -35,7 +34,7 @@ export const groups = [
 export interface Page { id: string; group: typeof groups[number]['id']; title: string; desc?: string; help?: string; component: Component<any>; props?: Record<string, unknown>; find: string[] }
 
 export const appPages: Page[] = [
-  { id: 'general', group: 'general', title: 'set.page.screen', component: General, find: ["lang.title", "appearance.title", "set.visible", "set.fill", "menu.analytics"] },
+  { id: 'general', group: 'general', title: 'set.page.screen', component: General, find: ["lang.title", "appearance.title", "set.fill", "menu.analytics"] },
   { id: 'interval', group: 'general', title: 'sec.interval', help: 'help.interval', component: Interval, find: ["interval.preset", "interval.useCustom", "interval.customMin"] },
   { id: 'notify', group: 'general', title: 'set.page.notify', help: 'help.notify', desc: 'set.desc.notify', component: Notify, find: ["notify.enable"] },
   { id: 'accounts', group: 'ai', title: 'set.page.accounts', desc: 'set.desc.accounts', component: Login, find: ["sec.accounts", "sec.loginOpts", "login.keep", "login.autostart"] },
@@ -43,13 +42,12 @@ export const appPages: Page[] = [
   { id: 'items', group: 'ai', title: 'set.page.items', desc: 'set.desc.items', component: SubItems, find: ["subItems.split", "subItems.resetColor"] },
   { id: 'order', group: 'ai', title: 'sec.providerOrder', help: 'help.providerOrder', component: Order, find: [] },
   { id: 'aiColor', group: 'color', title: 'set.page.aiColor', help: 'help.aiColor', desc: 'set.desc.aiColor', component: AiColors, find: [] },
-  { id: 'line', group: 'line', title: 'set.page.line', desc: 'set.desc.line', component: Line, find: ["sec.line", "line.thickness", "line.opacity", "line.track", "line.hideOnLaunch", "line.fade", "line.fadeLen", "sec.overlap", "lay.splitOverlap", "line.perAi"] },
+  { id: 'line', group: 'line', title: 'set.page.line', desc: 'set.desc.line', component: Line, find: ["line.hide", "sec.line", "line.thickness", "line.opacity", "line.track", "line.hideOnLaunch", "line.fade", "line.fadeLen", "sec.overlap", "lay.splitOverlap", "line.perAi"] },
   { id: 'lineLayout', group: 'line', title: 'set.page.lineLayout', desc: 'set.desc.lineLayout', component: LineLayout, find: ["sec.displays", "display.editing", "display.identify", "display.show", "lay.noOverlap", "lay.reverse", "lay.clockwise"] },
   { id: 'linePart', group: 'line', title: 'set.page.linePart', help: 'help.partition', desc: 'set.desc.lineLayout', component: LinePart, find: ["part.menuLine", "part.menuHeight"] },
   { id: 'lineCorner', group: 'line', title: 'set.page.lineCorner', help: 'help.zoneRadii', desc: 'set.desc.lineLayout', component: LineCorner, find: ["corner.linkMenuMain", "corner.linkMainDock"] },
   { id: 'lineNotch', group: 'line', title: 'set.page.lineNotch', help: 'help.notch', desc: 'set.desc.lineLayout', component: LineNotch, find: ["notch.enable", "notch.width", "notch.height"] },
-  { id: 'lineHover', group: 'line', title: 'set.page.lineHover', help: 'help.hover', desc: 'set.desc.lineHover', component: LineHover, find: ["hover.way", "hover.view", "hover.enable", "hover.emphasis", "hover.textEmphasis", "lay.hoverFollowLayout", "hoverArea.edges", "hoverArea.menuLine", "hoverArea.dockLine", "hoverArea.corners", "hoverArea.cornerSize"] },
-  { id: 'menubar', group: 'menubar', title: 'set.page.menubar', desc: 'set.desc.menubar', component: MenuBar, find: ["sec.menuIcon", "disp.iconBaseAI", "menuHover.enable", "tray.clickMode", "sec.menuPercent", "sec.dropdownInfo", "chart.range", "chartHover.enable"] },
+  { id: 'menubar', group: 'menubar', title: 'set.page.menubar', desc: 'set.desc.menubar', component: MenuBar, find: ["sec.menuIcon", "disp.iconBaseAI", "menuHover.enable", "tray.clickMode", "sec.menuPercent", "sec.dropdownInfo"] },
   { id: 'export', group: 'data', title: 'set.page.export', help: 'help.exportNow', desc: 'set.desc.export', component: Export, find: ["export.range", "export.format", "export.filesLabel"] },
   { id: 'autosave', group: 'data', title: 'set.page.autosave', help: 'help.exportAuto', desc: 'set.desc.autosave', component: Export, props: { auto: true }, find: ["export.autoEnable", "export.folder", "export.period", "export.time", "export.hour", "export.minute"] },
   { id: 'saved', group: 'data', title: 'set.page.saved', desc: 'set.desc.saved', component: Saved, find: ["sec.baseState", "set.delete", "preset.save"] },
@@ -61,21 +59,24 @@ export const appPages: Page[] = [
 const macOnly = ['sl.hotAway', 'sl.glow', 'sl.glowW', 'sl.078', 'sl.084', 'sl.059', 'sl.060', 'sl.064', 'slime.matGlass', 'sl.171', 'sl.182', 'sl.186', 'sl.265', 'sl.matDeep'];
 
 export function pagesForState(s: UiState): Page[] {
+  // 글자로 볼 때만 항목을 고른다.
+  const info = s.slime && s.slime.cardView !== 'text' ? [] : ['info.5h', 'info.weekly', 'info.opus', 'info.reset', 'info.countdown', 'info.pace', 'info.chart', 'info.updated', 'chart.range', 'chartHover.enable'];
   const extra: Record<string, string[]> = {
-    lineHover: ['edge.top', 'edge.right', 'edge.bottom', 'edge.left', 'corner.topLeft', 'corner.topRight', 'corner.bottomLeft', 'corner.bottomRight', 'hoverArea.menuLine', 'hoverArea.dockLine'],
+    open: ['hover.view', ...info, 'hover.emphasis', 'hover.textEmphasis', 'lay.hoverFollowLayout', 'hoverArea.edges', 'hoverArea.corners', 'hoverArea.cornerSize', 'edge.top', 'edge.right', 'edge.bottom', 'edge.left', 'corner.topLeft', 'corner.topRight', 'corner.bottomLeft', 'corner.bottomRight', 'hoverArea.menuLine', 'hoverArea.dockLine'],
     linePart: ['part.dockLine', 'part.taskbarLine', 'part.dockWidth', 'part.dockBoundaryHeight'],
     lineCorner: ['corner.topLeft', 'corner.topRight', 'corner.bottomLeft', 'corner.bottomRight'],
     lineNotch: ['notch.outerLeft', 'notch.innerLeft', 'notch.innerRight', 'notch.outerRight'],
     items: ['subItems.bar', 'subItems.menu', 'subItems.chart', 'subItems.analytics'],
-    menubar: ['info.5h', 'info.weekly', 'info.opus', 'info.reset', 'info.countdown', 'info.pace', 'info.chart', 'info.updated', 'tray.left', 'tray.right', 'tray.info', 'tray.infoTitle'],
+    menubar: [...info, 'tray.left', 'tray.right', 'tray.info', 'hover.view'],
     logs: ['locallogs.source.claude', 'locallogs.source.codex', 'locallogs.source.agy'],
   };
-  const boxed = !!s.slime && s.slime.mode !== 'line';
+  // 선 옆 정보 창의 설정은 그 방법을 골랐을 때만 여는 방법 화면에 있다.
+  const card = s.slime?.mode === 'line' && s.main.hoverInfoEnabled !== false;
   // 색 묶음은 AI 대표색이 맨 앞에 온다.
   const all = [...appPages, ...(s.slime ? slimePages : [])];
   return all.filter(p => !(s.store && p.id === 'support') && !(s.platform === 'win' && ['lineNotch', 'desk'].includes(p.id))).map(p => ({
-    ...p, find: [...new Set([...p.find, ...(extra[p.id] ?? [])])].filter(key =>
-      (s.slime || !['set.visible', 'hover.way', 'hover.view'].includes(key)) && (!boxed || key !== 'hover.view') &&
+    ...p, find: [...new Set([...p.find, ...(p.id === 'open' && !card ? [] : extra[p.id] ?? [])])].filter(key =>
+      (s.slime || key !== 'hover.view') &&
       (s.slime || !key.startsWith('tray.') || key === 'tray.clickMode') && (!s.slime || key !== 'sec.dropdownInfo') &&
       (s.platform !== 'win' || !(key.startsWith('notch.') || key === 'sec.notch' || ['part.menuLine', 'part.menuHeight', 'hoverArea.menuLine', 'part.dockLine', 'part.dockWidth', 'part.dockBoundaryHeight', ...macOnly, ...(s.dockSide === 'top' ? ['sl.074'] : ['zone.menuBar', 'sl.302'])].includes(key))) &&
       (s.platform !== 'mac' || key !== 'part.taskbarLine')),
@@ -85,7 +86,7 @@ export function pagesForState(s: UiState): Page[] {
 export const LAST_PAGE = 'settings.page';
 export function initialPage(tab: string, s: UiState, pages: Page[]): string {
   // 예전 화면 이름으로 열어도 옮겨 간 화면이 열린다.
-  const moved: Record<string, string> = { login: 'accounts', presets: 'saved', display: 'general', menuBar: 'menubar', subItems: 'items', partition: 'linePart', layout: 'lineLayout', corner: 'lineCorner', notch: 'lineNotch' };
+  const moved: Record<string, string> = { login: 'accounts', presets: 'saved', display: 'general', menuBar: 'menubar', subItems: 'items', partition: 'linePart', layout: 'lineLayout', corner: 'lineCorner', notch: 'lineNotch', lineHover: 'open' };
   const has = (id: string | null) => pages.find(p => p.id === id)?.id;
   return has(moved[tab] ?? tab) ?? (!s.providers.some(p => p.loggedIn) ? 'accounts' : has(localStorage.getItem(LAST_PAGE)) ?? pages[0].id);
 }

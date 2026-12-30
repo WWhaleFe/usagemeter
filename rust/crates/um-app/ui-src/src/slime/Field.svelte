@@ -12,9 +12,18 @@
   import { preview } from './session.svelte';
   let { row, config, change }: { row: SettingRow; config: Config; change: (patch: Config, delayed?: boolean) => void } = $props();
   const options = $derived((row.options || []).map(([value,label]) => ({value,label:t(label)})));
-  const value = (key: string) => key === 'barFillMode' ? ui.s?.main.barFillMode ?? 'remaining' : config[key];
+  // 선 옆 정보 창은 상자를 끄고 선만 남기는 방법이라 mode에 저장한다. 상자로 돌아오면 앞서 보이던 것을 되살린다.
+  let back = 'both';
+  const value = (key: string) => key === 'barFillMode' ? ui.s?.main.barFillMode ?? 'remaining'
+    : key === 'open' && config.mode === 'line' ? (ui.s?.main.hoverInfoEnabled === false ? 'off' : 'card') : config[key];
   function update(key: string, v: any, delayed = false) {
     if (key === 'barFillMode') return void set('main', { barFillMode: v });
+    if (key === 'open' && v === 'card') {
+      if (config.mode !== 'line') back = config.mode;
+      void set('main', { hoverInfoEnabled: true });
+      return change({ mode: 'line' });
+    }
+    if (key === 'open' && config.mode === 'line') return change({ mode: back, open: v });
     if (key === 'corner') preview.place = 'tr';
     change({[key]:v},delayed);
   }
@@ -28,7 +37,7 @@
     <div class="colors">{#each row.options || [] as [key,label]}<label><input type="color" value={value(key)} aria-label={t(label)} oninput={(e) => update(key,e.currentTarget.value,true)} />{t(label)}</label>{/each}</div>
   </Row>
 {:else}
-  <Row label={t(row.label!)} help={t(row.help || '')}>
+  <Row label={t(row.label!)} help={t(row.help || '')} note={row.key === 'hotkey' && ui.s?.hotkeyTaken ? t('sl.hotTaken') : undefined}>
     {#if row.type === 'seg'}<Segmented label={t(row.label!)} {options} value={value(row.key!)} onchange={(v) => update(row.key!,v)} />
     {:else if row.type === 'sel'}<Select {options} value={value(row.key!)} label={t(row.label!)} onchange={(v) => update(row.key!,v)} />{/if}
   </Row>

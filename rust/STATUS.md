@@ -45,5 +45,4 @@ CI: macOS, Windows x64, Windows ARM64에서 `cargo test --workspace` + `clippy -
 
 - `rust/tools/border-fixtures`: 실제 Swift `BorderView`로 기준 이미지를 다시 뽑는 도구(`./build.sh run`).
 - `rust/tools/swift-ref`: 세그먼트·분석 기준값 생성 Swift 스크립트.
-- `rust/tools/gen_i18n.py`: `Localization.swift` → 문자열 JSON(줄표는 하이픈으로 바꿈).
 - 이 Mac에서는 SQLite C 코드를 Windows용으로 교차 컴파일할 수 없어, Windows 확인은 CI가 한다(`um-platform`만 단독으로 `cargo check --target x86_64-pc-windows-msvc` 가능).

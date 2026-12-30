@@ -154,10 +154,10 @@ impl Layouts {
 }
 
 /// 이름을 붙여 저장한 색 한 벌. `colors`는 상자 설정에 그대로 덮어쓸 값이다.
-/// 처음에 보일 내용: 한눈에, 자세히.
+/// 보일 내용. 글자로는 정보 카드에만 쓴다(항목은 `menu_show_*`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum CardView { Glance, Detail, Simple }
+pub enum CardView { Glance, Detail, Simple, Text }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ColorSet { pub name: String, pub colors: Map<String, Value> }
@@ -341,6 +341,7 @@ impl SlimeConfig {
     pub fn normalize(&mut self) {
         // 상자를 계속 열어 두는 방식은 없앴다. 예전에 고른 값도 자동으로 닫히게 바꾼다.
         self.close_by = CloseBy::Leave;
+        if self.open_view == CardView::Text { self.open_view = CardView::Glance; }
         self.pos = self.pos.clamp(0.0, 100.0);
         self.hot_pos = self.hot_pos.clamp(0.0, 100.0);
         self.clear = self.clear.clamp(0.0, 60.0);
