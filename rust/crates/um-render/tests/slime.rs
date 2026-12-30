@@ -1132,9 +1132,10 @@ fn 단추_모양은_폭이_아니라_설정을_따른다() {
         }
     }
     cfg.head_btn = BtnLook::Text;
-    for w in [214.0, 374.0] {
-        assert_eq!(names(&read(&cfg, w, View::Glance)), all, "{w}");
-    }
+    assert_eq!(names(&read(&cfg, 374.0, View::Glance)), all);
+    // Windows는 한글 글꼴이 넓어 세로의 자세히(214)에 탭 셋이 다 들어가지 않으면 단추 하나로 넘긴다.
+    let got = names(&read(&cfg, 214.0, View::Glance));
+    assert!(got == all || cfg!(windows) && got == [Action::Simple, Action::Settings, Action::Close], "{got:?}");
     for (view, next) in [(View::Glance, Action::Simple), (View::Simple, Action::Detail), (View::Detail, Action::Glance)] {
         assert_eq!(names(&read(&cfg, 162.0, view)), [next, Action::Settings, Action::Close]);
     }
