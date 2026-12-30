@@ -58,7 +58,7 @@ fn sep(app: &AppHandle) -> R<PredefinedMenuItem<Wry>> {
 
 /// 표시 정보(체크해도 메뉴가 닫히는 것은 네이티브 메뉴의 한계, Swift는 열린 채 유지).
 fn info_menu(app: &AppHandle, s: &Settings) -> R<Submenu<Wry>> {
-    let info = Submenu::with_id(app, "info", tr("menu.showInfo", s.language), true)?;
+    let info = Submenu::with_id(app, "info", tr("menu.infoItems", s.language), true)?;
     for (id, key) in INFO_ITEMS {
         let mut tmp = s.clone();
         let on = info_flag(&mut tmp, id).map(|b| *b).unwrap_or(false);
@@ -87,16 +87,16 @@ fn lang_menu(app: &AppHandle, lang: AppLanguage) -> R<Submenu<Wry>> {
     Ok(langs)
 }
 
-/// AI 로그인 / 로그아웃: "● 이름"(로그인) / "○ 이름" 머리말 + 동작 항목. (Swift :813-842)
+/// 계정마다 한 줄: "이름: 로그아웃" 또는 "이름: 로그인…".
 fn account_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
     let (s, lang) = (&st.main, st.main.language);
-    let acct = Submenu::with_id(app, "acct", tr("menu.aiLoginout", lang), true)?;
+    let acct = Submenu::with_id(app, "acct", tr("set.page.accounts", lang), true)?;
     for id in &s.provider_order {
-        let id = id.as_str();
-        let on = st.is_logged_in(id);
-        acct.append(&item(app, &format!("acct-h:{id}"), format!("{} {}", if on { "●" } else { "○" }, s.account_name(id)), false, None)?)?;
-        acct.append(&item(app, &format!("acct:{id}"), tr(if on { "menu.logout" } else { "menu.login" }, lang), true, None)?)?;
+        let act = tr(if st.is_logged_in(id) { "menu.logout" } else { "menu.login" }, lang);
+        acct.append(&item(app, &format!("acct:{id}"), format!("{}: {}", s.account_name(id), act.trim()), true, None)?)?;
     }
+    acct.append(&sep(app)?)?;
+    acct.append(&item(app, "open:accounts", tr("menu.accountSet", lang), true, None)?)?;
     Ok(acct)
 }
 
@@ -108,25 +108,31 @@ fn preset_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
         presets.append(&item(app, "preset-none", tr("menu.noPreset", lang), false, None)?)?;
     } else {
         for p in &st.presets {
-            presets.append(&item(app, &format!("preset:load:{}", p.id), format!("{}{}", tr("menu.loadPrefix", lang), p.name), true, None)?)?;
+            presets.append(&item(app, &format!("preset:load:{}", p.id), &p.name, true, None)?)?;
         }
+        let del = Submenu::with_id(app, "preset-del", tr("menu.presetDelete", lang), true)?;
+        for p in &st.presets { del.append(&item(app, &format!("preset:del:{}", p.id), &p.name, true, None)?)?; }
         presets.append(&sep(app)?)?;
-        for p in &st.presets {
-            presets.append(&item(app, &format!("preset:del:{}", p.id), format!("{}{}", tr("menu.deletePrefix", lang), p.name), true, None)?)?;
-        }
+        presets.append(&del)?;
     }
     presets.append(&sep(app)?)?;
     presets.append(&item(app, "preset:save", tr("menu.saveCurrent", lang), st.presets.len() < MAX_PRESETS, None)?)?;
     Ok(presets)
 }
 
-fn border_menu(app: &AppHandle, s: &Settings) -> R<Submenu<Wry>> {
-    let borders = Submenu::with_id(app, "borders", tr("menu.borderLines", s.language), true)?;
+/// 테두리 선에만 쓰는 것: 보일 AI, 잠시 숨기기, 화면에 맞추기, 프리셋.
+fn border_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
+    let (s, lang) = (&st.main, st.main.language);
+    let borders = Submenu::with_id(app, "borders", tr("menu.borderLines", lang), true)?;
     for id in &s.provider_order {
         if spec::for_account(id).is_some() {
             borders.append(&check(app, &format!("border:{id}"), s.account_name(id), !s.border_hidden_ids.contains(id))?)?;
         }
     }
+    borders.append(&sep(app)?)?;
+    borders.append(&check(app, "hide", tr("menu.hideBorder", lang), st.hide_overlay)?)?;
+    borders.append(&item(app, "fit", tr("menu.deviceFit", lang), true, None)?)?;
+    borders.append(&preset_menu(app, st)?)?;
     Ok(borders)
 }
 
@@ -143,7 +149,7 @@ fn version_item(app: &AppHandle, lang: AppLanguage) -> R<MenuItem<Wry>> {
     item(app, "version", format!("UsageMeter {}", tf("update.version", lang, crate::update::current_version())), false, None)
 }
 
-/// 메뉴 전체를 만든다. 자주 바꾸는 설정을 바로 펼쳐 두고, 드물게 쓰는 것은 '더 보기'에 모은다.
+/// 메뉴 전체를 만든다. 자주 하는 일, 바로 바꾸는 설정, 계정과 앱 순서다. 이모지는 쓰지 않는다.
 pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
     let s = &st.main;
     let lang = s.language;
@@ -154,29 +160,23 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
         menu.append(&sep(app)?)?;
     }
     if st.slime.box_on() { menu.append(&item(app, "slime:toggle", tr("slime.toggle", lang), true, None)?)?; }
-    menu.append(&item(app, "refresh", tr("menu.refresh", lang), true, Some("CmdOrCtrl+R"))?)?;
     menu.append(&item(app, "analytics", tr("menu.analytics", lang), true, None)?)?;
+    menu.append(&item(app, "refresh", tr("menu.refresh", lang), true, Some("CmdOrCtrl+R"))?)?;
     menu.append(&sep(app)?)?;
 
-    menu.append(&item(app, "quick-h", tr("menu.quick", lang), false, None)?)?;
     for sub in quick_menus(app, st)? { menu.append(&sub)?; }
-    menu.append(&interval_menu(app, s)?)?;
-    menu.append(&check(app, "notify", tr("notify.enable", lang), s.notify_enabled)?)?;
-    menu.append(&preset_menu(app, st)?)?;
+    if st.slime.line_on() { menu.append(&border_menu(app, st)?)?; }
+    menu.append(&check(app, "notify", tr("menu.notify", lang), s.notify_enabled)?)?;
     menu.append(&sep(app)?)?;
 
     menu.append(&account_menu(app, st)?)?;
     let more = Submenu::with_id(app, "more", tr("menu.more", lang), true)?;
-    more.append(&info_menu(app, s)?)?;
+    more.append(&interval_menu(app, s)?)?;
     more.append(&lang_menu(app, lang)?)?;
-    more.append(&sep(app)?)?;
-    more.append(&border_menu(app, s)?)?;
-    more.append(&check(app, "hide", tr("menu.hideBorder", lang), st.hide_overlay)?)?;
-    more.append(&item(app, "fit", tr("menu.deviceFit", lang), true, None)?)?;
     more.append(&sep(app)?)?;
     if !cfg!(feature = "store") {
         more.append(&report_menu(app, lang)?)?;
-        more.append(&item(app, "support", format!("☕ {}", tr("menu.support", lang)), true, None)?)?;
+        more.append(&item(app, "support", tr("menu.support", lang), true, None)?)?;
         more.append(&sep(app)?)?;
     }
     more.append(&version_item(app, lang)?)?;
@@ -196,40 +196,69 @@ pub fn build(app: &AppHandle, st: &AppState) -> R<Menu<Wry>> {
     Ok(menu)
 }
 
-/// 자주 바꾸는 설정 묶음. 상자를 끈 동안에는 상자에만 쓰는 것을 뺀다.
+/// 바로 바꾸는 설정 묶음. 한 번만 펼치면 되도록 묶음 안은 제목으로 나눈다. 상자를 끈 동안에는 상자에만 쓰는 것을 뺀다.
 fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
     use um_core::settings::BarFillMode;
     use um_core::slime::config::*;
     let (c, lang) = (&st.slime, st.main.language);
     let (on, line) = (c.box_on(), !c.box_on());
     type Choice<'a> = (&'a str, &'a str, bool);
-    let groups: Vec<(&str, &str, bool, Vec<Choice>)> = vec![
-        ("mode", "set.visible", true, vec![
-            ("box", "slime.modeBox", c.mode == Mode::Box), ("both", "slime.modeBoth", c.mode == Mode::Both), ("line", "slime.modeLine", c.mode == Mode::Line)]),
-        ("open", "slime.open", on, vec![
-            ("hover", "slime.openHover", c.open == Open::Hover), ("click", "slime.openClick", c.open == Open::Click),
-            ("mod", "slime.openMod", c.open == Open::Mod), ("off", "slime.openOff", c.open == Open::Off)]),
-        ("tray", "tray.clickMode", true, vec![
-            ("menuLeft", "tray.menuLeft", c.tray_left == TrayDo::Menu && c.tray_right != TrayDo::Menu), ("popLeft", "tray.popLeft", c.tray_left != TrayDo::Menu)]),
-        ("card", "hover.view", line, vec![
-            ("glance", "slime.glance", c.card_view == CardView::Glance), ("detail", "slime.detail", c.card_view == CardView::Detail), ("simple", "slime.simple", c.card_view == CardView::Simple)]),
-        ("color", "menu.color", true, vec![
-            ("ai", "menu.colorAi", c.main_color && c.ring_color == RingColor::Ai), ("one", "menu.colorOne", c.main_color && c.ring_color == RingColor::One),
-            ("white", "menu.colorWhite", !c.main_color)]),
-        ("mat", "slime.mat", true, vec![
-            ("solid", "slime.matSolid", c.mat == Material::Solid), ("bar", "slime.matBar", c.mat == Material::Bar), ("glass", "slime.matGlass", c.mat == Material::Glass)]),
-        ("size", "slime.size", on, vec![
-            ("m", "slime.sizeM", c.ring_size == RingSize::M), ("s", "slime.sizeS", c.ring_size == RingSize::S), ("xs", "slime.sizeXs", c.ring_size == RingSize::Xs)]),
-        ("hours", "menu.hours", true, vec![
-            ("6", "sl.chart6", c.chart_h == 6), ("12", "sl.chart12", c.chart_h == 12), ("24", "sl.chart24", c.chart_h == 24), ("168", "sl.chart168", c.chart_h == 168)]),
-        ("fill", "set.fill", true, vec![
-            ("remaining", "sl.106", st.main.bar_fill_mode == BarFillMode::Remaining), ("used", "sl.107", st.main.bar_fill_mode == BarFillMode::Used)]),
+    type Group<'a> = (&'a str, &'a str, bool, Vec<Choice<'a>>);
+    let menus: Vec<(&str, &str, Vec<Group>)> = vec![
+        ("box", "sl.317", vec![
+            ("open", "slime.open", on, vec![
+                ("hover", "slime.openHover", c.open == Open::Hover), ("click", "slime.openClick", c.open == Open::Click),
+                ("mod", "slime.openMod", c.open == Open::Mod), ("off", "slime.openOff", c.open == Open::Off)]),
+            ("view", "sl.openView", on, vec![
+                ("glance", "slime.glance", c.open_view == CardView::Glance), ("simple", "slime.simple", c.open_view == CardView::Simple), ("detail", "slime.detail", c.open_view == CardView::Detail)]),
+            ("close", "set.page.close", on, vec![
+                ("1000", "menu.close1", c.close_delay == 1000), ("2000", "menu.close2", c.close_delay == 2000), ("5000", "menu.close5", c.close_delay == 5000)]),
+        ]),
+        ("look", "menu.look", vec![
+            ("form", "sl.shapePage", on, vec![("slime", "sl.formSlime", !c.floats()), ("float", "sl.formFloat", c.floats())]),
+            ("mat", "slime.mat", true, vec![
+                ("solid", "slime.matSolid", c.mat == Material::Solid), ("bar", "slime.matBar", c.mat == Material::Bar), ("glass", "slime.matGlass", c.mat == Material::Glass)]),
+            ("color", "menu.color", true, vec![
+                ("ai", "menu.colorAi", c.main_color && c.ring_color == RingColor::Ai), ("one", "menu.colorOne", c.main_color && c.ring_color == RingColor::One),
+                ("white", "menu.colorWhite", !c.main_color)]),
+            ("size", "slime.size", on, vec![
+                ("m", "slime.sizeM", c.ring_size == RingSize::M), ("s", "slime.sizeS", c.ring_size == RingSize::S), ("xs", "slime.sizeXs", c.ring_size == RingSize::Xs)]),
+        ]),
+        ("show", "menu.show", vec![
+            ("mode", "set.visible", true, vec![
+                ("box", "slime.modeBox", c.mode == Mode::Box), ("both", "slime.modeBoth", c.mode == Mode::Both), ("line", "slime.modeLine", c.mode == Mode::Line)]),
+            ("card", "hover.view", line, vec![
+                ("glance", "slime.glance", c.card_view == CardView::Glance), ("simple", "slime.simple", c.card_view == CardView::Simple), ("detail", "slime.detail", c.card_view == CardView::Detail)]),
+            ("fill", "set.fill", true, vec![
+                ("remaining", "sl.106", st.main.bar_fill_mode == BarFillMode::Remaining), ("used", "sl.107", st.main.bar_fill_mode == BarFillMode::Used)]),
+            ("hours", "menu.hours", true, vec![
+                ("6", "sl.chart6", c.chart_h == 6), ("12", "sl.chart12", c.chart_h == 12), ("24", "sl.chart24", c.chart_h == 24), ("168", "sl.chart168", c.chart_h == 168)]),
+            ("tray", "tray.clickMode", true, vec![
+                ("menuLeft", "tray.menuLeft", c.tray_left == TrayDo::Menu && c.tray_right != TrayDo::Menu), ("popLeft", "tray.popLeft", c.tray_left != TrayDo::Menu)]),
+        ]),
     ];
-    groups.into_iter().filter(|g| g.2).map(|(g, title, _, choices)| {
-        let sub = Submenu::with_id(app, format!("slime:{g}"), tr(&os_key(title), lang), true)?;
-        for (v, key, on) in choices.into_iter().filter(|c| c.0 != "glass" || cfg!(target_os = "macos")) { sub.append(&check(app, &format!("slime:{g}:{v}"), tr(&os_key(key), lang), on)?)?; }
-        Ok(sub)
-    }).collect()
+    let mut out = vec![];
+    for (id, title, groups) in menus {
+        let groups: Vec<_> = groups.into_iter().filter(|g| g.2).collect();
+        if groups.is_empty() { continue; }
+        let sub = Submenu::with_id(app, id, tr(title, lang), true)?;
+        for (i, (g, title, _, choices)) in groups.into_iter().enumerate() {
+            if i > 0 { sub.append(&sep(app)?)?; }
+            sub.append(&item(app, &format!("h:{g}"), tr(&os_key(title), lang), false, None)?)?;
+            for (v, key, on) in choices.into_iter().filter(|c| c.0 != "glass" || cfg!(target_os = "macos")) { sub.append(&check(app, &format!("slime:{g}:{v}"), tr(&os_key(key), lang), on)?)?; }
+        }
+        let page = match id { "box" => Some(("open:layout", "menu.layoutSet")), "look" => Some(("open:presets", "menu.presetPick")), _ => None };
+        if id == "show" {
+            sub.append(&sep(app)?)?;
+            sub.append(&info_menu(app, &st.main)?)?;
+        }
+        if let Some((id, key)) = page.filter(|_| on) {
+            sub.append(&sep(app)?)?;
+            sub.append(&item(app, id, tr(key, lang), true, None)?)?;
+        }
+        out.push(sub);
+    }
+    Ok(out)
 }
 
 /// 상자의 "테두리 선" 단추: 상자만 ↔ 상자와 선.
@@ -240,7 +269,7 @@ pub fn toggle_lines(app: &AppHandle) {
 
 /// "slime:<묶음>:<값>" 메뉴를 설정에 반영한다. 값 이름은 저장 형식과 같다.
 fn set_slime(c: &mut um_core::slime::config::SlimeConfig, group: &str, value: &str) {
-    let key = match group { "tray" => "trayLeft", "mode" => "mode", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "color" => "ringColor", "hours" => "chartH", _ => return };
+    let key = match group { "tray" => "trayLeft", "mode" => "mode", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "view" => "openView", "form" => "boxForm", "close" => "closeDelay", "color" => "ringColor", "hours" => "chartH", _ => return };
     if group == "tray" {
         use um_core::slime::config::TrayDo;
         // 메뉴가 아닌 쪽에서 고른 것(상자나 정보 카드)은 자리를 옮겨도 지킨다.
@@ -263,11 +292,11 @@ fn update_items(app: &AppHandle, st: &AppState, lang: AppLanguage) -> R<Vec<Box<
     match &st.update {
         UpdateState::Idle => {}
         UpdateState::Checking => v.push(Box::new(item(app, "upd-s", tr("update.checking", lang), false, None)?)),
-        UpdateState::UpToDate => v.push(Box::new(item(app, "upd-s", format!("✓ {}", tr("update.upToDate", lang)), false, None)?)),
+        UpdateState::UpToDate => v.push(Box::new(item(app, "upd-s", tr("update.upToDate", lang), false, None)?)),
         UpdateState::Available { version, .. } => {
-            v.push(Box::new(item(app, "upd-s", format!("🔵 {}", tf("update.available", lang, &format!("v{version}"))), false, None)?))
+            v.push(Box::new(item(app, "upd-s", tf("update.available", lang, &format!("v{version}")), false, None)?))
         }
-        UpdateState::Failed => v.push(Box::new(item(app, "update:check", format!("⚠️ {}", tr("update.failed", lang)), true, None)?)),
+        UpdateState::Failed => v.push(Box::new(item(app, "update:check", tr("update.failed", lang), true, None)?)),
     }
     v.push(Box::new(item(app, "update:check", tr("update.check", lang), st.update != UpdateState::Checking, None)?));
     let dl = match &st.download {
@@ -376,6 +405,8 @@ pub fn on_event(app: &AppHandle, id: &str) {
                 change(app, |st| {
                     if !st.main.border_hidden_ids.remove(pid) { st.main.border_hidden_ids.insert(pid.to_string()); }
                 });
+            } else if let Some(page) = id.strip_prefix("open:") {
+                crate::windows::open(app, &format!("settings#{page}"));
             } else if let Some(rest) = id.strip_prefix("acct:") {
                 crate::toggle_account(app, rest.to_string(), true);
             } else if let Some(m) = id.strip_prefix("interval:").and_then(|m| m.parse::<u32>().ok()) {
@@ -505,5 +536,20 @@ fn download(app: &AppHandle) {
         _ => {
             let _ = open::that(crate::update::PAGE);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::set_slime;
+    use um_core::slime::config::*;
+
+    #[test]
+    fn 메뉴에서_고른_값이_상자_설정에_들어간다() {
+        let mut c = SlimeConfig::default();
+        for (g, v) in [("view", "simple"), ("form", "float"), ("close", "5000"), ("open", "click"), ("hours", "168"), ("mat", "bar"), ("size", "xs"), ("mode", "both"), ("card", "detail")] { set_slime(&mut c, g, v); }
+        assert_eq!((c.open_view, c.box_form, c.close_delay), (CardView::Simple, BoxForm::Float, 5000));
+        assert_eq!((c.open, c.chart_h, c.mat, c.ring_size), (Open::Click, 168, Material::Bar, RingSize::Xs));
+        assert_eq!((c.mode, c.card_view), (Mode::Both, CardView::Detail));
     }
 }

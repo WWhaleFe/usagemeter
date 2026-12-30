@@ -1105,9 +1105,9 @@ fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
     use Action::*;
     // 좁은 상자에서는 단추 하나가 세 화면을 차례로 넘긴다.
     let toggle = match p.view {
-        View::Glance => Detail,
-        View::Detail => Simple,
-        View::Simple => Glance,
+        View::Glance => Simple,
+        View::Detail => Glance,
+        View::Simple => Detail,
     };
     let place = |left: &[(Action, f64)], right: &[(Action, f64)], label| {
         let mut out = Vec::new();
@@ -1125,7 +1125,7 @@ fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
     };
     if p.cfg.head_btn == BtnLook::Text {
         let text = |a| width(p.words.action(a), 13.0, 500);
-        let all = [Glance, Detail, Simple, Settings, Close];
+        let all = [Glance, Simple, Detail, Settings, Close];
         let pad = ((w - 12.0 - all.iter().map(|a| text(*a)).sum::<f64>()) / 10.0).min(8.0);
         if pad >= 4.0 {
             let b = all.map(|a| (a, text(a) + pad * 2.0));
@@ -1143,7 +1143,7 @@ fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
         // 세로 한눈에(122)에서도 탭 셋이 다 보이게 단추 폭만 조금 줄인다.
         w if w >= 120.0 => {
             let b = ((w - 6.0) / 5.0).min(28.0);
-            place(&[(Glance, b), (Detail, b), (Simple, b)], &[(Settings, b), (Close, b)], false)
+            place(&[(Glance, b), (Simple, b), (Detail, b)], &[(Settings, b), (Close, b)], false)
         }
         w if w >= 84.0 => place(&[(toggle, 28.0)], &right, false),
         _ => place(&[(Settings, 28.0)], &[(Close, 28.0)], false),

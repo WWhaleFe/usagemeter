@@ -7,7 +7,7 @@ export const pageData: PageData[] = [
     ]},
     {"title":"","rows":[
       {"type":"rng","key":"floatGap","label":"sl.floatGap","help":"sl.floatGapNote","options":[4,80,1,"pt"],"condition":35},
-      {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["detail","slime.detail"],["simple","slime.simple"]]}
+      {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["simple","slime.simple"],["detail","slime.detail"]]}
     ]},
     {"title":"sl.corners","rows":[
       {"type":"sw","key":"fitR","label":"sl.086","help":"sl.087"},

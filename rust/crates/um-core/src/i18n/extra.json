@@ -2274,6 +2274,61 @@
     "Just the name and % of every AI, packed small",
     "すべてのAIの名前と%だけを小さくまとめて"
   ],
+  "menu.look": [
+    "모양과 색",
+    "Shape and color",
+    "形と色"
+  ],
+  "menu.show": [
+    "보이는 정보",
+    "What to show",
+    "表示する内容"
+  ],
+  "menu.notify": [
+    "사용량 알림",
+    "Usage alerts",
+    "使用量の通知"
+  ],
+  "menu.infoItems": [
+    "정보 카드 항목",
+    "Info card items",
+    "情報カードの項目"
+  ],
+  "menu.accountSet": [
+    "계정 설정…",
+    "Account settings…",
+    "アカウント設定…"
+  ],
+  "menu.presetDelete": [
+    "프리셋 삭제",
+    "Delete preset",
+    "プリセットを削除"
+  ],
+  "menu.layoutSet": [
+    "배치 편집…",
+    "Edit layout…",
+    "配置を編集…"
+  ],
+  "menu.presetPick": [
+    "프리셋에서 고르기…",
+    "Choose a preset…",
+    "プリセットから選ぶ…"
+  ],
+  "menu.close1": [
+    "벗어나고 1초 뒤",
+    "1 second after leaving",
+    "離れて1秒後"
+  ],
+  "menu.close2": [
+    "벗어나고 2초 뒤",
+    "2 seconds after leaving",
+    "離れて2秒後"
+  ],
+  "menu.close5": [
+    "벗어나고 5초 뒤",
+    "5 seconds after leaving",
+    "離れて5秒後"
+  ],
   "slime.editDone": [
     "편집 닫기",
     "Done editing",

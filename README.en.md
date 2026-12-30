@@ -5,6 +5,8 @@
 A macOS menu-bar overlay widget that shows your remaining **Claude · Gemini · Codex (ChatGPT plan) · Grok** usage as thin colored bands along the screen edges.
 As you use up your quota, the band gets shorter — so you can tell how much is left at a glance, without opening anything.
 
+> **v3.0.0 is a major update.** It adds a box that rises from the screen edge, new settings and analytics windows, and Mac widgets. Updating from 2.x keeps your settings, logins, history and edge lines.
+
 > 🦀 **Rewritten in Rust as of v2.0.0.** Features and screens match 1.5.0, and idle memory dropped from about 100 MB to 13-36 MB. Updating from 1.5.0 keeps your settings, logins and history.
 
 ## ⬇️ Download (macOS)
@@ -48,6 +50,8 @@ Universal binary (Apple Silicon + Intel), macOS 14+.
 
 ## ✨ Features
 
+- **Pop-up box (v3.0.0)** - Touch a screen edge or corner and a usage box rises there and follows the pointer along the edge. Open it on hover, on click, while holding a key, or with a shortcut. Three views: **Glance, Simple, Details**. Press and hold the box to move and resize its items in place. Pick the form (slime or floating), material (black, menu bar color, glass), rings and colors one by one, or switch them all with a preset.
+- **Mac widgets (v3.0.0)** - Put usage widgets on the desktop or in Notification Center.
 - **Screen-edge overlay** — a colored band fills to your remaining ratio and shrinks from the anchor as you use quota.
 - **Multi AI** — Claude (coral) · Gemini (blue) · Codex (teal) · Grok (gray). By default they **overlap** on the same rail (most urgent on top); enable the split option to give each AI its own lines.
 - **Multiple accounts per AI (v2.3.0)** - add up to 5 accounts per service in the **Login** tab of Settings (e.g. personal and work Claude). Each account keeps its own sign-in, border line, color, layout and name.

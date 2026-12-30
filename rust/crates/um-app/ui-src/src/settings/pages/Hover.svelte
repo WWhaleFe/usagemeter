@@ -28,7 +28,7 @@
 <Section>
   <Row label={t('hover.way')} note={t(boxed ? 'hover.wayBoxNote' : 'hover.wayCardNote')}><Segmented label={t('hover.way')} options={['box', 'card'].map(value => ({ value, label: t('hover.way.' + value) }))} value={boxed ? 'box' : 'card'} onchange={way} /></Row>
   {#if !boxed}
-    <Row label={t('hover.view')} note={t('hover.viewNote')}><Segmented label={t('hover.view')} options={['glance', 'detail', 'simple'].map(value => ({ value, label: t('slime.' + value) }))} value={s.slime.cardView} onchange={(cardView) => set('slime', { cardView })} /></Row>
+    <Row label={t('hover.view')} note={t('hover.viewNote')}><Segmented label={t('hover.view')} options={['glance', 'simple', 'detail'].map(value => ({ value, label: t('slime.' + value) }))} value={s.slime.cardView} onchange={(cardView) => set('slime', { cardView })} /></Row>
   {/if}
 </Section>
 {/if}

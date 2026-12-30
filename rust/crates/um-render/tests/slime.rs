@@ -395,7 +395,7 @@ fn hit는_단추_네_개와_틈을_구분한다() {
             Some(Action::Settings)
         );
         if w < 118.0 {
-            p.view = View::Simple;
+            p.view = View::Detail;
             assert_eq!(
                 hit(&hd, &p, 14.0, 14.0).unwrap().action,
                 Some(Action::Glance)
@@ -408,7 +408,7 @@ fn hit는_단추_네_개와_틈을_구분한다() {
             );
             assert_eq!(
                 hit(&hd, &p, 44.0, 14.0).unwrap().action,
-                Some(Action::Detail)
+                Some(Action::Simple)
             );
         }
     }
@@ -1122,7 +1122,7 @@ fn 단추_모양은_폭이_아니라_설정을_따른다() {
     };
     let mut cfg = SlimeConfig::default();
     let names = |v: &[(Action, f64)]| v.iter().map(|b| b.0).collect::<Vec<_>>();
-    let all = [Action::Glance, Action::Detail, Action::Simple, Action::Settings, Action::Close];
+    let all = [Action::Glance, Action::Simple, Action::Detail, Action::Settings, Action::Close];
     // 세로의 한눈에(162)와 자세히(214), 가로(374) 모두 같은 아이콘 다섯 개. 좁으면 폭만 줄어든다.
     for w in [122.0, 162.0, 214.0, 374.0] {
         for view in [View::Glance, View::Detail, View::Simple] {
@@ -1135,7 +1135,7 @@ fn 단추_모양은_폭이_아니라_설정을_따른다() {
     for w in [214.0, 374.0] {
         assert_eq!(names(&read(&cfg, w, View::Glance)), all, "{w}");
     }
-    for (view, next) in [(View::Glance, Action::Detail), (View::Detail, Action::Simple), (View::Simple, Action::Glance)] {
+    for (view, next) in [(View::Glance, Action::Simple), (View::Simple, Action::Detail), (View::Detail, Action::Glance)] {
         assert_eq!(names(&read(&cfg, 162.0, view)), [next, Action::Settings, Action::Close]);
     }
     assert!(read(&cfg, 162.0, View::Glance)[0].1 > 28.0);

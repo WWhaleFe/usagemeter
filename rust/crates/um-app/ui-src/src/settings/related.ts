@@ -13,7 +13,7 @@ const cards: (SettingRow & { home: string; on?: (s: Config) => boolean })[] = [
   { home: 'bars', type: 'sel', key: 'dockWay', label: 'sl.074', options: [['behind', 'sl.291'], ['above', 'sl.293'], ['cover', 'sl.295'], ['side', 'sl.061'], ['hide', 'sl.062']], on: s => s.boxForm !== 'float' && (device() !== 'win' || ui.s?.dockSide !== 'top') },
   { home: 'detailColor', type: 'sel', key: 'detailColor', label: 'set.page.detailColor', options: [['ring', 'sl.dt.ring'], ['ai', 'sl.dt.ai'], ['shade', 'sl.dt.shade'], ['sub', 'sl.dt.sub'], ['item', 'sl.dt.clear']], on: s => s.mainColor },
   { home: 'layout', type: 'sw', key: 'vTurn', label: 'sl.vTurn', help: 'sl.vTurnNote' },
-  { home: 'lineHover', type: 'seg', key: 'cardView', label: 'hover.view', options: [['glance', 'slime.glance'], ['detail', 'slime.detail'], ['simple', 'slime.simple']], on: s => s.mode === 'line' || [s.trayLeft, s.trayRight].includes('card') },
+  { home: 'lineHover', type: 'seg', key: 'cardView', label: 'hover.view', options: [['glance', 'slime.glance'], ['simple', 'slime.simple'], ['detail', 'slime.detail']], on: s => s.mode === 'line' || [s.trayLeft, s.trayRight].includes('card') },
   ...['Left', 'Right'].map(side => ({ home: 'menubar', type: 'seg', key: 'tray' + side, label: 'tray.' + side.toLowerCase(), help: 'tray.doNote', options: ['menu', 'card', 'box'].map(v => [v, 'tray.do.' + v]) })),
 ];
 
