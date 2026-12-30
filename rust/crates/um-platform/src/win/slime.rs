@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, Instant};
 
-use tiny_skia::{IntSize, Pixmap};
+use tiny_skia::Mask;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::Graphics::Dwm::DwmFlush;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -18,14 +18,14 @@ use windows::Win32::UI::WindowsAndMessaging::{
 use windows::core::{BOOL, HSTRING};
 
 use super::msg;
-use super::overlay::{Order, OverlayStrip};
+use super::overlay::{Order, OverlayStrip, Surface};
 use crate::{PlatformError, StripFrame, soft};
 
 /// 상자 뒤에 까는 시스템 재질. Windows에서는 모두 없는 것으로 본다.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Backdrop { None, Blur { dark: bool }, Glass { dark: bool } }
 
-struct Item { img: Pixmap, z: f64 }
+struct Item { img: soft::Image, z: f64 }
 
 pub struct SlimeWindow {
     strip: OverlayStrip,
@@ -36,6 +36,8 @@ pub struct SlimeWindow {
     interactive: bool,
     catch: Option<[f64; 4]>,
     visible: Cell<bool>,
+    /// 틀마다 다시 쓰는 그림 자리. 숨기면 놓는다.
+    canvas: RefCell<(Option<Surface>, Option<Mask>)>,
 }
 
 impl SlimeWindow {
@@ -44,7 +46,7 @@ impl SlimeWindow {
         let screen = StripFrame { x: 0.0, y: 0.0, w: 1.0, h: 1.0 };
         let strip = OverlayStrip::new(screen)?;
         strip.set_order(Order::Box);
-        Ok(Self { strip, screen, scale: 1.0, fill: [0.0; 4], items: HashMap::new(), interactive: false, catch: None, visible: Cell::new(false) })
+        Ok(Self { strip, screen, scale: 1.0, fill: [0.0; 4], items: HashMap::new(), interactive: false, catch: None, visible: Cell::new(false), canvas: Default::default() })
     }
 
     /// 상자가 놓일 화면(물리 픽셀).
@@ -61,17 +63,15 @@ impl SlimeWindow {
 
     /// 한 틀: 윤곽(닫힌 다각형들), 내용 투명도, 항목 자리(열쇠, x, y. 화면 안 pt)를 한 번에 바꾼다.
     pub fn frame(&self, outline: &[Vec<(f64, f64)>], _rim: &[Vec<(f64, f64)>], _work: [f64; 4], alpha: f64, items: &[(&str, f64, f64)]) {
-        let mut list: Vec<_> = items.iter().filter_map(|(k, x, y)| self.items.get(*k).map(|i| (i.z, (i.img.as_ref(), *x, *y)))).collect();
+        let mut list: Vec<_> = items.iter().filter_map(|(k, x, y)| self.items.get(*k).map(|i| (i.z, (&i.img, *x, *y)))).collect();
         list.sort_by(|a, b| a.0.total_cmp(&b.0));
         let list: Vec<_> = list.into_iter().map(|i| i.1).collect();
-        match soft::compose(outline, self.scale, (self.screen.w, self.screen.h), self.fill, alpha, &list, self.catch) {
-            Some(f) => {
-                let (w, h) = (f.pixmap.width(), f.pixmap.height());
-                let at = StripFrame { x: self.screen.x + f.x as f64, y: self.screen.y + f.y as f64, w: w as f64, h: h as f64 };
-                let _ = self.strip.present_at(at, f.pixmap.data(), w, h);
-            }
-            None => self.clear(),
-        }
+        let Some(f) = soft::frame(outline, self.scale, (self.screen.w, self.screen.h), self.catch) else { return self.clear() };
+        let (surface, mask) = &mut *self.canvas.borrow_mut();
+        if surface.as_ref().is_none_or(|s| (s.w, s.h) != (f.w, f.h)) { *surface = Surface::new(f.w, f.h).ok(); }
+        let Some(s) = surface else { return };
+        f.paint(s.pixels(), mask, self.scale, &soft::Content { fill: self.fill, alpha, items: &list, catch: self.catch });
+        let _ = self.strip.present_surface(self.screen.x as i32 + f.x, self.screen.y as i32 + f.y, s);
     }
 
     /// 아무것도 보이지 않는 한 점만 남긴다.
@@ -81,7 +81,7 @@ impl SlimeWindow {
 
     /// 항목 그림(미리곱한 RGBA)을 새로 올린다. 그림은 이미 화면 픽셀 크기다.
     pub fn set_item(&mut self, key: &str, rgba: &[u8], w: u32, h: u32, _scale: f64) -> Result<(), PlatformError> {
-        let img = IntSize::from_wh(w, h).and_then(|s| Pixmap::from_vec(rgba.to_vec(), s))
+        let img = soft::Image::from_rgba(rgba, w, h)
             .ok_or(PlatformError::BadPixels { got: rgba.len(), expected: w as usize * h as usize * 4 })?;
         let z = self.items.get(key).map_or(0.0, |i| i.z);
         self.items.insert(key.to_string(), Item { img, z });
@@ -121,6 +121,7 @@ impl SlimeWindow {
         self.visible.set(false);
         self.strip.hide();
         self.items.clear();
+        self.canvas.take();
         // 다음에 보일 때 앞의 그림이 비치지 않게 한다.
         self.clear();
     }
@@ -174,12 +175,16 @@ impl Ticker {
         TICKS.with(|t| t.borrow_mut().insert(id, (Rc::new(RefCell::new(f)), waiting.clone())));
         let done = stop.clone();
         std::thread::spawn(move || {
+            let mut early = 0;
             while !done.load(Ordering::Relaxed) {
                 let began = Instant::now();
                 // 화면이 꺼지거나 원격이면 기다리지 않고 바로 돌아오므로 스스로 쉰다.
-                if unsafe { DwmFlush() }.is_err() || began.elapsed() < Duration::from_millis(1) { std::thread::sleep(Duration::from_millis(15)); }
+                // 한두 번 일찍 돌아온 것은 화면 주기 직전에 부른 것이라, 그때 쉬면 틀을 건너뛴다.
+                let failed = unsafe { DwmFlush() }.is_err();
+                early = if began.elapsed() < Duration::from_millis(1) { early + 1 } else { 0 };
+                if failed || early > 3 { std::thread::sleep(Duration::from_millis(15)); }
                 if waiting.swap(true, Ordering::AcqRel) { continue; }
-                if unsafe { PostMessageW(Some(HWND(hwnd as *mut _)), msg::WM_TICK, WPARAM(id), LPARAM(0)) }.is_err() { waiting.store(false, Ordering::Release); }
+                if unsafe { PostMessageW(Some(HWND(hwnd as *mut _)), msg::WM_TICK, WPARAM(id), LPARAM(media_time().to_bits() as isize)) }.is_err() { waiting.store(false, Ordering::Release); }
             }
         });
         Some(Self { id, stop })
@@ -193,9 +198,10 @@ impl Drop for Ticker {
     }
 }
 
-pub(super) fn fire(id: usize) {
+/// `at`은 화면 주기가 온 시각이다. 메인 스레드가 늦게 받아도 움직임의 간격은 고르게 한다.
+pub(super) fn fire(id: usize, at: f64) {
     let Some((f, waiting)) = TICKS.with(|t| t.borrow().get(&id).cloned()) else { return };
     // 앞 틀이 아직 끝나지 않았으면(중첩된 메시지 고리) 건너뛴다.
-    if let Ok(mut f) = f.try_borrow_mut() { f(media_time()); }
+    if let Ok(mut f) = f.try_borrow_mut() { f(at); }
     waiting.store(false, Ordering::Release);
 }

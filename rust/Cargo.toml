@@ -6,7 +6,7 @@ members = ["crates/*"]
 exclude = ["spikes"]
 
 [workspace.package]
-version = "3.0.0"
+version = "3.0.1"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/WWhaleFe/usagemeter"
@@ -62,6 +62,16 @@ lto = "thin"
 codegen-units = 1
 panic = "abort"
 strip = true
+
+# 상자는 화면 주기마다 픽셀을 합치므로 그리는 크레이트만 속도에 맞춘다(나머지는 용량).
+[profile.release.package.tiny-skia]
+opt-level = 3
+[profile.release.package.tiny-skia-path]
+opt-level = 3
+[profile.release.package.um-render]
+opt-level = 3
+[profile.release.package.um-platform]
+opt-level = 3
 
 # 테두리 기준 이미지 비교 테스트가 디버그에서 느리다(kurbo 호 길이 계산). 기하 크레이트만 최적화.
 [profile.dev.package.kurbo]

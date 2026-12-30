@@ -5364,6 +5364,16 @@
     "Lines",
     "枠線"
   ],
+  "slime.btnPrev": [
+    "이전 AI",
+    "Previous AI",
+    "前のAI"
+  ],
+  "slime.btnNext": [
+    "다음 AI",
+    "Next AI",
+    "次のAI"
+  ],
   "sl.headBtn": [
     "윗줄 단추 모양",
     "Header button style",

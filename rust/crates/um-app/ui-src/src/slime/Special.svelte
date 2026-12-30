@@ -5,6 +5,7 @@
   import { choices } from './choices';
   import { labels } from './labels';
   import { examples, ring, ringPlan, type Config } from './art';
+  import { device } from './config.svelte';
   import { preview } from './session.svelte';
   let { kind, config, change }: { kind: string; config: Config; change: (patch: Config, delayed?: boolean) => void } = $props();
   const text = (s: string) => t(labels[s]);
@@ -66,7 +67,7 @@
 {:else if kind === 'menuPs'}
   <Cards items={choices.menu} value={config.menuWay} columns={4} onchange={(v) => { preview.place = 't'; change({ menuWay: v }); }} />
 {:else if kind === 'dockPs'}
-  <Cards items={choices.dock} value={config.dockWay} columns={3} onchange={(v) => { preview.place = ({ bottom: 'b', left: 'l', right: 'r', top: 't' }[ui.s?.dockSide || 'bottom']); change({ dockWay: v }); }} />
+  <Cards items={choices.dock.filter(c => c.value !== 'side' || device() !== 'win')} value={config.dockWay} columns={3} onchange={(v) => { preview.place = ({ bottom: 'b', left: 'l', right: 'r', top: 't' }[ui.s?.dockSide || 'bottom']); change({ dockWay: v }); }} />
 {:else if kind === 'matPs'}
   <Cards items={materialItems} value={config.mat} columns={3} onchange={(v) => change({ mat: v })} />
 {:else if kind === 'swatch'}
@@ -74,7 +75,7 @@
     <Row label={text('메인 고리 색')}>
       <div class="swatches">
         {#each swatches as color}
-          <button style:background={color} aria-label={color} aria-pressed={config.color === color} onclick={() => change({color}, true)}></button>
+          <button style:background={color} aria-label={color} title={color} aria-pressed={config.color === color} onclick={() => change({color}, true)}></button>
         {/each}
         <input type="color" value={config.color} aria-label={text('메인 고리 색 직접 고르기')} oninput={(e) => change({color: e.currentTarget.value}, true)} />
       </div>

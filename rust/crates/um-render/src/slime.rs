@@ -107,6 +107,9 @@ pub struct Words {
     pub refresh: String,
     pub analytics: String,
     pub lines: String,
+    /// 그래프 화살표.
+    pub prev: String,
+    pub next: String,
     pub retrying: String,
     pub five: String,
     pub weekly: String,
@@ -137,7 +140,7 @@ pub static NO_WORDS: std::sync::LazyLock<Words> = std::sync::LazyLock::new(Words
 
 impl Words {
     /// 단추에 적을 글.
-    fn action(&self, a: Action) -> &str {
+    pub fn action(&self, a: Action) -> &str {
         match a {
             Action::Glance => &self.glance,
             Action::Detail => &self.detail,
@@ -147,7 +150,8 @@ impl Words {
             Action::Refresh => &self.refresh,
             Action::Analytics => &self.analytics,
             Action::Lines => &self.lines,
-            Action::ChartPrev | Action::ChartNext => "",
+            Action::ChartPrev => &self.prev,
+            Action::ChartNext => &self.next,
         }
     }
 }
@@ -164,6 +168,8 @@ impl Default for Words {
             refresh: "새로고침".into(),
             analytics: "분석".into(),
             lines: "테두리 선".into(),
+            prev: "이전 AI".into(),
+            next: "다음 AI".into(),
             retrying: "다시 시도 중".into(),
             five: "5시간".into(),
             weekly: "주간".into(),
@@ -1246,6 +1252,11 @@ fn name_line(item: &Item, p: &Paint<'_>) -> f64 {
 /// 화살표로 AI를 넘겨 보는 항목.
 fn turns(item: &Item) -> bool {
     matches!(item.kind, ItemKind::Widget { t, .. } if t.turns())
+}
+
+/// 글자 없이 아이콘만 있는 단추의 자리(항목 안 pt: x, y, 폭, 높이).
+pub fn icon_button(item: &Item, p: &Paint<'_>, action: Action) -> Option<[f64; 4]> {
+    buttons(item, p).into_iter().find(|b| b.action == action && !b.label).map(|b| b.r)
 }
 
 /// 항목 안 좌표(pt)에서 누를 수 있는 것.
@@ -2380,6 +2391,23 @@ pub fn render_done(words: &Words, hovered: bool, scale: f32) -> Pixmap {
     let red = if hovered { [180.0 / 255.0, 35.0 / 255.0, 24.0 / 255.0, 1.0] } else { [217.0 / 255.0, 45.0 / 255.0, 32.0 / 255.0, 1.0] };
     c.rect([0.0, 0.0, w, h], h / 2.0, red);
     c.text(&words.done, 14.0, h / 2.0, 13.0, 600, [1.0; 4]);
+    c.pm
+}
+
+/// 아이콘 단추의 이름표 크기(pt).
+pub fn tip_size(s: &str) -> (f64, f64) {
+    ((width(s, 12.0, 500) + 20.0).ceil(), 24.0)
+}
+
+/// 아이콘 단추에 마우스를 올리면 뜨는 이름표. 뒤의 내용과 겹쳐도 읽히게 비치지 않는 바탕에 그린다.
+pub fn render_tip(s: &str, look: Look, scale: f32) -> Pixmap {
+    let (w, h) = tip_size(s);
+    let px = |v: f64| (v * scale as f64).round().max(1.0) as u32;
+    let mut c = Canvas { pm: Pixmap::new(px(w), px(h)).expect("이름표 크기"), scale };
+    let (line, back, fg) = if look == Look::Light { (hex("c9ccd2"), hex("ffffff"), hex("101318")) } else { (hex("55585f"), hex("2b2d32"), hex("ffffff")) };
+    c.rect([0.0, 0.0, w, h], h / 2.0, line);
+    c.rect([1.0, 1.0, w - 2.0, h - 2.0], h / 2.0 - 1.0, back);
+    c.text(s, 10.0, h / 2.0, 12.0, 500, fg);
     c.pm
 }
 

@@ -365,7 +365,7 @@ fn read_json(p: &Path) -> Option<Settings> {
 
 /// 상자 설정을 읽는다. 읽을 수 없는 파일은 지우지 않고 옆으로 옮겨 둔다.
 fn read_slime(dir: &Path, known_user: bool) -> um_core::slime::config::SlimeConfig {
-    use um_core::slime::config::{Material, Mode, SlimeConfig};
+    use um_core::slime::config::{DockWay, Material, Mode, SlimeConfig};
     let path = dir.join("slime.json");
     let mut c = match std::fs::read_to_string(&path).map(|t| serde_json::from_str::<SlimeConfig>(&t)) {
         Ok(Ok(c)) => c,
@@ -378,6 +378,8 @@ fn read_slime(dir: &Path, known_user: bool) -> um_core::slime::config::SlimeConf
     };
     // 유리는 맥에만 있다.
     if cfg!(windows) && c.mat == Material::Glass { c.mat = Material::Solid; }
+    // Windows 작업 표시줄은 변 전체를 차지해 옆으로 비킬 곳이 없다.
+    if cfg!(windows) && c.dock_way == DockWay::Side { c.dock_way = DockWay::Behind; }
     c.normalize();
     c
 }

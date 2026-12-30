@@ -32,6 +32,11 @@ const DROP: &str = "drop";
 const CLOSE: &str = "close";
 const DONE: &str = "done";
 const TAP: &str = "tap";
+const TIP: &str = "tip";
+/// 아이콘 단추에 마우스를 이만큼(초) 두면 이름표가 뜬다.
+const TIP_WAIT: f64 = 0.4;
+/// 이름표와 단추 사이(pt).
+const TIP_GAP: f64 = 4.0;
 /// 편집 닫기 단추와 상자 사이(pt).
 const DONE_GAP: f64 = 12.0;
 /// 편집을 끝낸 뒤 고친 상자를 적어도 이만큼 보여 준다(초).
@@ -87,6 +92,10 @@ struct Slime {
     shown: (Phase, Option<Layout>),
     painted: HashMap<String, String>,
     hover: Option<HoverHit>,
+    /// 지금 가리키는 것에 마우스를 올린 시각.
+    hover_at: f64,
+    /// 보이는 이름표의 글과 자리(화면 안 pt).
+    tip: Option<(String, [f64; 4])>,
     scene: Scene,
     scene_at: f64,
     last_tick: f64,
@@ -143,7 +152,7 @@ pub fn init(app: &AppHandle) {
         *s.borrow_mut() = Some(Slime {
             app: app.clone(), win, tracker: Tracker::default(), motion: Motion::default(), want_under: (false, false), under: (false, false), ticker: None, displays: display::displays(), display: None,
             env: Env::default(), cfg: SlimeConfig::default(), layouts: Layouts { h: none.clone(), v: none.clone(), c: none }, detail_rows: vec![],
-            data: None, fill: Default::default(), revision: 0, shown: (Phase::Closed, None), painted: HashMap::new(), hover: None,
+            data: None, fill: Default::default(), revision: 0, shown: (Phase::Closed, None), painted: HashMap::new(), hover: None, hover_at: 0.0, tip: None,
             scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, strip: None,
         })
     });
@@ -635,7 +644,7 @@ impl Slime {
     /// 상태를 화면 목표로 옮긴다. 자리가 바뀌었을 때만 용수철과 항목 그림을 고친다.
     fn settle(&mut self, cursor: Option<(f64, f64)>) {
         let hover = cursor.and_then(|(x, y)| self.hit(x, y)).filter(|h| self.edit.is_none() || h.key == DONE);
-        if hover != self.hover { self.hover = hover; self.moving = true; }
+        if hover != self.hover { (self.hover, self.hover_at) = (hover, now()); self.moving = true; }
         let (tracker, ctx) = self.split();
         let (mut phase, mut layout) = tracker.want(&ctx);
         let on = cursor.is_some_and(|(x, y)| tracker.interactive_at(x, y) || (ctx.cfg.open == Open::Click && tracker.near_bump(&ctx, x, y)));
@@ -685,6 +694,8 @@ impl Slime {
         let catch = (self.shown.0 == Phase::Peek && on).then_some(cursor).flatten();
         self.win.set_catch(catch.map(|(x, y)| [x - 6.0, y - 6.0, x + 6.0, y + 6.0]));
         if self.shown.0 == Phase::Peek { self.paint_tap(); }
+        let tip = self.tip_now();
+        if tip != self.tip { self.tip = tip; self.moving = true; }
         if (self.moving || self.drag.is_some()) && matches!(self.shown.0, Phase::Open | Phase::Toast) { self.paint_items(); }
     }
 
@@ -773,7 +784,7 @@ impl Slime {
             self.apply_look();
         }
         // 한 틀에 몰아 그리면 넘어가는 움직임이 끊긴다.
-        let (start, spread) = (now(), self.motion.hidden());
+        let (start, spread) = (now(), self.motion.hidden() || self.motion.content_alpha(&l, true) <= 0.0);
         for i in &l.items {
             if spread && now() - start > PAINT_SLICE { return; }
             let key = i.key();
@@ -821,7 +832,17 @@ impl Slime {
                 self.painted.insert(DONE.into(), sig);
             }
         }
-        self.win.retain_items(|k| k == DONE && done || k == DROP && drop.is_some() || k == CLOSE && close || l.items.iter().any(|i| i.key() == k));
+        if let Some((s, _)) = &self.tip {
+            let sig = format!("{s}{:?}", self.look());
+            if self.painted.get(TIP) != Some(&sig) || !self.win.has_item(TIP) {
+                let pm = draw::render_tip(s, self.look(), scale as f32);
+                if let Err(e) = self.win.set_item(TIP, pm.data(), pm.width(), pm.height(), scale) { tracing::warn!("이름표 그리기 실패: {e}"); }
+                self.win.set_z(TIP, 4.0);
+                self.painted.insert(TIP.into(), sig);
+            }
+        }
+        let tip = self.tip.is_some();
+        self.win.retain_items(|k| k == DONE && done || k == TIP && tip || k == DROP && drop.is_some() || k == CLOSE && close || l.items.iter().any(|i| i.key() == k));
     }
 
     /// 버튼 안에 그릴 그림. 얇은 버튼에는 자리가 없고, 화살표는 그 자체가 그림이다.
@@ -849,10 +870,17 @@ impl Slime {
         let done = self.done_at(l);
         outline.extend(done.map(pill));
         let rim = if self.cfg.mat == Material::Glass { motion::rim(&outline, ctx.work()) } else { vec![] };
+        // 이름표는 상자 밖으로 나갈 수 있어 그 자리도 윤곽에 넣는다. 도는 방향이 다르면 겹친 곳이 비므로 상자에 맞춘다.
+        if let Some((_, r)) = &self.tip {
+            let mut p = pill(*r);
+            if outline.first().is_some_and(|o| turn(o) != turn(&p)) { p.reverse(); }
+            outline.push(p);
+        }
         let mut items: Vec<(&str, f64, f64)> = self.motion.items.iter().map(|(k, q)| (k.as_str(), q.0.x, q.1.x)).collect();
         items.extend(self.drag.as_ref().and_then(|d| d.drop).map(|d| (DROP, d.0, d.1)));
         items.extend(self.close_at(l).map(|(x, y)| (CLOSE, x, y)));
         items.extend(done.map(|r| (DONE, r[0], r[1])));
+        items.extend(self.tip.as_ref().map(|(_, r)| (TIP, r[0], r[1])));
         let mut alpha = self.motion.content_alpha(l, visible);
         // 버튼은 열리지 않고 물러날 때까지 그림을 달고 있는다.
         if let Some(((x, y), _)) = self.motion.tap_mark().filter(|_| self.tap_mark().is_some()) {
@@ -861,6 +889,26 @@ impl Slime {
             alpha = 1.0;
         }
         self.win.frame(&outline, &rim, ctx.work(), alpha, &items);
+    }
+
+    /// 마우스를 올려 둔 아이콘 단추의 이름표. 단추 아래에 두되, 두 줄 단추의 윗줄은 아랫줄을 가리지 않게 위에 둔다.
+    fn tip_now(&self) -> Option<(String, [f64; 4])> {
+        let h = self.hover.as_ref().filter(|_| self.edit.is_none() && self.hold.is_none() && now() - self.hover_at >= TIP_WAIT)?;
+        let l = self.shown.1.as_ref().filter(|_| self.shown.0 == Phase::Open && !self.motion.turning())?;
+        let action = h.action?;
+        let mut up = false;
+        let r = if h.key == CLOSE {
+            let (x, y) = self.close_at(l)?;
+            [x, y, draw::CLOSE, draw::CLOSE]
+        } else {
+            let i = l.items.iter().find(|i| i.key() == h.key)?;
+            let r = draw::icon_button(i, &self.paint(), action)?;
+            up = matches!(i.kind, ItemKind::Widget { t: um_core::slime::config::Widget::Tools, .. }) && r[1] + r[3] / 2.0 < i.h / 2.0;
+            [l.ox + (i.x + r[0]) * l.s, l.oy + (i.y + r[1]) * l.s, r[2] * l.s, r[3] * l.s]
+        };
+        let s = self.data.as_ref()?.words.action(action).to_string();
+        let at = tip_at(r, draw::tip_size(&s), self.ctx().work(), up);
+        Some((s, at))
     }
 
     /// 머리줄이 없는 상자의 닫기 단추 자리(왼쪽 위). 화면 끝에서 먼 모퉁이에 둔다.
@@ -1072,6 +1120,7 @@ impl Slime {
         self.painted.clear();
         self.data = None;
         self.hover = None;
+        self.tip = None;
         self.drag = None;
         self.views.clear();
         self.hold = None;
@@ -1109,6 +1158,36 @@ fn pill(r: [f64; 4]) -> Vec<(f64, f64)> {
     half(r[2] - k, -q).chain(half(r[0] + k, q)).collect()
 }
 
+/// 다각형이 도는 방향.
+fn turn(p: &[(f64, f64)]) -> bool {
+    p.iter().zip(p.iter().cycle().skip(1)).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum::<f64>() > 0.0
+}
+
+/// 단추(x, y, 폭, 높이)에 붙일 이름표의 자리. `work` 밖으로 나가지 않는다. `up`이면 위를 먼저 본다.
+fn tip_at(b: [f64; 4], (w, h): (f64, f64), work: [f64; 4], up: bool) -> [f64; 4] {
+    let x = (b[0] + (b[2] - w) / 2.0).min(work[2] - 4.0 - w).max(work[0] + 4.0);
+    let (above, below) = (b[1] - TIP_GAP - h, b[1] + b[3] + TIP_GAP);
+    let y = if up && above >= work[1] + 4.0 || below + h > work[3] - 4.0 { above } else { below };
+    [x, y, x + w, y + h]
+}
+
 fn on_box(l: &Layout, x: f64, y: f64) -> bool {
     [l.a, l.b].iter().any(|r| x >= r[0] && x <= r[2] && y >= r[1] && y <= r[3])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 이름표는_화면_안에서_단추를_가리지_않는다() {
+        let work = [0.0, 30.0, 400.0, 300.0];
+        for b in [[0.0, 30.0, 28.0, 28.0], [372.0, 30.0, 28.0, 28.0], [0.0, 272.0, 28.0, 28.0], [180.0, 100.0, 28.0, 28.0]] {
+            for up in [false, true] {
+                let r = tip_at(b, (90.0, 24.0), work, up);
+                assert!(r[0] >= work[0] && r[1] >= work[1] && r[2] <= work[2] && r[3] <= work[3], "{b:?} {r:?}");
+                assert!(r[1] >= b[1] + b[3] || r[3] <= b[1], "{b:?} {r:?}");
+            }
+        }
+    }
 }

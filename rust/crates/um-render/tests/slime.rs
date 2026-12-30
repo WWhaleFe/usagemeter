@@ -1146,3 +1146,16 @@ fn 단추_모양은_폭이_아니라_설정을_따른다() {
     let got: Vec<_> = [10.0, 30.0, 50.0, 70.0].map(|y| hit(&it, &p, 38.0, y).unwrap().action.unwrap()).into();
     assert_eq!(got, [Action::Detail, Action::Analytics, Action::Refresh, Action::Settings]);
 }
+
+#[test]
+fn 아이콘만_있는_단추에만_이름표_자리가_있다() {
+    let head = Item { kind: ItemKind::Header, x: 0.0, y: 0.0, w: 300.0, h: 28.0, cw: 1, ch: 1 };
+    for (look, icons) in [(BtnLook::Icon, true), (BtnLook::Text, false)] {
+        let cfg = SlimeConfig { head_btn: look, ..Default::default() };
+        let p = paint(&cfg);
+        for a in [Action::Glance, Action::Simple, Action::Detail, Action::Settings, Action::Close] {
+            assert_eq!(icon_button(&head, &p, a).is_some(), icons, "{a:?}");
+        }
+    }
+    for a in [Action::Refresh, Action::Analytics, Action::Lines, Action::ChartPrev, Action::ChartNext] { assert!(!NO_WORDS.action(a).is_empty()); }
+}

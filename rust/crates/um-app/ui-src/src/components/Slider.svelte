@@ -19,8 +19,8 @@
     <input id={sliderId} class="track" type="range" onkeydown={arrow} {min} {max} {step} {value} {disabled} style:--ticks={Math.round((max - min) / step)} style:--fill={(clampValue(value) - min) / (max - min) * 100 + '%'} aria-label={label} oninput={(e) => onchange(+e.currentTarget.value)} />
     <input class="num" type="number" onkeydown={arrow} {min} {max} step="any" value={value.toFixed(1).replace(/\.0$/, '')} {disabled} aria-label={label} onchange={(e) => onchange(clampValue(+e.currentTarget.value))} />
     <span class="mac-stepper">
-      <button {disabled} aria-label={label + ' +'} onclick={() => onchange(clampValue(value + step))}><svg viewBox="0 0 8 5" aria-hidden="true"><path d="m1 4 3-3 3 3" /></svg></button>
-      <button {disabled} aria-label={label + ' −'} onclick={() => onchange(clampValue(value - step))}><svg class="down" viewBox="0 0 8 5" aria-hidden="true"><path d="m1 4 3-3 3 3" /></svg></button>
+      <button {disabled} aria-label={label + ' +'} title={label + ' +'} onclick={() => onchange(clampValue(value + step))}><svg viewBox="0 0 8 5" aria-hidden="true"><path d="m1 4 3-3 3 3" /></svg></button>
+      <button {disabled} aria-label={label + ' −'} title={label + ' −'} onclick={() => onchange(clampValue(value - step))}><svg class="down" viewBox="0 0 8 5" aria-hidden="true"><path d="m1 4 3-3 3 3" /></svg></button>
     </span>
     {#if unit}<span class="unit">{unit}</span>{/if}
   </div>

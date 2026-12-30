@@ -18,7 +18,7 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
     match m {
         WM_HOTKEY => super::keys::fire(w.0 as i32),
         WM_TIMER => super::keys::poll_delete(w.0),
-        WM_TICK => super::slime::fire(w.0),
+        WM_TICK => super::slime::fire(w.0, f64::from_bits(l.0 as u64)),
         _ => return unsafe { DefWindowProcW(h, m, w, l) },
     }
     LRESULT(0)

@@ -53,7 +53,7 @@ function group(keys: string[], s: Config): Group[] {
     if (key[0] === '>') { add(key.slice(1)); continue; }
     const card = cards.find(c => c.key === key);
     if (card) {
-      if (card.on?.(s) ?? true) add(card.home, key === 'mat' && !ui.s?.glass ? { ...card, options: card.options!.filter(o => o[0] !== 'glass') } : card);
+      if (card.on?.(s) ?? true) add(card.home, { ...card, options: card.options?.filter(o => (o[0] !== 'glass' || ui.s?.glass) && (o[0] !== 'side' || device() !== 'win')) });
       continue;
     }
     for (const p of pageData) for (const r of p.sections.flatMap(x => x.rows))

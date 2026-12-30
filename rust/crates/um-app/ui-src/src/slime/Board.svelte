@@ -85,7 +85,7 @@
         style:width={(moving && drag?.resize ? Math.max(size, px(c.w) + drag.dx) : px(c.w)) + 'px'}
         style:height={(moving && drag?.resize && kind !== 'c' ? Math.max(size, px(c.h) + drag.dy) : px(c.h)) + 'px'}
         style:transform={moving && drag && !drag.resize ? `translate(${drag.dx}px,${kind === 'c' ? 0 : drag.dy}px)` : undefined}>
-        <button class="body" aria-pressed={selected === i} aria-label={name(c)} onclick={() => { if (selected !== i) onselect(i); }}
+        <button class="body" aria-pressed={selected === i} aria-label={name(c)} title={name(c)} onclick={() => { if (selected !== i) onselect(i); }}
           onpointerdown={(e) => down(e, i, false)} onpointermove={move} onpointerup={up} onpointercancel={() => drag = null}>
           <svg class="art" viewBox={['chart', 'trend', 'trends'].includes(c.t) ? '0 0 64 24' : '0 0 24 24'} aria-hidden="true">
             {#if c.t === 'ring'}<circle class="track" cx="12" cy="12" r="9" /><circle cx="12" cy="12" r="9" pathLength="100" stroke-dasharray="70 100" transform="rotate(-90 12 12)" />

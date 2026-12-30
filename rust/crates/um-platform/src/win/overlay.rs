@@ -1,6 +1,6 @@
 //! Windows 테두리 띠 창. 클릭 통과·최상위·작업표시줄에 안 보이는 레이어드 창에
 //! `UpdateLayeredWindow`로 픽셀별 알파를 올린다(계획서 5-2, 6장).
-//! 그린 뒤 DIB는 바로 지운다: DWM이 사본을 가진다(계획서 4-3 ②).
+//! 띠와 패널은 그린 뒤 DIB를 바로 지운다: DWM이 사본을 가진다(계획서 4-3 ②). 솟는 상자만 떠 있는 동안 다시 쓴다.
 //!
 //! 작업 표시줄도 "항상 위" 창이라, 작업 표시줄을 누르거나 자동 숨김에서 다시 나타나면 그쪽이 맨 앞으로 오고
 //! 띠가 그 뒤로 숨는다. `keep_strips_on_top`이 작업 표시줄·앞 창이 바뀌는 순간을 받아 띠를 다시 맨 앞으로 올린다.
@@ -10,7 +10,7 @@ use std::sync::{Mutex, Once};
 use windows::Win32::Foundation::{COLORREF, HWND, LPARAM, LRESULT, POINT, SIZE, WPARAM};
 use windows::Win32::Graphics::Gdi::{
     AC_SRC_ALPHA, AC_SRC_OVER, BI_RGB, BITMAPINFO, BITMAPINFOHEADER, BLENDFUNCTION, CreateCompatibleDC, CreateDIBSection,
-    DIB_RGB_COLORS, DeleteDC, DeleteObject, GetDC, HGDIOBJ, HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorFromWindow, ReleaseDC, SelectObject,
+    DIB_RGB_COLORS, DeleteDC, DeleteObject, HBITMAP, HDC, HGDIOBJ, HMONITOR, MONITOR_DEFAULTTONEAREST, MonitorFromWindow, SelectObject,
 };
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::UI::WindowsAndMessaging::{
@@ -87,25 +87,40 @@ unsafe extern "system" fn on_win_event(
     use windows::Win32::UI::WindowsAndMessaging::{EVENT_SYSTEM_FOREGROUND, OBJID_WINDOW};
     if hwnd.is_invalid() || id_object != OBJID_WINDOW.0 { return; }
     // 앞 창이 바뀌면(작업 표시줄을 누른 경우 포함) 언제나, 그 밖의 표시·순서·위치 변화는 작업 표시줄일 때만.
-    if event == EVENT_SYSTEM_FOREGROUND || is_taskbar(hwnd) {
-        raise_strips();
-    }
+    if event == EVENT_SYSTEM_FOREGROUND { watch_taskbar(); }
+    if event == EVENT_SYSTEM_FOREGROUND || is_taskbar(hwnd) { raise_strips(); }
 }
 
 /// 작업 표시줄이 앞으로 오는 순간마다 띠를 다시 맨 앞으로 올리는 훅을 건다. 메시지 루프가 있는
 /// 메인 스레드에서 한 번 부른다(여러 번 불러도 한 번만 건다).
 pub fn keep_strips_on_top() {
     use windows::Win32::UI::Accessibility::SetWinEventHook;
-    use windows::Win32::UI::WindowsAndMessaging::{
-        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT,
-        WINEVENT_SKIPOWNPROCESS,
-    };
-    HOOK.call_once(|| unsafe {
-        let flags = WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS;
-        let _ = SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_win_event), 0, 0, flags);
-        // SHOW(0x8002)부터 LOCATIONCHANGE(0x800B)까지(REORDER 포함): 자동 숨김 작업 표시줄이 나타나거나 앞으로 올라오는 경우.
-        let _ = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, None, Some(on_win_event), 0, 0, flags);
+    use windows::Win32::UI::WindowsAndMessaging::{EVENT_SYSTEM_FOREGROUND, WINEVENT_OUTOFCONTEXT, WINEVENT_SKIPOWNPROCESS};
+    HOOK.call_once(|| {
+        let _ = unsafe { SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND, None, Some(on_win_event), 0, 0, WINEVENT_OUTOFCONTEXT | WINEVENT_SKIPOWNPROCESS) };
+        watch_taskbar();
     });
+}
+
+/// 작업 표시줄의 표시·순서·위치 변화를 받는다. 모든 앱의 것을 받으면 마우스가 움직일 때마다 메인 스레드가 깨어나
+/// 상자의 움직임이 밀리므로, 작업 표시줄이 있는 스레드의 것만 받는다. 탐색기가 다시 켜지면 스레드가 바뀌어 다시 건다.
+fn watch_taskbar() {
+    use windows::Win32::UI::Accessibility::{HWINEVENTHOOK, SetWinEventHook, UnhookWinEvent};
+    use windows::Win32::UI::WindowsAndMessaging::{
+        EVENT_OBJECT_LOCATIONCHANGE, EVENT_OBJECT_SHOW, FindWindowW, GetWindowThreadProcessId, WINEVENT_OUTOFCONTEXT,
+    };
+    thread_local! { static ON: std::cell::Cell<(u32, HWINEVENTHOOK)> = const { std::cell::Cell::new((0, HWINEVENTHOOK(std::ptr::null_mut()))) }; }
+    let Ok(bar) = (unsafe { FindWindowW(w!("Shell_TrayWnd"), None) }) else { return };
+    let mut pid = 0;
+    let thread = unsafe { GetWindowThreadProcessId(bar, Some(&mut pid)) };
+    let (old, hook) = ON.get();
+    if thread == 0 || thread == old { return; }
+    unsafe {
+        if !hook.is_invalid() { let _ = UnhookWinEvent(hook); }
+        // SHOW(0x8002)부터 LOCATIONCHANGE(0x800B)까지(REORDER 포함): 자동 숨김 작업 표시줄이 나타나거나 앞으로 올라오는 경우.
+        let new = SetWinEventHook(EVENT_OBJECT_SHOW, EVENT_OBJECT_LOCATIONCHANGE, None, Some(on_win_event), pid, thread, WINEVENT_OUTOFCONTEXT);
+        ON.set((if new.is_invalid() { 0 } else { thread }, new));
+    }
 }
 
 unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRESULT {
@@ -114,6 +129,50 @@ unsafe extern "system" fn wndproc(h: HWND, m: u32, w: WPARAM, l: LPARAM) -> LRES
 
 fn os(e: windows::core::Error) -> PlatformError {
     PlatformError::Os(e.to_string())
+}
+
+/// 창에 올릴 그림을 그리는 자리(미리곱한 BGRA, 위에서 아래로). 크기가 같으면 여러 틀에 다시 쓴다.
+pub(crate) struct Surface { dc: HDC, dib: HBITMAP, old: HGDIOBJ, bits: *mut [u8; 4], pub w: u32, pub h: u32 }
+
+impl Surface {
+    pub fn new(w: u32, h: u32) -> Result<Self, PlatformError> {
+        let bmi = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w as i32,
+                biHeight: -(h as i32), // 위에서 아래로
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        unsafe {
+            let dc = CreateCompatibleDC(None);
+            let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
+            let dib = CreateDIBSection(Some(dc), &bmi, DIB_RGB_COLORS, &mut bits, None, 0).map_err(|e| {
+                let _ = DeleteDC(dc);
+                os(e)
+            })?;
+            let old = SelectObject(dc, HGDIOBJ(dib.0));
+            Ok(Self { dc, dib, old, bits: bits.cast(), w, h })
+        }
+    }
+
+    pub fn pixels(&mut self) -> &mut [[u8; 4]] {
+        unsafe { std::slice::from_raw_parts_mut(self.bits, self.w as usize * self.h as usize) }
+    }
+}
+
+impl Drop for Surface {
+    fn drop(&mut self) {
+        unsafe {
+            SelectObject(self.dc, self.old);
+            let _ = DeleteObject(HGDIOBJ(self.dib.0));
+            let _ = DeleteDC(self.dc);
+        }
+    }
 }
 
 pub struct OverlayStrip {
@@ -169,39 +228,17 @@ impl OverlayStrip {
         if rgba_premul.len() != expected {
             return Err(PlatformError::BadPixels { got: rgba_premul.len(), expected });
         }
-        unsafe {
-            let screen = GetDC(None);
-            let mem = CreateCompatibleDC(Some(screen));
-            let bmi = BITMAPINFO {
-                bmiHeader: BITMAPINFOHEADER {
-                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
-                    biWidth: width_px as i32,
-                    biHeight: -(height_px as i32), // 위에서 아래로
-                    biPlanes: 1,
-                    biBitCount: 32,
-                    biCompression: BI_RGB.0,
-                    ..Default::default()
-                },
-                ..Default::default()
-            };
-            let mut bits: *mut core::ffi::c_void = std::ptr::null_mut();
-            let dib = CreateDIBSection(Some(mem), &bmi, DIB_RGB_COLORS, &mut bits, None, 0).map_err(os)?;
-            let dst = std::slice::from_raw_parts_mut(bits as *mut u8, expected);
-            for (d, s) in dst.as_chunks_mut::<4>().0.iter_mut().zip(rgba_premul.as_chunks::<4>().0) {
-                *d = [s[2], s[1], s[0], s[3]];
-            }
-            let old = SelectObject(mem, HGDIOBJ(dib.0));
-            let pos = POINT { x: at.x as i32, y: at.y as i32 };
-            let size = SIZE { cx: width_px as i32, cy: height_px as i32 };
-            let src = POINT { x: 0, y: 0 };
-            let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
-            let r = UpdateLayeredWindow(self.hwnd, Some(screen), Some(&pos), Some(&size), Some(mem), Some(&src), COLORREF(0), Some(&blend), ULW_ALPHA);
-            SelectObject(mem, old);
-            let _ = DeleteObject(HGDIOBJ(dib.0));
-            let _ = DeleteDC(mem);
-            ReleaseDC(None, screen);
-            r.map_err(os)
-        }
+        let mut s = Surface::new(width_px, height_px)?;
+        for (d, s) in s.pixels().iter_mut().zip(rgba_premul.as_chunks::<4>().0) { *d = [s[2], s[1], s[0], s[3]]; }
+        self.present_surface(at.x as i32, at.y as i32, &s)
+    }
+
+    /// 다 그린 그림을 화면의 (x, y)에 올린다.
+    pub(crate) fn present_surface(&self, x: i32, y: i32, s: &Surface) -> Result<(), PlatformError> {
+        let (pos, src) = (POINT { x, y }, POINT { x: 0, y: 0 });
+        let size = SIZE { cx: s.w as i32, cy: s.h as i32 };
+        let blend = BLENDFUNCTION { BlendOp: AC_SRC_OVER as u8, BlendFlags: 0, SourceConstantAlpha: 255, AlphaFormat: AC_SRC_ALPHA as u8 };
+        unsafe { UpdateLayeredWindow(self.hwnd, None, Some(&pos), Some(&size), Some(s.dc), Some(&src), COLORREF(0), Some(&blend), ULW_ALPHA) }.map_err(os)
     }
 
     /// 정보 패널로 쓰는 창이라고 표시한다(다시 올릴 때 테두리 띠보다 앞에 둔다).
