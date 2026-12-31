@@ -11,7 +11,7 @@
 </script>
 
 
-<Live quiet />
+<Live />
 <Section>
   <Row label={t('lang.title')} help={t('help.lang')}><Segmented label={t('lang.title')} options={langs} value={s.lang} onchange={(v) => act('lang', { code: v })} /></Row>
   <Row label={t('appearance.title')} help={t('help.appearance')}><Segmented label={t('appearance.title')} options={appearances} value={m.appearance ?? 'system'} onchange={(v) => set('main', { appearance: v })} /></Row>

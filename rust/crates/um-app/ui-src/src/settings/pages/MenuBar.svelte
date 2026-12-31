@@ -49,9 +49,11 @@
 
 {#if s.platform === 'mac'}
 <Section title={t('sec.menuPercent')} help={t('help.menuPercent')}>
-  {#each providers as p (p.id)}
-    <Toggle label={tf('disp.showPercent', p.name)} checked={percentIDs.includes(p.id)} onchange={(v) => set('main', { menuBarPercentIDs: member(percentIDs, p.id, v) })} />
-  {/each}
+  <div class="checks">
+    {#each providers as p (p.id)}
+      <label data-label={tf('disp.showPercent', p.name)}><input type="checkbox" checked={percentIDs.includes(p.id)} onchange={(e) => set('main', { menuBarPercentIDs: member(percentIDs, p.id, e.currentTarget.checked) })} />{p.name}</label>
+    {/each}
+  </div>
   <span class="caption">{t('disp.percentDesc')}</span>
 </Section>
 {/if}

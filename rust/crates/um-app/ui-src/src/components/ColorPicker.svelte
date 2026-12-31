@@ -1,163 +1,152 @@
 <script lang="ts">
-  // Windows 색 선택(오피스식): 테마 색 10열 x 밝게·어둡게 단계, 표준 색, 최근 색, HEX 입력, 사용자 지정.
-  // macOS는 시스템 색상 패널(act('pickColor'))을 그대로 쓴다.
-  import { ui } from '../lib/api.svelte';
-
-  let { value, disabled = false, label = '', title = '', onpick }: {
+  // 색 고르기. 모든 설정 화면과 두 플랫폼이 함께 쓴다. 고르면 바로 적용되고, 창을 닫기 전에는 처음 색으로 되돌릴 수 있다.
+  import { ui, t } from '../lib/api.svelte';
+  import { hex, hsv, isHex, palette, sameHex, type Hsv } from '../lib/color';
+  let { value, disabled = false, label = '', title = '', onpick, onnative }: {
     value: string; disabled?: boolean; label?: string; title?: string; onpick: (hex: string) => void;
+    /** 맥 색상 창을 직접 여는 화면(투명도까지 고르는 AI 대표색). 없으면 웹뷰의 색 입력으로 연다. */
+    onnative?: () => void;
   } = $props();
 
-  const L = {
-    ko: { theme: '테마 색', standard: '표준 색', recent: '최근 사용한 색', more: '다른 색...', hex: 'HEX' },
-    en: { theme: 'Theme colors', standard: 'Standard colors', recent: 'Recent colors', more: 'More colors...', hex: 'HEX' },
-    ja: { theme: 'テーマの色', standard: '標準の色', recent: '最近使用した色', more: 'その他の色...', hex: 'HEX' },
-  };
-  const tx = $derived(L[(ui.s?.lang ?? 'en') as keyof typeof L] ?? L.en);
-
-  const BASE = ['#FFFFFF', '#000000', '#E7E6E6', '#44546A', '#4472C4', '#ED7D31', '#A5A5A5', '#FFC000', '#5B9BD5', '#70AD47'];
-  const STANDARD = ['#C00000', '#FF0000', '#FFC000', '#FFFF00', '#92D050', '#00B050', '#00B0F0', '#0070C0', '#002060', '#7030A0'];
-
-  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
-  const hex = (c: number[]) => '#' + c.map((v) => Math.round(Math.max(0, Math.min(255, v))).toString(16).padStart(2, '0')).join('').toUpperCase();
-  const mix = (h: string, k: number) => hex(rgb(h).map((v) => (k > 0 ? v + (255 - v) * k : v * (1 + k))));
-  // 오피스와 같은 단계: 흰색은 어둡게만, 검정은 밝게만, 나머지는 밝게 80·60·40%와 어둡게 25·50%.
-  function steps(h: string): number[] {
-    const lum = rgb(h).reduce((a, v) => a + v, 0) / 765;
-    if (lum > 0.9) return [-0.05, -0.15, -0.25, -0.35, -0.5];
-    if (lum < 0.1) return [0.5, 0.35, 0.25, 0.15, 0.05];
-    return [0.8, 0.6, 0.4, -0.25, -0.5];
-  }
-  const shades = BASE.map((b) => steps(b).map((k) => mix(b, k)));
-
-  const KEY = 'um.recentColors';
+  const KEY = 'um.recentColors', COLS = 8, W = 272, H = 344;
   function loadRecent(): string[] {
-    try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.slice(0, 10) : []; } catch { return []; }
+    try { const v = JSON.parse(localStorage.getItem(KEY) ?? '[]'); return Array.isArray(v) ? v.filter(isHex).slice(0, COLS) : []; } catch { return []; }
   }
-  let recent = $state<string[]>(loadRecent());
-
+  let recent = $state<string[]>([]);
   let open = $state(false);
+  let mode = $state<'palette' | 'custom'>('palette');
   let well: HTMLButtonElement;
   let pop = $state<HTMLDivElement>();
   let native = $state<HTMLInputElement>();
   let pos = $state({ left: 0, top: 0 });
+  let first = $state('#000000');
+  let now = $state('#000000');
+  let tone = $state<Hsv>([0, 0, 0]);
   let draft = $state('');
+  const on = $derived(open ? now : value);
 
-  const norm = (h: string) => h.toUpperCase();
-  const same = (a: string, b: string) => norm(a) === norm(b);
-
-  function choose(h: string) {
-    const v = norm(h);
-    recent = [v, ...recent.filter((r) => !same(r, v))].slice(0, 10);
-    try { localStorage.setItem(KEY, JSON.stringify(recent)); } catch { /* 저장 못 해도 선택은 된다 */ }
-    onpick(v.toLowerCase());
+  // 색판을 끄는 동안 저장이 밀리지 않게 모아 보낸다.
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let waiting = '';
+  function flush() { clearTimeout(timer); timer = undefined; if (waiting) { onpick(waiting); waiting = ''; } }
+  function apply(c: string, keep = false) {
+    now = c.toLowerCase(); draft = now.slice(1).toUpperCase();
+    if (!keep) tone = hsv(now);
+    waiting = now; timer ??= setTimeout(flush, 60);
+  }
+  function show() {
+    if (open) return close();
+    const r = well.getBoundingClientRect(), below = r.bottom + 8;
+    pos = {
+      left: Math.max(8, Math.min(r.right - W, window.innerWidth - W - 8)),
+      top: below + H <= window.innerHeight - 8 ? below : Math.max(8, r.top - H - 8)
+    };
+    recent = loadRecent(); first = now = value.toLowerCase(); draft = now.slice(1).toUpperCase(); tone = hsv(now);
+    mode = 'palette'; open = true;
+  }
+  function close() {
+    if (!open) return;
+    flush();
+    if (!sameHex(now, first)) {
+      try { localStorage.setItem(KEY, JSON.stringify([now, ...loadRecent().filter(c => !sameHex(c, now))].slice(0, COLS))); } catch { /* 저장 못 해도 선택은 된다 */ }
+    }
     open = false;
   }
-
-  const W = 252, H = 330;
-  function toggle() {
-    if (disabled) return;
-    if (open) { open = false; return; }
-    const r = well.getBoundingClientRect();
-    const left = Math.max(8, Math.min(r.left, window.innerWidth - W - 8));
-    const below = r.bottom + 4;
-    const top = below + H > window.innerHeight - 8 ? Math.max(8, r.top - H - 4) : below;
-    pos = { left, top };
-    draft = norm(value).slice(1);
-    open = true;
+  function typeHex() {
+    const v = draft.trim().replace(/^#/, ''), full = '#' + (v.length === 3 ? [...v].map(c => c + c).join('') : v);
+    if (isHex(full)) apply(full); else draft = now.slice(1).toUpperCase();
   }
-
-  function onHex(e: KeyboardEvent) {
-    if (e.key !== 'Enter') return;
-    const v = draft.trim().replace(/^#/, '');
-    if (/^[0-9a-fA-F]{6}$/.test(v)) choose('#' + v);
-    else if (/^[0-9a-fA-F]{3}$/.test(v)) choose('#' + [...v].map((c) => c + c).join(''));
+  const clamp = (v: number) => Math.max(0, Math.min(1, v));
+  function setTone(next: Hsv) { tone = next; apply(hex(next), true); }
+  function drag(e: PointerEvent) {
+    const area = e.currentTarget as HTMLElement;
+    if (e.type === 'pointerdown') area.setPointerCapture(e.pointerId);
+    else if (!area.hasPointerCapture(e.pointerId)) return;
+    const r = area.getBoundingClientRect();
+    setTone([tone[0], clamp((e.clientX - r.left) / r.width), 1 - clamp((e.clientY - r.top) / r.height)]);
   }
-
+  function nudge(e: KeyboardEvent) {
+    const d = ({ ArrowLeft: [-.02, 0], ArrowRight: [.02, 0], ArrowUp: [0, .02], ArrowDown: [0, -.02] } as Record<string, number[]>)[e.key];
+    if (!d) return;
+    e.preventDefault(); setTone([tone[0], clamp(tone[1] + d[0]), clamp(tone[2] + d[1])]);
+  }
   $effect(() => {
     if (!open) return;
-    const down = (e: PointerEvent) => {
-      const t = e.target as Node;
-      if (!pop?.contains(t) && !well.contains(t)) open = false;
-    };
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { open = false; well.focus(); } };
-    const close = () => (open = false);
-    window.addEventListener('pointerdown', down, true);
-    window.addEventListener('keydown', key);
-    window.addEventListener('resize', close);
-    window.addEventListener('scroll', close, true);
+    const down = (e: PointerEvent) => { const at = e.target as Node; if (!pop?.contains(at) && !well.contains(at)) close(); };
+    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); close(); well.focus(); } };
+    addEventListener('pointerdown', down, true); addEventListener('keydown', key, true);
+    addEventListener('resize', close); addEventListener('scroll', close, true);
     return () => {
-      window.removeEventListener('pointerdown', down, true);
-      window.removeEventListener('keydown', key);
-      window.removeEventListener('resize', close);
-      window.removeEventListener('scroll', close, true);
+      removeEventListener('pointerdown', down, true); removeEventListener('keydown', key, true);
+      removeEventListener('resize', close); removeEventListener('scroll', close, true);
     };
   });
+  $effect(() => () => { if (timer) flush(); });
 </script>
 
-<button bind:this={well} class="well" {disabled} {title} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onclick={toggle}>
-  <span style:background={value}></span>
-</button>
-
+{#snippet swatch(c: string)}
+  <button class="sw" class:on={sameHex(c, now)} style:--c={c} title={c.toUpperCase()} aria-label={c} aria-pressed={sameHex(c, now)} onclick={() => apply(c)}></button>
+{/snippet}
+<button bind:this={well} class="well" {disabled} title={title || t('cp.pick')} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onclick={show}><span style:background={on}></span></button>
 {#if open}
-  <div bind:this={pop} class="pop" role="dialog" aria-label={label} style:left="{pos.left}px" style:top="{pos.top}px">
-    <div class="head">{tx.theme}</div>
-    <div class="grid">
-      {#each BASE as c (c)}
-        <button class="sw" class:on={same(c, value)} style:background={c} title={c} aria-label={c} onclick={() => choose(c)}></button>
-      {/each}
+  <div bind:this={pop} class="pick" role="dialog" aria-label={label} style:left="{pos.left}px" style:top="{pos.top}px">
+    <div class="tabs">
+      {#each ['palette', 'custom'] as const as m}<button aria-pressed={mode === m} onclick={() => mode = m}>{t('cp.' + m)}</button>{/each}
     </div>
-    <div class="grid cols">
-      {#each [0, 1, 2, 3, 4] as row (row)}
-        {#each shades as col, i (i)}
-          {@const c = col[row]}
-          <button class="sw" class:on={same(c, value)} style:background={c} title={c} aria-label={c} onclick={() => choose(c)}></button>
-        {/each}
-      {/each}
+    <div class="body">
+      {#if mode === 'palette'}
+        <div class="grid">{#each palette as c (c)}{@render swatch(c)}{/each}</div>
+      {:else}
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+        <div class="tone" role="application" tabindex="0" aria-label={t('cp.tone')} style:--h={`hsl(${tone[0]} 100% 50%)`} onpointerdown={drag} onpointermove={drag} onkeydown={nudge}>
+          <i style:left="{tone[1] * 100}%" style:top="{(1 - tone[2]) * 100}%" style:background={now}></i>
+        </div>
+        <input class="hue" type="range" min="0" max="359" aria-label={t('cp.hue')} value={tone[0]} oninput={(e) => setTone([+e.currentTarget.value, tone[1], tone[2]])} />
+      {/if}
     </div>
-    <div class="head">{tx.standard}</div>
-    <div class="grid">
-      {#each STANDARD as c (c)}
-        <button class="sw" class:on={same(c, value)} style:background={c} title={c} aria-label={c} onclick={() => choose(c)}></button>
-      {/each}
+    <p class="head">{t('cp.recent')}</p>
+    <div class="grid recent">
+      {#each recent as c (c)}{@render swatch(c)}{/each}
+      {#each { length: COLS - recent.length }}<span class="empty"></span>{/each}
     </div>
-    {#if recent.length}
-      <div class="head">{tx.recent}</div>
-      <div class="grid">
-        {#each recent as c (c)}
-          <button class="sw" class:on={same(c, value)} style:background={c} title={c} aria-label={c} onclick={() => choose(c)}></button>
-        {/each}
-      </div>
-    {/if}
-    <hr />
     <div class="foot">
-      <span class="cur" style:background={'#' + (/^[0-9a-fA-F]{6}$/.test(draft) ? draft : norm(value).slice(1))}></span>
-      <label class="hex"><span class="caption">{tx.hex} #</span><input type="text" maxlength="7" spellcheck="false" bind:value={draft} onkeydown={onHex} /></label>
-      <button class="more" onclick={() => native?.click()}>{tx.more}</button>
-      <input bind:this={native} class="native" type="color" tabindex="-1" aria-hidden="true" value={value} onchange={(e) => choose(e.currentTarget.value)} />
+      <button class="was" title={t('cp.before')} aria-label={t('cp.before')} disabled={sameHex(first, now)} onclick={() => apply(first)}><span style:background={first}></span><span style:background={now}></span></button>
+      <label class="hex"><span>#</span><input type="text" maxlength="7" spellcheck="false" aria-label="HEX" bind:value={draft} onchange={typeHex} /></label>
+      {#if ui.s?.platform === 'mac'}
+        <button class="more" onclick={() => { if (onnative) { close(); onnative(); } else native?.click(); }}>{t('cp.system')}</button>
+        <input bind:this={native} class="native" type="color" tabindex="-1" aria-hidden="true" value={now} oninput={(e) => apply(e.currentTarget.value)} />
+      {/if}
     </div>
   </div>
 {/if}
 
 <style>
-  .well { width: 36px; height: 24px; min-height: 0; padding: 3px; flex: none; border: 1px solid var(--control-stroke); border-radius: var(--r-control); background: var(--control); }
-  .well span { display: block; width: 100%; height: 100%; border-radius: 2px; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
-  .pop {
-    position: fixed; z-index: 1000; width: 252px; padding: 10px;
-    background: var(--bg); border: 1px solid var(--control-stroke); border-radius: var(--r-card);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22);
-  }
-  .head { font-size: var(--fs-small); color: var(--fg2); margin: 6px 0 4px; }
-  .head:first-child { margin-top: 0; }
-  .grid { display: grid; grid-template-columns: repeat(10, 20px); gap: 3px; }
-  .grid.cols { margin-top: 5px; row-gap: 0; }
-  .sw { width: 20px; height: 20px; min-height: 0; padding: 0; border: 1px solid rgba(0, 0, 0, 0.16); border-radius: 2px; }
-  .sw:hover:not(:disabled) { outline: 2px solid var(--accent); outline-offset: 0; z-index: 1; }
-  .sw.on { outline: 2px solid var(--accent); outline-offset: 1px; z-index: 1; }
-  hr { border: 0; border-top: 1px solid var(--surface-stroke); margin: 10px 0 8px; }
-  .foot { display: flex; align-items: center; gap: 6px; }
-  .cur { width: 20px; height: 20px; flex: none; border-radius: 2px; border: 1px solid rgba(0, 0, 0, 0.16); }
-  .hex { display: inline-flex; align-items: center; gap: 2px; }
-  .hex input { width: 64px; font-variant-numeric: tabular-nums; text-transform: uppercase; }
-  .more { margin-left: auto; padding: 2px 8px; white-space: nowrap; }
+  .well.well.well.well { width: 44px; height: 28px; min-height: 28px; padding: 3px; flex: none; border: 1px solid var(--off); border-radius: 8px; background: var(--card); }
+  .well.well.well.well:hover:not(:disabled) { border-color: var(--muted); background: var(--card); }
+  .well span { display: block; width: 100%; height: 100%; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+  .pick { position: fixed; z-index: 1000; width: 272px; padding: 12px; border: 1px solid var(--off); border-radius: 12px; background: var(--card); color: var(--ink); box-shadow: 0 8px 24px rgb(0 0 0 / .16); text-align: start; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--seg); }
+  .pick.pick.pick.pick .tabs button { min-height: 28px; border: 0; background: none; color: var(--text2); font-size: 12px; }
+  .pick.pick.pick.pick .tabs button[aria-pressed=true] { background: var(--on); color: var(--ink); }
+  .body { height: 148px; margin-top: 12px; }
+  .grid { display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px; }
+  .pick.pick.pick.pick .sw, .empty { width: 100%; height: 26px; min-height: 0; padding: 0; border: 0; border-radius: 8px; }
+  .pick.pick.pick.pick .sw { background: var(--c); box-shadow: inset 0 0 0 1px var(--line); }
+  .pick.pick.pick.pick .sw:hover { background: var(--c); box-shadow: inset 0 0 0 2px var(--card), 0 0 0 1px var(--muted); }
+  .pick.pick.pick.pick .sw.on { box-shadow: inset 0 0 0 2px var(--card), 0 0 0 2px var(--ink); }
+  .empty { box-shadow: inset 0 0 0 1px var(--line); }
+  .tone { position: relative; height: 112px; border-radius: 8px; background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--h)); touch-action: none; }
+  .tone i { position: absolute; width: 16px; height: 16px; margin: -8px; border: 2px solid #fff; border-radius: 8px; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); pointer-events: none; }
+  .pick.pick.pick .hue { display: block; appearance: none; width: 100%; height: 12px; margin: 16px 0 0; border-radius: 6px; background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00); }
+  .hue::-webkit-slider-thumb { appearance: none; width: 16px; height: 16px; border: 2px solid #fff; border-radius: 8px; background: transparent; box-shadow: 0 0 0 1px rgb(0 0 0 / .4); }
+  .head { margin: 12px 0 4px; font-size: 12px; line-height: 16px; color: var(--muted); }
+  .foot { display: flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+  .pick.pick.pick.pick .was { display: flex; width: 56px; padding: 3px; opacity: 1; }
+  .was span { flex: 1; height: 24px; }
+  .was span:first-child { border-radius: 4px 0 0 4px; }
+  .was span:last-child { border-radius: 0 4px 4px 0; }
+  .hex { display: flex; align-items: center; gap: 4px; flex: 1; font-size: 12px; color: var(--muted); }
+  .pick.pick.pick .hex input { flex: 1; width: 0; padding: 4px 8px; font-size: 12px; text-transform: uppercase; }
+  .pick.pick.pick.pick .more { padding: 4px 8px; font-size: 12px; white-space: nowrap; }
   .native { position: absolute; width: 0; height: 0; opacity: 0; pointer-events: none; border: 0; padding: 0; }
 </style>

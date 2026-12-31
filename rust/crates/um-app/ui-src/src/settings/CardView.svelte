@@ -5,7 +5,7 @@
   import Toggle from '../components/Toggle.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Row from '../components/Row.svelte';
-  import InfoTip from '../components/InfoTip.svelte';
+  import Select from '../components/Select.svelte';
   const s = $derived(ui.s!);
   const m = $derived(s.main);
   const chartOn = $derived(m.menuShowChart ?? false);
@@ -23,20 +23,14 @@
   {#if s.slime}
     <Row label={t('card.how')} note={t(text ? 'card.textNote' : 'hover.viewNote')}><Segmented label={t('card.how')} options={views.map(([value, label]) => ({ value, label: t(label) }))} value={s.slime.cardView} onchange={(cardView) => set('slime', { cardView })} /></Row>
   {/if}
-  {#if text}
+  <fieldset class="checks" disabled={!text} title={text ? undefined : t('rel.off')}>
     {#each infoRows as [key, field] (field)}
-      <Toggle label={t(key)} checked={m[field] ?? infoDefault[field] ?? false} onchange={(v) => set('main', { [field]: v })} />
+      <label data-label={t(key)}><input type="checkbox" checked={m[field] ?? infoDefault[field] ?? false} onchange={(e) => set('main', { [field]: e.currentTarget.checked })} />{t(key)}</label>
     {/each}
-    <div class="row" data-label={t('chart.range')} class:off={!chartOn}>
-      <label class="grow" for="chart-hours">{t('chart.range')}<InfoTip text={t('help.chartRange')} /></label>
-      <select id="chart-hours" value={m.chartHours ?? 24} disabled={!chartOn} onchange={(e) => set('main', { chartHours: +e.currentTarget.value })}>
-        {#each [6, 12, 24] as h (h)}<option value={h}>{tn('chart.hoursFmt', h)}</option>{/each}
-      </select>
-    </div>
-    <Toggle label={t('chartHover.enable')} help={t('help.chartHover')} checked={m.chartHoverEnabled ?? true} disabled={!chartOn} onchange={(v) => set('main', { chartHoverEnabled: v })} />
-  {/if}
+  </fieldset>
+  <Row label={t('chart.range')} help={t('help.chartRange')} disabled={!text || !chartOn}>
+    <Select label={t('chart.range')} value={m.chartHours ?? 24} disabled={!text || !chartOn} options={[6, 12, 24].map(value => ({ value, label: tn('chart.hoursFmt', value) }))} onchange={(chartHours) => set('main', { chartHours })} />
+  </Row>
+  <Toggle label={t('chartHover.enable')} help={t('help.chartHover')} checked={m.chartHoverEnabled ?? true} disabled={!text || !chartOn} onchange={(v) => set('main', { chartHoverEnabled: v })} />
 </Section>
 
-<style>
-  .off { opacity:.45; }
-</style>

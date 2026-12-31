@@ -209,11 +209,6 @@
     "Counts come straight from the logs Claude Code and Codex CLI leave on this computer; usage on the web, in apps or on other devices isn't included.",
     "数値は Claude Code・Codex CLI がこのコンピューターに残した記録そのままです。Web・アプリや他のデバイスでの使用は含まれません。"
   ],
-  "color.custom": [
-    "직접 선택",
-    "Custom color",
-    "カスタム"
-  ],
   "tokens.other": [
     "기타",
     "Other",
@@ -1264,15 +1259,10 @@
     "When disabled, this AI's line is not drawn on the border. Usage info in the menu remains visible.",
     "オフにすると、このAIの線を枠に描画しません。メニューの使用量情報はそのまま表示されます。"
   ],
-  "help.subItemSplit": [
-    "켜면 5시간·주간·모델별 한도를 테두리 선 한 줄 안에 항목별 색으로 겹쳐 그립니다.",
-    "When enabled, overlays 5-hour, weekly, and per-model limits within a single border line using item-specific colors.",
-    "オンにすると、5時間・週間・モデル別の上限を枠線1本の中に項目別の色で重ねて描画します。"
-  ],
   "help.subItemOpts": [
-    "바: 테두리 선에 표시 · 메뉴: 정보 카드와 메뉴에 표시 · 미니차트: 미니 차트에 선 추가 · 분석: 분석 창에 표시. 색 칸을 눌러 항목 색을 바꿉니다.",
-    "Bar: Show on border line · Menu: Show in info card and menu · Mini chart: Add line to mini chart · Analytics: Show in Analytics window. Click the color box to change item color.",
-    "バー: 枠線に表示 ・ メニュー: 情報カードとメニューに表示 ・ ミニチャート: ミニチャートに線を追加 ・ 分析: 分析ウィンドウに表示。色のマスをクリックして項目の色を変更します。"
+    "색: 항목의 색 · 테두리 선: 선에 그리기 · 메뉴: 정보 카드와 메뉴에 보이기 · 미니차트: 미니 차트에 선 더하기 · 분석: 분석 창에 보이기. 색과 테두리 선은 '항목별 색으로 겹쳐 그리기'를 켜야 쓰입니다.",
+    "Color: item color · Line: draw on the border line · Menu: show in the info card and menu · Mini chart: add a line · Analytics: show in Analytics. Color and Line apply only when \"Overlay items by color\" is on.",
+    "色: 項目の色 ・ 枠線: 線に描く ・ メニュー: 情報カードとメニューに表示 ・ ミニチャート: 線を追加 ・ 分析: 分析ウィンドウに表示。色と枠線は「項目別の色で重ねる」をオンにしたときに使われます。"
   ],
   "help.partition": [
     "화면 안쪽에 가로 경계선을 두어 화면을 구역으로 나눕니다. 나눈 구역은 아래 배치에서 AI마다 감쌀 곳으로 고를 수 있습니다.",
@@ -1395,9 +1385,9 @@
     "線がある場所でのみ情報カードを表示"
   ],
   "hoverArea.followingLayout": [
-    "'선이 있는 곳에서만 정보 카드 띄우기'가 켜져 있어 아래 선택은 쓰이지 않습니다.",
-    "\"Show the card only where lines are drawn\" is on, so the choices below are not used.",
-    "「線がある場所でのみ情報カードを表示」がオンのため、下の選択は使われません。"
+    "켜 두면 아래에서 고른 자리는 쓰이지 않습니다",
+    "When on, the places chosen below are not used",
+    "オンにすると、下で選んだ場所は使われません"
   ],
   "display.identify": [
     "식별하기",
@@ -1584,11 +1574,6 @@
     "The box always opens with this view. Switch anytime with the header buttons. Simple is a fixed view with only names and %",
     "ボックスを開くたびにこの画面から始まります。上部のボタンでいつでも切り替えられます。シンプルは名前と%だけの固定画面です"
   ],
-  "sl.corners": [
-    "모서리",
-    "Corners",
-    "角"
-  ],
   "sl.quick.mat": [
     "바로 쓰는 재질",
     "Ready-made materials",
@@ -1628,11 +1613,6 @@
     "떨어진 상자는 메뉴바와 Dock을 가리지 않습니다",
     "A detached box never covers the menu bar or Dock",
     "離れたボックスはメニューバーとDockを隠しません"
-  ],
-  "sl.floatBarsNote": [
-    "그 안쪽에 뜨므로 겹칠 때의 모습을 고를 필요가 없습니다",
-    "It stays inside them, so there is no overlap to set up",
-    "その内側に浮かぶため、重なり方を選ぶ必要はありません"
   ],
   "sl.solidNote": [
     "비치지 않는 바탕, 흰 글자",
@@ -2020,9 +2000,9 @@
     "一緒に決める設定"
   ],
   "rel.note": [
-    "다른 화면에 있지만 이 화면에 영향을 주는 설정입니다. 어디서 바꿔도 같은 값이 바뀝니다",
-    "These live on other pages but affect this one. Changing them here or there changes the same value",
-    "別の画面にありますが、この画面に影響する設定です。どこで変えても同じ値が変わります"
+    "다른 화면에 있지만 이 화면에 영향을 주는 설정입니다. 어디서 바꿔도 같은 값이 바뀌고, 이름 아래 글자를 누르면 그 화면에서 더 정할 수 있습니다",
+    "These live on other pages but affect this one. Changing them anywhere changes the same value. Click the text under a name to set more on its page",
+    "別の画面にありますが、この画面に影響する設定です。どこで変えても同じ値が変わり、名前の下の文字を押すとその画面で詳しく設定できます"
   ],
   "rel.go": [
     "화면 열기",
@@ -2035,14 +2015,14 @@
     "%@に戻る"
   ],
   "rel.oneRing": [
-    "고리를 하나만 그리고 있어 겹치는 방법과 보조 고리 설정은 나오지 않습니다",
-    "Only one ring is drawn, so overlap and secondary ring settings are hidden",
-    "リングを1本だけ描いているため、重ね方と補助リングの設定は表示されません"
+    "고리를 하나만 그리고 있어 겹치는 방법과 보조 고리 설정은 쓰이지 않습니다",
+    "Only one ring is drawn, so overlap and secondary ring settings are not used",
+    "リングを1本だけ描いているため、重ね方と補助リングの設定は使われません"
   ],
   "rel.noMain": [
-    "메인 색을 꺼 두어 상자가 흰색 계열로 나옵니다. 켜야 여기서 고른 색이 상자에 보입니다",
-    "The main color is off, so the box is drawn in whites. Turn it on to see these colors in the box",
-    "メインの色がオフのため、ボックスは白系で表示されます。オンにするとここで選んだ色が見えます"
+    "메인 색이 꺼져 있어 상자가 흰색 계열로 나옵니다. 켜면 고른 색이 보입니다",
+    "The main color is off, so the box is drawn in whites. Turn it on to see your colors",
+    "メインの色がオフのため白系で表示されます。オンにすると選んだ色が見えます"
   ],
   "rel.oneColor": [
     "고리를 한 가지 색으로 칠하고 있어 AI별 색이 상자에 바로 보이지 않습니다",
@@ -2060,9 +2040,9 @@
     "マウスでは開かない設定のため、ここにマウスを合わせてもボックスは出ません"
   ],
   "rel.float": [
-    "떨어진 상자를 쓰고 있어 꼭짓점 모양과 카메라 영역 설정은 나오지 않습니다",
+    "떨어진 상자를 쓰고 있어 꼭짓점 모양과 카메라 영역 설정은 쓰이지 않습니다",
     "The floating box does not use corner shape or camera area settings",
-    "離れたボックスを使っているため、角の形とカメラ領域の設定は表示されません"
+    "離れたボックスを使っているため、角の形とカメラ領域の設定は使われません"
   ],
   "rel.noWay": [
     "마우스와 단축키로 여는 방법이 모두 꺼져 있습니다. 메뉴바 아이콘을 눌러야만 열 수 있습니다",
@@ -2814,11 +2794,6 @@
     "Size of the curve joining the screen edge",
     "画面端につながる曲線の大きさ"
   ],
-  "sl.091": [
-    "움직임",
-    "Motion",
-    "動き"
-  ],
   "sl.092": [
     "출렁임",
     "Bounce",
@@ -2843,11 +2818,6 @@
     "고리",
     "Rings",
     "リング"
-  ],
-  "sl.098": [
-    "크기",
-    "Size",
-    "サイズ"
   ],
   "sl.099": [
     "고리를 줄이면 상자도 함께 작아집니다",
@@ -4745,9 +4715,9 @@
     "線の横の情報カード"
   ],
   "hover.wayCardNote": [
-    "선에 마우스를 대면 그 옆에 정보 카드가 뜹니다. 솟는 상자는 꺼집니다",
-    "Point at the line and a card appears beside it. The rising box is off",
-    "線にマウスを重ねると、その横に情報カードが表示されます。ボックスはオフになります"
+    "선에 마우스를 대면 그 옆에 뜨는 정보 카드를 정합니다",
+    "The card that appears beside the line on hover",
+    "線にマウスを合わせると横に出る情報カードを決めます"
   ],
   "hover.view": [
     "정보 카드에 보일 내용",
@@ -5379,11 +5349,6 @@
     "Another app is using this shortcut, so it does not work here. Choose a different one",
     "ほかのアプリが使っているため動作しません。別のショートカットを選んでください"
   ],
-  "sl.buttons": [
-    "단추",
-    "Buttons",
-    "ボタン"
-  ],
   "win.sl.floatGapNote": [
     "작업 표시줄이 있는 변에서는 작업 표시줄부터 잽니다",
     "On the taskbar edge, measured from the taskbar",
@@ -5598,5 +5563,110 @@
     "단색",
     "Solid color",
     "単色"
+  ],
+  "cp.pick": [
+    "색 고르기",
+    "Pick a color",
+    "色を選ぶ"
+  ],
+  "cp.palette": [
+    "색상표",
+    "Palette",
+    "カラーパレット"
+  ],
+  "cp.custom": [
+    "직접 만들기",
+    "Custom",
+    "自分で作る"
+  ],
+  "cp.recent": [
+    "최근에 쓴 색",
+    "Recent",
+    "最近使った色"
+  ],
+  "cp.before": [
+    "처음 색으로 되돌리기",
+    "Back to the original color",
+    "元の色に戻す"
+  ],
+  "cp.system": [
+    "맥 색상 창",
+    "macOS colors",
+    "Macのカラー"
+  ],
+  "cp.tone": [
+    "진하기와 밝기",
+    "Saturation and brightness",
+    "彩度と明るさ"
+  ],
+  "cp.hue": [
+    "색상",
+    "Hue",
+    "色相"
+  ],
+  "rel.off": [
+    "지금 고른 값에서는 쓰이지 않습니다",
+    "Not used with the current settings",
+    "今の設定では使われません"
+  ],
+  "rel.more": [
+    "%@ 화면에서 더 정하기",
+    "More in %@",
+    "%@で詳しく設定"
+  ],
+  "rel.change": [
+    "바꾸러 가기",
+    "Go to setting",
+    "設定へ移動"
+  ],
+  "rel.use": [
+    "이 방식 쓰기",
+    "Use this",
+    "これを使う"
+  ],
+  "rel.lineCard": [
+    "선 옆 정보 카드를 쓰는 중이라 상자를 여는 설정은 쓰이지 않습니다",
+    "The card beside the line is in use, so box opening settings do not apply",
+    "線の横の情報カードを使用中のため、ボックスを開く設定は使われません"
+  ],
+  "rel.noLineCard": [
+    "지금은 선 옆 정보 카드를 쓰지 않습니다. 미리 정해 둘 수 있습니다",
+    "The card beside the line is not in use. You can still set it up",
+    "線の横の情報カードは使っていません。先に設定しておけます"
+  ],
+  "rel.noTap": [
+    "버튼을 눌러 열기를 고르지 않아 여는 버튼이 나오지 않습니다",
+    "The open button appears only when opening by button is chosen",
+    "ボタンを押して開く設定ではないため、開くボタンは出ません"
+  ],
+  "set.desc.tap": [
+    "가장자리에 마우스를 대면 나오는 버튼의 모양과 색을 정합니다",
+    "Shape and color of the button that appears at the edge",
+    "端にマウスを合わせると出るボタンの形と色を決めます"
+  ],
+  "sl.cornerMove": [
+    "모서리와 움직임",
+    "Corners and motion",
+    "角と動き"
+  ],
+  "sl.viewButtons": [
+    "처음 화면과 버튼",
+    "First view and buttons",
+    "最初の画面とボタン"
+  ],
+  "subItems.color": [
+    "색",
+    "Color",
+    "色"
+  ],
+  "subItems.reset": [
+    "기본 색",
+    "Default",
+    "既定色"
+  ],
+  "subItems.colorOff": [
+    "이 AI의 '항목별 색으로 겹쳐 그리기'를 켜면 바꿀 수 있습니다",
+    "Turn on \"Overlay items by color\" for this AI to change this",
+    "このAIの「項目別の色で重ねる」をオンにすると変更できます"
   ]
 }

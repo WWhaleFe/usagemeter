@@ -28,7 +28,9 @@
 </Section>
 
 <Section title={t('line.perAi')} help={t('help.showBorder')}>
-  {#each providers as p (p.id)}
-    <Toggle label={p.name} checked={!hiddenIDs.includes(p.id)} onchange={(v) => set('main', { borderHiddenIDs: v ? hiddenIDs.filter((id) => id !== p.id) : [...hiddenIDs, p.id] })} />
-  {/each}
+  <div class="checks">
+    {#each providers as p (p.id)}
+      <label data-label={p.name}><input type="checkbox" checked={!hiddenIDs.includes(p.id)} onchange={(e) => set('main', { borderHiddenIDs: e.currentTarget.checked ? hiddenIDs.filter((id) => id !== p.id) : [...hiddenIDs, p.id] })} />{p.name}</label>
+    {/each}
+  </div>
 </Section>

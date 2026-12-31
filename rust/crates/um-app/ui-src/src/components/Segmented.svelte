@@ -1,12 +1,12 @@
 <script lang="ts">
   // 세그먼트 선택(macOS segmented picker / Windows는 라디오 버튼 묶음 모양).
   let { options, value, disabled = false, label = '', onchange }:
-    { options: { value: string | number; label: string }[]; value: string | number; disabled?: boolean; label?: string; onchange: (v: any) => void } = $props();
+    { options: { value: string | number; label: string; disabled?: boolean }[]; value: string | number; disabled?: boolean; label?: string; onchange: (v: any) => void } = $props();
 </script>
 
 <div class="seg" class:disabled role="group" aria-label={label || undefined}>
   {#each options as o (o.value)}
-    <button aria-pressed={o.value === value} class:on={o.value === value} {disabled} onclick={() => onchange(o.value)}>{o.label}</button>
+    <button aria-pressed={o.value === value} class:on={o.value === value} disabled={disabled || o.disabled} onclick={() => onchange(o.value)}>{o.label}</button>
   {/each}
 </div>
 

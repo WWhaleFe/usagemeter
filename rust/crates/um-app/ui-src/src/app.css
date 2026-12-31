@@ -101,9 +101,6 @@ input:focus-visible, select:focus-visible, button:focus-visible { outline: 2px s
 }
 :root[data-skin="macos"] input[type="checkbox"]:disabled { opacity: .45; }
 :root[data-skin="macos"] input[type="color"] { border-radius: 5px; }
-/* Windows 네이티브 색 선택기도 같은 색상 칸 안에 여백 없이 표시한다. */
-input.color-well::-webkit-color-swatch-wrapper { padding: 0; }
-input.color-well::-webkit-color-swatch { border: 0; border-radius: 1px; }
 
 :root[data-skin="macos"] .caption { line-height: 13px; }
 
@@ -151,11 +148,17 @@ option, optgroup { background-color: var(--surface); }
 .st.st .page h1 { margin:0; font-size:20px; line-height:28px; font-weight:700; }
 .st.st:not(.an) .page h1 { display:flex; align-items:center; gap:4px; }
 .st.st:not(.an) .page h1:not(:has(+ .sub)) { margin-bottom:20px; }
-.st.st .page .sub { margin:4px 0 20px; font-size:13px; color:var(--muted); }
+.st.st .page { position:relative; }
+/* 설명과 안내가 같은 자리를 나눠 쓴다. 높이가 늘 같아 안내가 나와도 아래가 움직이지 않는다. */
+.st.st .page .sub { display:flex; align-items:center; justify-content:space-between; gap:16px; height:32px; margin:0 0 16px; font-size:13px; line-height:16px; color:var(--muted); }
+.st.st .page .sub p { margin:0; }
+.st.st .page .sub.notice { color:var(--ink); font-weight:500; }
+.st.st .page .sub button { flex:none; min-height:28px; padding:0 12px; font-size:12px; }
 .st.st details.fold { margin:0 0 24px; background:var(--card); border:1px solid var(--line); border-radius:12px; }
 .st.st details.fold > summary { display:flex; align-items:center; gap:8px; min-height:52px; padding:8px 20px; border-radius:12px; font-size:13px; line-height:20px; font-weight:600; list-style:none; }
 .st.st details.fold > summary::-webkit-details-marker { display:none; }
 .st.st details.fold > summary > :last-child { margin-left:auto; color:var(--muted); }
+.st.st details.fold > summary > button + :last-child { margin-left:0; }
 .st.st details.fold[open] > summary > :last-child { transform:rotate(180deg); }
 .st.st details.fold > .body { border:0; border-top:1px solid var(--line); border-radius:0; background:none; padding:4px 20px; gap:0; }
 .st.st details.fold.bare > .body { padding:16px 20px 20px; }
@@ -167,12 +170,16 @@ option, optgroup { background-color: var(--surface); }
 .st.st section.settings-section.bare > .body { background:none; border:0; padding:0; }
 .st.st .section-note { font-size:12px; color:var(--muted); margin:4px; }
 .st.st .row, .st.st .toggle.mac, .st.st .mac-slider { display:flex; flex-direction:row; align-items:center; justify-content:space-between; gap:8px 16px; min-height:52px; padding:8px 0; flex-wrap:wrap; font-size:13px; line-height:20px; }
-.st.st .body > :is(.row,.toggle,.mac-slider,.caption,.checks) + :is(.row,.toggle,.mac-slider) { border-top:1px solid var(--line); }
+.st.st .body > :is(.row,.toggle,.mac-slider,.caption,.checks) + :is(.row,.toggle,.mac-slider,.checks) { border-top:1px solid var(--line); }
 .st.st .row:has(>select) > .grow { flex:1; }
 .st.st .row .l, .st.st .toggle .text, .st.st .mac-slider .label { flex:1 1 220px; width:auto; font-size:13px; line-height:20px; font-weight:500; }
 .st.st .control-note { display:block; font-size:12px; line-height:20px; font-weight:400; color:var(--muted); }
 .st.st .row-controls, .st.st .mac-slider .controls { display:flex; align-items:center; gap:12px; flex-wrap:wrap; height:auto; }
-.st.st .disabled { opacity:.45; }
+.st.st .disabled, .st.st fieldset:disabled { opacity:.45; }
+.st.st :is(.disabled, fieldset:disabled) :is(.disabled, :disabled) { opacity:1; }
+/* 여러 개를 고르는 체크 묶음. 네 칸에 줄을 맞춘다. */
+.st.st .checks { display:grid; grid-template-columns:repeat(4, minmax(0, 1fr)); gap:4px 16px; min-height:52px; margin:0; padding:8px 0; border:0; align-items:center; }
+.st.st .checks label { display:flex; align-items:center; gap:8px; min-height:32px; font-size:13px; line-height:20px; }
 .st.st .toggle.mac input[role="switch"] { appearance:none; width:40px; height:24px; border:0; border-radius:12px; background:var(--off); position:relative; margin:0; flex:none; transition:background-color .15s; }
 .st.st .toggle.mac input[role="switch"]::after { content:""; position:absolute; left:4px; top:4px; width:16px; height:16px; border-radius:8px; background:var(--card); box-shadow:none; transition:transform .15s; }
 .st.st .toggle.mac input[role="switch"]:checked { background:var(--ink); }

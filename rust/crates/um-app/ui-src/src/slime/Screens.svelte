@@ -96,10 +96,8 @@
   <div class="map" role="group" aria-label={text('상자')} data-label={text('배치')}>{@render spots(screens[0], '')}</div>
 {/if}
 <div class="tools">
-  {#if !one}
-    <button onclick={() => change({ places, placeOff: {} })}>{t('sl.scr.allOn')}</button>
-    <button onclick={noCorner} data-label={t('sl.scr.noCorner')}>{t('sl.scr.noCorner')}</button>
-  {/if}
+  <button disabled={one} onclick={() => change({ places, placeOff: {} })}>{t('sl.scr.allOn')}</button>
+  <button disabled={one} onclick={noCorner} data-label={t('sl.scr.noCorner')}>{t('sl.scr.noCorner')}</button>
   {#if many}<button onclick={identify}>{t('display.identify')}</button>{/if}
 </div>
 <style>

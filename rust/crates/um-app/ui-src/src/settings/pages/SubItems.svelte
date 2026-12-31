@@ -3,7 +3,6 @@
   import { ui, settingsProviders, t, set, act, fromHex } from '../../lib/api.svelte';
   import InfoTip from '../../components/InfoTip.svelte';
   import Section from '../../components/Section.svelte';
-  import Toggle from '../../components/Toggle.svelte';
   import ColorPicker from '../../components/ColorPicker.svelte';
   const s = $derived(ui.s!);
   const providers = $derived(settingsProviders(s));
@@ -18,67 +17,61 @@
   function setColor(key: string, hex: string) {
     set('main', { subItemColors: { ...colors, [key]: fromHex(hex) } });
   }
+  const share = (r: number) => `${Math.round(r * 100)}% · ${t('subItems.used')} ${100 - Math.round(r * 100)}%`;
   function resetColor(key: string) {
     const { [key]: _drop, ...rest } = colors;
     set('main', { subItemColors: rest });
   }
 </script>
-<p class="caption">{t('subItems.desc')}</p>
-{#if providers.some(p => !p.itemsLive && p.items.length)}<p class="caption warn">{t('subItems.lastKnown')}</p>{/if}
+
 <Section>
-  <div class="table-scroll">
-    <table class="tbl">
-      <thead><tr>
-        <th scope="col">{t('set.item')}<InfoTip text={t('help.subItemOpts') + ' ' + t('subItems.viewDesc')} /></th>
-        <th scope="col">{t('color.custom')}</th>
-        {#each ['bar', 'menu', 'chart', 'analytics'] as key}<th scope="col" data-label={t('subItems.' + key)}>{t('subItems.' + key)}</th>{/each}
-      </tr></thead>
+  <table class="tbl">
+    <colgroup><col />{#each { length: 5 }}<col class="opt" />{/each}</colgroup>
+    <thead><tr>
+      <th scope="col">{t('set.item')}<InfoTip text={t('help.subItemOpts') + ' ' + t('subItems.viewDesc')} /></th>
+      {#each ['color', 'bar', 'menu', 'chart', 'analytics'] as key}<th scope="col" data-label={t('subItems.' + key)}>{t('subItems.' + key)}</th>{/each}
+    </tr></thead>
+    {#each providers as p (p.id)}
+      {@const split = splitIDs.includes(p.id)}
       <tbody>
-        {#each providers as p (p.id)}
-          {@const split = splitIDs.includes(p.id)}
-          <tr class="group"><th scope="rowgroup" colspan="6">
-            <div class="provider"><span>{p.name}</span>
-              <label data-label={t('subItems.split')}><input type="checkbox" checked={split} onchange={(e) => set('main', { subItemSplitIDs: member(splitIDs, p.id, e.currentTarget.checked) })} />{t('subItems.split')}<InfoTip text={t('help.subItemSplit')} /></label>
-            </div>
-          </th></tr>
-          {#if !p.items.length}<tr><td colspan="6" class="caption">{t('subItems.noData')}</td></tr>{/if}
-          {#each p.items as it (it.key)}
-            {@const locked = it.key.endsWith('/5h')}
-            {@const custom = !locked && it.key in colors}
-            <tr>
-              <th scope="row"><span>{it.name}</span><small class="caption">{Math.round(it.ratio * 100)}% · {t('subItems.used')} {100 - Math.round(it.ratio * 100)}%</small></th>
-              <td><div class="colors">
-                {#if s.platform === 'mac'}
-                  <button class="color-well" disabled={!split || locked} title={locked ? t('subItems.followsAi') : t('color.custom')} aria-label={it.name} onclick={() => act('pickColor', { id: p.id, item: it.key })}><span style:background={it.color}></span></button>
-                {:else}
-                  <ColorPicker value={it.color} disabled={!split || locked} title={locked ? t('subItems.followsAi') : ''} label={it.name} onpick={(h) => setColor(it.key, h)} />
-                {/if}
-                {#if custom}<button class="reset" aria-label={t('subItems.resetColor')} title={t('subItems.resetColor')} onclick={() => resetColor(it.key)}>↶</button>{/if}
-              </div></td>
-              <td><input aria-label={it.name + ' ' + t('subItems.bar')} type="checkbox" checked={!barHidden.includes(it.key)} disabled={!split} onchange={(e) => set('main', { subItemBarHidden: member(barHidden, it.key, !e.currentTarget.checked) })} /></td>
-              <td><input aria-label={it.name + ' ' + t('subItems.menu')} type="checkbox" checked={!menuHidden.includes(it.key)} onchange={(e) => set('main', { subItemMenuHidden: member(menuHidden, it.key, !e.currentTarget.checked) })} /></td>
-              <td><input aria-label={it.name + ' ' + t('subItems.chart')} type="checkbox" checked={chartShown.includes(it.key)} onchange={(e) => set('main', { subItemChartShown: member(chartShown, it.key, e.currentTarget.checked) })} /></td>
-              <td><input aria-label={it.name + ' ' + t('subItems.analytics')} type="checkbox" checked={!analyticsHidden.includes(it.key)} onchange={(e) => set('main', { subItemAnalyticsHidden: member(analyticsHidden, it.key, !e.currentTarget.checked) })} /></td>
-            </tr>
-          {/each}
+        <tr class="group">
+          <th scope="rowgroup">{p.name}</th>
+          <!-- 체크 칸은 색 열에, 설명은 그 오른쪽에 맞춘다. 켜야 아래 색과 선 칸이 쓰인다. -->
+          <td><input id="split-{p.id}" type="checkbox" checked={split} onchange={(e) => set('main', { subItemSplitIDs: member(splitIDs, p.id, e.currentTarget.checked) })} /></td>
+          <td colspan="4" class="split"><label for="split-{p.id}" data-label={t('subItems.split')}>{t('subItems.split')}</label><InfoTip text={t('subItems.desc')} /></td>
+        </tr>
+        {#if !p.items.length}<tr><td colspan="6" class="none">{t('subItems.noData')}</td></tr>{/if}
+        {#each p.items as it (it.key)}
+          {@const locked = it.key.endsWith('/5h')}
+          <tr>
+            <th scope="row"><span class="item">{it.name}<small title={share(it.ratio)}>{share(it.ratio)}</small>
+              {#if !locked && it.key in colors}<button class="reset" title={t('subItems.resetColor')} onclick={() => resetColor(it.key)}>{t('subItems.reset')}</button>{/if}</span></th>
+            <td><ColorPicker value={it.color} disabled={!split || locked} title={locked ? t('subItems.followsAi') : split ? '' : t('subItems.colorOff')} label={it.name + ' ' + t('subItems.color')} onpick={(h) => setColor(it.key, h)} onnative={() => act('pickColor', { id: p.id, item: it.key })} /></td>
+            <td><input aria-label={it.name + ' ' + t('subItems.bar')} type="checkbox" checked={!barHidden.includes(it.key)} disabled={!split} title={split ? undefined : t('subItems.colorOff')} onchange={(e) => set('main', { subItemBarHidden: member(barHidden, it.key, !e.currentTarget.checked) })} /></td>
+            <td><input aria-label={it.name + ' ' + t('subItems.menu')} type="checkbox" checked={!menuHidden.includes(it.key)} onchange={(e) => set('main', { subItemMenuHidden: member(menuHidden, it.key, !e.currentTarget.checked) })} /></td>
+            <td><input aria-label={it.name + ' ' + t('subItems.chart')} type="checkbox" checked={chartShown.includes(it.key)} onchange={(e) => set('main', { subItemChartShown: member(chartShown, it.key, e.currentTarget.checked) })} /></td>
+            <td><input aria-label={it.name + ' ' + t('subItems.analytics')} type="checkbox" checked={!analyticsHidden.includes(it.key)} onchange={(e) => set('main', { subItemAnalyticsHidden: member(analyticsHidden, it.key, !e.currentTarget.checked) })} /></td>
+          </tr>
         {/each}
       </tbody>
-    </table>
-  </div>
+    {/each}
+  </table>
 </Section>
+
 <style>
-  .table-scroll { overflow-x:auto; }
-  .tbl { width:100%; border-collapse:collapse; font-size:13px; }
-  th, td { padding:8px 4px; text-align:center; min-width:48px; font-weight:400; border-bottom:1px solid var(--line); }
+  .tbl { width:100%; table-layout:fixed; border-collapse:collapse; font-size:13px; }
+  .opt { width:72px; }
+  @media (max-width: 900px) { .opt { width:64px; } }
+  th, td { height:36px; padding:0; text-align:center; vertical-align:middle; font-weight:400; }
   th:first-child { text-align:left; }
-  thead th { font-size:12px; color:var(--muted); font-weight:500; }
-  .group th { padding-top:16px; font-weight:600; }
-  .provider { display:flex; align-items:center; justify-content:space-between; gap:12px; }
-  .provider label { display:flex; align-items:center; gap:8px; font-size:12px; font-weight:400; }
-  tbody tr:last-child > * { border-bottom:0; }
-  small { display:block; }
-  .colors { display:flex; align-items:center; gap:4px; }
-  .color-well { width:32px; padding:4px; }
-  .color-well span { display:block; width:100%; height:16px; border-radius:4px; }
-  .reset { padding:4px; }
+  thead th { height:40px; font-size:12px; color:var(--muted); font-weight:500; }
+  tbody { border-top:1px solid var(--line); }
+  .group > * { height:40px; }
+  .group th { font-weight:600; }
+  .split { text-align:left; font-size:12px; color:var(--text2); }
+  .none { text-align:left; font-size:12px; color:var(--muted); }
+  .item { overflow:hidden; display:flex; align-items:center; gap:8px; white-space:nowrap; }
+  small { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; font-size:12px; color:var(--muted); }
+  input { vertical-align:middle; }
+  .reset.reset.reset.reset { flex:none; min-height:24px; padding:0 8px; font-size:12px; font-weight:400; }
 </style>

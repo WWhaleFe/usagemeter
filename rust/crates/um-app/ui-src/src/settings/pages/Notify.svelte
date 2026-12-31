@@ -11,14 +11,10 @@
 
 <Section>
   <Toggle label={t('notify.enable')} checked={notifyOn} onchange={(v) => set('main', { notifyEnabled: v })} />
-  <div class="checks" class:off={!notifyOn}>
+  <div class="checks" class:disabled={!notifyOn}>
     {#each [75, 90, 95] as th (th)}
-      <label class="chk"><input type="checkbox" checked={thresholds.includes(th)} disabled={!notifyOn} onchange={(ev) => set('main', { notifyThresholds: member(thresholds, th, ev.currentTarget.checked).sort((a, b) => a - b) })} />{tn('notify.thFmt', th)}</label>
+      <label><input type="checkbox" checked={thresholds.includes(th)} disabled={!notifyOn} onchange={(ev) => set('main', { notifyThresholds: member(thresholds, th, ev.currentTarget.checked).sort((a, b) => a - b) })} />{tn('notify.thFmt', th)}</label>
     {/each}
   </div>
   <span class="caption">{t('notify.desc')}</span>
 </Section>
-
-
-
-<style> .checks { display:flex; flex-wrap:wrap; gap:16px; padding:12px 0; } .chk { display:flex; align-items:center; gap:8px; } .off { opacity:.45; } </style>

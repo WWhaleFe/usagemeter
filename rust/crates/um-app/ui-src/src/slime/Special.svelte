@@ -1,6 +1,7 @@
 <script lang="ts">
   import { ui, t } from '../lib/api.svelte';
   import Row from '../components/Row.svelte';
+  import ColorPicker from '../components/ColorPicker.svelte';
   import Cards from './Cards.svelte';
   import Screens from './Screens.svelte';
   import { choices } from './choices';
@@ -8,7 +9,7 @@
   import { examples, ring, ringPlan, type Config } from './art';
   import { device } from './config.svelte';
   import { preview } from './session.svelte';
-  let { kind, config, change }: { kind: string; config: Config; change: (patch: Config, delayed?: boolean) => void } = $props();
+  let { kind, config, change, off = false }: { kind: string; off?: boolean; config: Config; change: (patch: Config, delayed?: boolean) => void } = $props();
   const text = (s: string) => t(labels[s]);
   const swatches = ['#ffffff','#4ab4b7','#4a82e8','#409332','#f4b854','#ee6c75','#dab2f4'];
   const cornerChoices = [
@@ -47,30 +48,26 @@
 {#if kind === 'map'}
   <Screens {config} {change} />
 {:else if kind === 'cornerPs'}
-  <Cards items={cornerChoices} value={config.cshape} columns={2} onchange={(v) => { preview.place = 'tr'; change({ cshape: v }); }} />
+  <Cards disabled={off} items={cornerChoices} value={config.cshape} columns={2} onchange={(v) => { preview.place = 'tr'; change({ cshape: v }); }} />
 {:else if kind === 'formPs'}
-  <Cards items={formItems} value={config.boxForm} columns={2} onchange={(v) => change({ boxForm: v })} />
+  <Cards disabled={off} items={formItems} value={config.boxForm} columns={2} onchange={(v) => change({ boxForm: v })} />
 {:else if kind === 'tapPs'}
-  <Cards items={tapItems} value={config.tapShape} columns={4} onchange={(v) => change({ tapShape: v })} />
-{:else if kind === 'barsFloat'}
-  <div class="row" data-label={t('sl.floatBars')}><div class="l">{t('sl.floatBars')}<small class="control-note">{t('sl.floatBarsNote')}</small></div></div>
+  <Cards disabled={off} items={tapItems} value={config.tapShape} columns={4} onchange={(v) => change({ tapShape: v })} />
 {:else if kind === 'menuPs'}
-  <Cards items={choices.menu} value={config.menuWay} columns={4} onchange={(v) => { preview.place = 't'; change({ menuWay: v }); }} />
+  <Cards disabled={off} items={choices.menu} value={config.menuWay} columns={4} onchange={(v) => { preview.place = 't'; change({ menuWay: v }); }} />
 {:else if kind === 'dockPs'}
-  <Cards items={choices.dock.filter(c => c.value !== 'side' || device() !== 'win')} value={config.dockWay} columns={3} onchange={(v) => { preview.place = ({ bottom: 'b', left: 'l', right: 'r', top: 't' }[ui.s?.dockSide || 'bottom']); change({ dockWay: v }); }} />
+  <Cards disabled={off} items={choices.dock.filter(c => c.value !== 'side' || device() !== 'win')} value={config.dockWay} columns={3} onchange={(v) => { preview.place = ({ bottom: 'b', left: 'l', right: 'r', top: 't' }[ui.s?.dockSide || 'bottom']); change({ dockWay: v }); }} />
 {:else if kind === 'matPs'}
-  <Cards items={materialItems} value={config.mat} columns={3} onchange={(v) => change({ mat: v })} />
+  <Cards disabled={off} items={materialItems} value={config.mat} columns={3} onchange={(v) => change({ mat: v })} />
 {:else if kind === 'swatch'}
-  {#if config.ringColor === 'one'}
-    <Row label={text('메인 고리 색')}>
-      <div class="swatches">
-        {#each swatches as color}
-          <button style:background={color} aria-label={color} title={color} aria-pressed={config.color === color} onclick={() => change({color}, true)}></button>
-        {/each}
-        <input type="color" value={config.color} aria-label={text('메인 고리 색 직접 고르기')} oninput={(e) => change({color: e.currentTarget.value}, true)} />
-      </div>
-    </Row>
-  {/if}
+  <Row label={text('메인 고리 색')} disabled={off}>
+    <div class="swatches">
+      {#each swatches as color}
+        <button style:background={color} disabled={off} aria-label={color} title={color} aria-pressed={!off && config.color === color} onclick={() => change({color}, true)}></button>
+      {/each}
+      <ColorPicker disabled={off} value={config.color} label={text('메인 고리 색 직접 고르기')} onpick={(color) => change({color}, true)} />
+    </div>
+  </Row>
 {:else if kind === 'ringPv'}
   <div class="rpv">
     <div>{@html ring(0,132,config,fill)}</div>
@@ -86,11 +83,10 @@
   </div>
 {/if}
 <style>
-  button:focus-visible,input:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
   .swatches { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; }
   .swatches button { width: 24px; height: 24px; min-height: 24px; border-radius: 12px; border: 1px solid var(--line); padding: 0; }
   .swatches button[aria-pressed=true] { outline: 2px solid var(--ink); outline-offset: 2px; }
-  input[type=color] { width: 32px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
   i { width: 12px; height: 12px; border-radius: 8px; flex: none; display: inline-block; }
   .rpv { display: flex; align-items: center; gap: 16px 28px; flex-wrap: wrap; padding: 20px 24px; border-radius: 12px; background: #000; color: #fff; }
   .rpv ul { list-style: none; margin: 0; padding: 0; font-size: 13px; flex: 1 1 152px; }

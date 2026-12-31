@@ -5,6 +5,7 @@
   import Icon from '../analytics/Icon.svelte';
   import InfoTip from '../components/InfoTip.svelte';
   import Related from './Related.svelte';
+  import { noticeFor } from './related';
 
   let { initialTab = '' }: { initialTab?: string } = $props();
   const s = $derived(ui.s!);
@@ -24,7 +25,9 @@
   // 메뉴로 돌아오면 그 안에서 마지막으로 본 화면을 연다.
   const seen: Record<string, string> = {};
   // 다른 화면의 설정으로 바로 갔을 때 돌아올 화면.
-  let from = $state<Page>();
+  let from = $state<{ page: Page; top: number }>();
+  // 이 화면의 값이 쓰이지 않는 까닭. 제목 아래 정해진 자리에만 나와 아래 줄을 밀지 않는다.
+  const notice = $derived(s.slime ? noticeFor(current.id, s.slime) : undefined);
   // 펼친 메뉴는 창을 닫아도 기억한다.
   const OPEN = 'settings.open';
   let open = $state<string[]>((localStorage.getItem(OPEN) ?? '').split(','));
@@ -73,7 +76,8 @@
     });
   }
 
-  function jump(page: Page, label = '') { const here = current; void go(page, label); from = here; }
+  function jump(page: Page, label = '') { const here = { page: current, top: content.scrollTop }; void go(page, label); from = here; }
+  async function back() { const { page, top } = from!; await go(page); content.scrollTop = top; }
   async function go(page: Page, label = '') {
     from = undefined;
     const request = ++navigation;
@@ -154,12 +158,18 @@
     </div>
   </aside>
   <main class="page" bind:this={content} tabindex="-1" aria-label={t(current.title)}>
-    {#if from}<button class="back" onclick={() => go(from!)}><Icon name="chevron.left" size={16} />{tf('rel.back', t(from.title))}</button>{/if}
+    {#if from}<button class="back" onclick={back}><Icon name="chevron.left" size={16} />{tf('rel.back', t(from.page.title))}</button>{/if}
     {#if !alone}<p class="crumb">{t(group.title)}</p>{/if}
     <h1>{t(current.title)}{#if current.help}<InfoTip text={t(current.help)} />{/if}</h1>
-    {#if current.desc}<p class="sub">{t(current.desc)}</p>{/if}
+    {#if current.desc}
+      <div class="sub" class:notice={!!notice}>
+        <p role={notice ? 'note' : undefined}>{t(notice?.text ?? current.desc)}</p>
+        {#if notice?.fix}<button onclick={notice.fix.run}>{t(notice.fix.label)}</button>
+        {:else if notice?.row}<button onclick={() => { const { row } = notice; void go(current, t(row!)); }}>{t('rel.change')}</button>
+        {:else if notice?.page}<button onclick={() => jump(pages.find(p => p.id === notice.page)!)}>{t('rel.go')}</button>{/if}
+      </div>
+    {/if}
     {#key current.id}
-      <Related id={current.id} {pages} go={jump} top />
       <current.component {...current.props} />
       <Related id={current.id} {pages} go={jump} />
     {/key}

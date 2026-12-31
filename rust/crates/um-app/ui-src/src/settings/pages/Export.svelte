@@ -75,12 +75,13 @@
       <span aria-hidden="true">:</span>
       <NumField label={t('export.minute')} value={c.minute} min={0} max={59} disabled={!c.auto} onchange={(v) => setExport({ minute: v })} />
     </Row>
-    {#if c.auto}<p class="caption">{c.autoFolder ? (ex.s?.nextDue ? tf('export.next', fmtWhen(ex.s.nextDue)) : '') : t('export.needFolder')}</p>{/if}
+    <p class="caption" class:hush={!c.auto}>{c.autoFolder ? (ex.s?.nextDue ? tf('export.next', fmtWhen(ex.s.nextDue)) : '-') : t('export.needFolder')}</p>
     <p class="caption">{t('export.autoDesc')}</p>
     <ExportResult auto button={false} />
   </Section>
 {/if}
 <style>
+  .hush { visibility:hidden; }
   button { display:inline-flex; align-items:center; gap:8px; }
   .files { list-style:none; padding:0; margin:0; display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px; }
   .files li { display:flex; flex-direction:column; }

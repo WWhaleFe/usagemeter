@@ -3,13 +3,13 @@
   import type { Snippet } from 'svelte';
   import InfoTip from './InfoTip.svelte';
   import Icon from '../analytics/Icon.svelte';
-  let { title = '', help = '', note = '', bare = false, fold = false, children }: { title?: string; help?: string; note?: string; bare?: boolean; fold?: boolean; children: Snippet } = $props();
+  let { title = '', help = '', note = '', bare = false, fold = false, action, children }: { title?: string; help?: string; note?: string; bare?: boolean; fold?: boolean; action?: Snippet; children: Snippet } = $props();
 </script>
 
 {#if fold}
 <!-- 가끔 쓰는 묶음은 접어 둔다. 설정 찾기로 들어오면 펼친다. -->
 <details class="fold" data-label={title} class:bare>
-  <summary>{title}{#if help}<InfoTip text={help} />{/if}<Icon name="chevron.down" size={16} /></summary>
+  <summary>{title}{#if help}<InfoTip text={help} />{/if}{@render action?.()}<Icon name="chevron.down" size={16} /></summary>
   <div class="body">{@render children()}</div>
 </details>
 {:else}

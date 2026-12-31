@@ -1,11 +1,13 @@
 <script lang="ts">
   // 두 플랫폼이 Swift 기본 체크박스 모양을 함께 쓴다.
+  import type { Snippet } from 'svelte';
+  import { t } from '../lib/api.svelte';
   import InfoTip from './InfoTip.svelte';
-  let { label, checked, disabled = false, help = '', note = '', onchange }: { label: string; checked: boolean; disabled?: boolean; help?: string; note?: string; onchange: (v: boolean) => void } = $props();
+  let { label, checked, disabled = false, help = '', note = '', more, onchange }: { label: string; checked: boolean; disabled?: boolean; help?: string; note?: string; more?: Snippet; onchange: (v: boolean) => void } = $props();
 </script>
 
-<label class="toggle mac" data-label={label} class:disabled>
-  <span class="text">{label}{#if help}<InfoTip text={help} />{/if}{#if note}<small class="control-note">{note}</small>{/if}</span>
+<label class="toggle mac" data-label={label} class:disabled title={disabled ? t('rel.off') : undefined}>
+  <span class="text">{label}{#if help}<InfoTip text={help} />{/if}{#if note}<small class="control-note">{note}</small>{/if}{@render more?.()}</span>
   <input type="checkbox" role="switch" aria-label={label} {checked} {disabled} onchange={(e) => onchange((e.currentTarget as HTMLInputElement).checked)} />
 </label>
 

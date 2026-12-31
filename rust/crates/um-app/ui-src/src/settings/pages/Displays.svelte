@@ -3,7 +3,6 @@
   import Section from '../../components/Section.svelte';
   import Toggle from '../../components/Toggle.svelte';
   import InfoTip from '../../components/InfoTip.svelte';
-  import LineOff from '../LineOff.svelte';
   // pick: 고칠 화면만 고른다(화면이 하나면 감춘다).
   let { pick = false }: { pick?: boolean } = $props();
   const s = $derived(ui.s!);
@@ -18,7 +17,6 @@
   const identify = () => act('identifyDisplays', { labels: Object.fromEntries(s.displays.map((d) => [d.id, nameOf(d) + (d.primary ? ` - ${t('display.primary')}` : '')])) });
 </script>
 
-  <LineOff />
   {#if s.displays.length > (pick ? 1 : 0)}
     <Section title={t('sec.displays')} help={t('help.displays')}>
       <div class="row" data-label={t('display.editing')}>

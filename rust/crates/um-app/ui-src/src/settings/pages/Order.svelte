@@ -11,7 +11,7 @@
     set('main', { providerOrder: next });
   }
 </script>
-<Live quiet />
+<Live />
 <Section>
   {#each order as id, i (id)}
     <div class="row order-row">

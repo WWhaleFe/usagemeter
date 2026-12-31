@@ -18,16 +18,12 @@
 </script>
 
 
-<Live quiet />
+<Live />
 <Section>
   {#each providers as p (p.id)}
     <div class="row" data-label={tf('color.lineColor', p.name)}>
       <span class="name">{p.name}</span>
-      {#if s.platform === 'mac'}
-        <button class="color-well" title={t('color.custom')} aria-label={tf('color.lineColor', p.name)} onclick={() => act('pickColor', { id: p.id })}><span style:background={p.color} style:opacity={colors[p.id]?.[3] ?? 1}></span></button>
-      {:else}
-        <ColorPicker label={tf('color.lineColor', p.name)} value={p.color} onpick={(h) => setColor(p.id, h)} />
-      {/if}
+      <ColorPicker label={tf('color.lineColor', p.name)} value={p.color} onpick={(h) => setColor(p.id, h)} onnative={() => act('pickColor', { id: p.id })} />
       <span class="swatches">
         {#each s.brandColors as c (c.name)}
           <button class="sw" class:on={near(p.color, c.hex)} style:background={c.hex} title={c.name} aria-label={c.name} onclick={() => setColor(p.id, c.hex)}></button>
@@ -42,6 +38,4 @@
   .swatches { display:inline-flex; flex-wrap:wrap; gap:8px; }
   .sw { width:24px; height:24px; min-height:24px; padding:0; border:1px solid var(--line); border-radius:12px; }
   .sw.on { outline:2px solid var(--ink); outline-offset:2px; }
-  .color-well { width:40px; padding:4px; border:1px solid var(--line); background:var(--card); }
-  .color-well span { display:block; width:100%; height:20px; border-radius:4px; }
 </style>

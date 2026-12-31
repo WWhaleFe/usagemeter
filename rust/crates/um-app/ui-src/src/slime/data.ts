@@ -1,23 +1,19 @@
-export interface SettingRow { special?: string; when?: string; type?: string; key?: string; label?: string; help?: string; options?: any[]; condition?: number }
+export interface SettingRow { special?: string; when?: string; type?: string; key?: string; label?: string; help?: string; options?: any[]; condition?: number; slot?: string }
 export interface PageData { id: string; title: string; desc: string; sections: {title: string; rows: SettingRow[]}[] }
 export const pageData: PageData[] = [
   { "id":"shape", "title":"sl.shapePage", "desc":"sl.shapeDesc", "sections":[
     {"title":"","rows":[
       {"special":"formPs"}
     ]},
-    {"title":"","rows":[
-      {"type":"rng","key":"floatGap","label":"sl.floatGap","help":"sl.floatGapNote","options":[4,80,1,"pt"],"condition":35},
-      {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["simple","slime.simple"],["detail","slime.detail"]]}
-    ]},
-    {"title":"sl.corners","rows":[
+    {"title":"sl.cornerMove","rows":[
+      {"type":"rng","key":"flare","label":"sl.089","help":"sl.090","options":[0,40,1,"pt"],"condition":34,"slot":"edge"},
+      {"type":"rng","key":"floatGap","label":"sl.floatGap","help":"sl.floatGapNote","options":[4,80,1,"pt"],"condition":35,"slot":"edge"},
       {"type":"sw","key":"fitR","label":"sl.086","help":"sl.087"},
       {"type":"rng","key":"radius","label":"sl.088","help":"","options":[8,40,1,"pt"],"condition":18},
-      {"type":"rng","key":"flare","label":"sl.089","help":"sl.090","options":[0,40,1,"pt"],"condition":34}
-    ]},
-    {"title":"sl.091","rows":[
       {"type":"rng","key":"bounce","label":"sl.092","help":"sl.093","options":[0,100,5,"%"]}
     ]},
-    {"title":"sl.buttons","rows":[
+    {"title":"sl.viewButtons","rows":[
+      {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["simple","slime.simple"],["detail","slime.detail"]]},
       {"type":"sw","key":"header","label":"sl.094","help":"sl.095"},
       {"type":"seg","key":"headBtn","label":"sl.headBtn","help":"sl.headBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]],"condition":32},
       {"type":"seg","key":"toolBtn","label":"sl.toolBtn","help":"sl.toolBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]]}
@@ -41,10 +37,8 @@ export const pageData: PageData[] = [
     {"title":"","rows":[
       {"special":"ringPv"}
     ]},
-    {"title":"sl.098","rows":[
-      {"type":"seg","key":"ringSize","label":"slime.size","help":"sl.099","options":[["m","slime.sizeM"],["s","slime.sizeS"],["xs","slime.sizeXs"]]}
-    ]},
     {"title":"sl.118","rows":[
+      {"type":"seg","key":"ringSize","label":"slime.size","help":"sl.099","options":[["m","slime.sizeM"],["s","slime.sizeS"],["xs","slime.sizeXs"]]},
       {"type":"seg","key":"shape","label":"sl.119","help":"","options":[["full","sl.120"],["gauge","sl.121"],["seg","sl.122"]]},
       {"type":"rng","key":"th","label":"sl.123","help":"","options":[2,10,0.5,"pt"]},
       {"type":"seg","key":"cap","label":"sl.124","help":"","options":[["round","sl.125"],["butt","sl.126"]],"condition":23},
@@ -78,11 +72,11 @@ export const pageData: PageData[] = [
     {"title":"sl.131","rows":[
       {"type":"sw","key":"mainColor","label":"sl.mainColor","help":"sl.mainColorNote"},
       {"type":"seg","key":"ringColor","condition":29,"label":"sl.132","help":"","options":[["one","sl.133"],["ai","sl.134"]]},
+      {"special":"swatch","condition":47},
       {"type":"sw","key":"hoverColor","label":"sl.hoverColor","help":"sl.hoverColorNote"},
-      {"special":"swatch"},
       {"type":"seg","key":"subMode","label":"sl.135","help":"sl.136","options":[["light","sl.137"],["dark","sl.138"],["same","sl.139"],["custom","sl.140"]],"condition":24},
-      {"type":"rng","key":"subAmt","label":"sl.141","help":"","options":[10,80,5,"%"],"condition":25},
-      {"type":"col","key":"subc","label":"sl.142","help":"","options":[["sub1","sl.143"],["sub2","sl.144"]],"condition":26}
+      {"type":"rng","key":"subAmt","label":"sl.141","help":"","options":[10,80,5,"%"],"condition":25,"slot":"sub"},
+      {"type":"col","key":"subc","label":"sl.142","help":"","options":[["sub1","sl.143"],["sub2","sl.144"]],"condition":26,"slot":"sub"}
     ]},
     {"title":"sl.145","rows":[
       {"type":"sw","key":"warn","label":"sl.146","help":"sl.147"},
@@ -93,21 +87,9 @@ export const pageData: PageData[] = [
   { "id":"open", "title":"slime.open", "desc":"set.desc.open", "sections":[
     {"title":"sl.003","rows":[
       {"type":"seg","key":"open","label":"sl.004","help":"","options":[["hover","sl.005"],["click","sl.006"],["mod","sl.007"],["card","hover.way.card"],["off","sl.008"]]},
-      {"type":"sel","key":"modKey","label":"sl.009","help":"sl.010","options":[["alt","sl.011"],["ctrl","sl.012"],["meta","sl.013"],["shift","sl.014"]],"condition":0},
-      {"type":"rng","key":"delay","label":"sl.015","help":"sl.016","options":[0,600,20,"ms"],"condition":1},
+      {"type":"rng","key":"delay","label":"sl.015","help":"sl.016","options":[0,600,20,"ms"],"condition":1,"slot":"wait"},
+      {"type":"sel","key":"modKey","label":"sl.009","help":"sl.010","options":[["alt","sl.011"],["ctrl","sl.012"],["meta","sl.013"],["shift","sl.014"]],"condition":0,"slot":"wait"},
       {"type":"sw","key":"glide","label":"sl.017","help":"sl.018","condition":2}
-    ]},
-    {"title":"","rows":[
-      {"special":"tapPs","condition":36}
-    ]},
-    {"title":"sl.tap","rows":[
-      {"type":"seg","key":"tapMark","label":"sl.tapMark","help":"sl.tapMarkNote","options":[["none","cap.none"],["arrow","sl.tapArrow"],["dots","sl.tapDots"]],"condition":37},
-      {"type":"seg","key":"tapForm","label":"sl.tapForm","help":"sl.tapFormNote","options":[["slime","sl.tapSlime"],["float","sl.tapFloat"]],"condition":36},
-      {"type":"rng","key":"tapSize","label":"sl.tapSize","help":"","options":[60,180,5,"%"],"condition":36},
-      {"type":"rng","key":"tapGap","label":"sl.floatGap","help":"","options":[2,24,1,"pt"],"condition":38},
-      {"type":"sw","key":"tapOwn","label":"sl.tapOwn","help":"sl.tapOwnNote","condition":36},
-      {"type":"col","key":"tapc","label":"sl.tapColor","help":"","options":[["tapColor","sl.tapColor"]],"condition":42},
-      {"type":"rng","key":"tapClear","label":"sl.tapClear","help":"","options":[0,60,1,"%"],"condition":42}
     ]},
     {"title":"sl.019","rows":[
       {"type":"sw","key":"hotOn","label":"sl.020","help":"sl.021"},
@@ -115,6 +97,20 @@ export const pageData: PageData[] = [
       {"type":"seg","key":"hotAt","label":"sl.026","help":"","options":[["fixed","sl.027"],["mouse","sl.028"],["near","sl.029"]],"condition":4},
       {"type":"sel","key":"hotPlace","label":"sl.027","help":"","options":[["t","cap.upShort"],["b","cap.downShort"],["l","cap.leftEnd"],["r","cap.rightEnd"],["tl","sl.030"],["tr","sl.031"],["bl","sl.032"],["br","sl.033"]],"condition":5},
       {"type":"rng","key":"hotPos","label":"sl.034","help":"sl.035","options":[5,95,1,"%"],"condition":6}
+    ]}
+  ]},
+  { "id":"tap", "title":"sl.tap", "desc":"set.desc.tap", "sections":[
+    {"title":"","rows":[
+      {"special":"tapPs","condition":36}
+    ]},
+    {"title":"","rows":[
+      {"type":"seg","key":"tapMark","label":"sl.tapMark","help":"sl.tapMarkNote","options":[["none","cap.none"],["arrow","sl.tapArrow"],["dots","sl.tapDots"]],"condition":37},
+      {"type":"seg","key":"tapForm","label":"sl.tapForm","help":"sl.tapFormNote","options":[["slime","sl.tapSlime"],["float","sl.tapFloat"]],"condition":36},
+      {"type":"rng","key":"tapSize","label":"sl.tapSize","help":"","options":[60,180,5,"%"],"condition":36},
+      {"type":"rng","key":"tapGap","label":"sl.floatGap","help":"","options":[2,24,1,"pt"],"condition":38},
+      {"type":"sw","key":"tapOwn","label":"sl.tapOwn","help":"sl.tapOwnNote","condition":36},
+      {"type":"col","key":"tapc","label":"sl.tapColor","help":"","options":[["tapColor","sl.tapColor"]],"condition":42},
+      {"type":"rng","key":"tapClear","label":"sl.tapClear","help":"","options":[0,60,1,"%"],"condition":42}
     ]}
   ]},
   { "id":"close", "title":"set.page.close", "desc":"set.desc.close", "sections":[
@@ -137,9 +133,9 @@ export const pageData: PageData[] = [
     ]},
     {"title":"sl.spot.box","rows":[
       {"type":"seg","key":"posMode","label":"sl.spot.open","help":"sl.spot.openNote","options":[["cursor","sl.spot.same"],["fixed","sl.spot.side"],["spot","sl.spot.apart"]]},
-      {"type":"rng","key":"pos","label":"sl.055","help":"sl.035","options":[5,95,1,"%"],"condition":8},
       {"type":"sel","key":"boxPlace","label":"sl.027","help":"","options":[["t","cap.upShort"],["b","cap.downShort"],["l","cap.leftEnd"],["r","cap.rightEnd"],["tl","sl.030"],["tr","sl.031"],["bl","sl.032"],["br","sl.033"]],"condition":44},
-      {"type":"rng","key":"boxPos","label":"sl.034","help":"sl.035","options":[0,100,1,"%"],"condition":45}
+      {"type":"rng","key":"pos","label":"sl.055","help":"sl.035","options":[5,95,1,"%"],"condition":8,"slot":"at"},
+      {"type":"rng","key":"boxPos","label":"sl.034","help":"sl.035","options":[0,100,1,"%"],"condition":45,"slot":"at"}
     ]},
     {"title":"sl.spot.corner","rows":[
       {"type":"rng","key":"corner","label":"sl.056","help":"sl.057","options":[80,400,10,"pt"],"condition":46},
@@ -155,9 +151,6 @@ export const pageData: PageData[] = [
     ]}
   ]},
   { "id":"bars", "title":"set.page.bars", "desc":"set.desc.bars", "sections":[
-    {"title":"","rows":[
-      {"special":"barsFloat","condition":35}
-    ]},
     {"title":"zone.menuBar","rows":[
       {"special":"menuPs","condition":34}
     ]},
@@ -166,9 +159,21 @@ export const pageData: PageData[] = [
     ]}
   ]}
 ];
-/** 선 옆 정보 창을 쓰는 동안에는 상자가 꺼져 있어 상자를 여는 설정이 쓰이지 않는다. */
+/** 지금 값으로 쓰이는 줄인가. 선 옆 정보 카드를 쓰는 동안에는 상자가 꺼져 있어 상자를 여는 설정이 쓰이지 않는다. */
 export const usable = (page: string, r: SettingRow, s: Record<string, any>, device: string) =>
-  (page !== 'open' || s.mode !== 'line' || r.key === 'open') && (r.condition === undefined || conditions[r.condition](s, device));
+  (!['open', 'tap'].includes(page) || s.mode !== 'line' || r.key === 'open') && (r.condition === undefined || conditions[r.condition](s, device));
+/** 이 기기에 아예 없는 줄(맥의 유리·핫코너, 노치). */
+export const absent = (r: SettingRow, device: string) =>
+  r.condition !== undefined && [...(device === 'win' ? [15, 17, 30, 31, 33] : []), ...(device === 'notch' ? [] : [9, 10])].includes(r.condition);
+/** 화면에 놓을 줄. 값을 바꿔도 줄 수와 자리가 그대로라 쓰이지 않는 줄은 off로만 알린다. 같은 slot끼리는 한 자리를 나눠 쓴다. */
+export function lay(page: string, rows: SettingRow[], s: Record<string, any>, device: string) {
+  const all = rows.filter(r => !absent(r, device)).map(row => ({ row, off: !usable(page, row, s, device) }));
+  return all.filter((o, i) => {
+    if (!o.row.slot) return true;
+    const same = all.filter(x => x.row.slot === o.row.slot);
+    return o === (same.find(x => !x.off) ?? same[0]);
+  });
+}
 export const conditions: ((s: Record<string, any>, device: string) => boolean)[] = [(s: Record<string, any>, device: string)=>s.open==='mod',
 (s: Record<string, any>, device: string)=>s.open==='hover',
 (s: Record<string, any>, device: string)=>s.open!=='off',
@@ -215,4 +220,5 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>)=>s.tapAt==='spot'&&s.tapPlace.length<2,
 (s: Record<string, any>)=>s.posMode==='spot',
 (s: Record<string, any>)=>s.posMode==='spot'&&s.boxPlace.length<2,
-(s: Record<string, any>)=>s.tapAt!=='spot'];
+(s: Record<string, any>)=>s.tapAt!=='spot',
+(s: Record<string, any>)=>s.mainColor&&s.ringColor==='one'];

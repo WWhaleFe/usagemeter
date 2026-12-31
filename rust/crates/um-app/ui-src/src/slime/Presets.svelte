@@ -64,21 +64,21 @@
   async function undo() { if (previous) { const saved = previous; previous = null; await set('slime',saved); } }
 </script>
 {#snippet undoButton()}
-  {#if previous}<div class="undo"><button class="btn" onclick={undo}>{t(labels['되돌리기'])}</button></div>{/if}
+  <button class="undo" class:top={!title} disabled={!previous} onclick={(e) => { e.preventDefault(); void undo(); }}>{t(labels['되돌리기'])}</button>
 {/snippet}
 {#if cfg}
-  {#if !title}<Live />{/if}
+  {#if !title}<Live />{@render undoButton()}{/if}
   {#if group === 'mine'}
-    {@render undoButton()}
     <MyColors {view} apply={(colors) => { remember(); void set('slime', lighten(colors)); }} />
   {:else}
-    <Section {title} fold={!!title} bare>
-      {@render undoButton()}
+    <Section {title} fold={!!title} action={title ? undoButton : undefined} bare>
       <Cards {items} dark={['ai','detail','ring','color'].includes(group)} onchange={choose} />
     </Section>
     {#if group === 'ai' || group === 'detail'}<Section title={t('sl.pick.title')}><ColorPick kind={group} /></Section>{/if}
   {/if}
 {/if}
 <style>
-  .undo { display: flex; justify-content: flex-end; margin-bottom: 12px; }
+  /* 접힌 묶음에서는 제목 줄 오른쪽, 따로 선 화면에서는 화면 제목 오른쪽. */
+  .undo { margin-left: auto; }
+  .undo.top { position: absolute; top: 28px; right: 28px; }
 </style>

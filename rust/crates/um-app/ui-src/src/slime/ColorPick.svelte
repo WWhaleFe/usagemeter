@@ -3,6 +3,7 @@
   import { onDestroy } from 'svelte';
   import { ui, set, t } from '../lib/api.svelte';
   import Row from '../components/Row.svelte';
+  import ColorPicker from '../components/ColorPicker.svelte';
   import { mergedColors } from './art';
   let { kind }: { kind: 'ai' | 'detail' } = $props();
   const cfg = $derived(ui.s!.slime!);
@@ -30,14 +31,12 @@
 <Row label={t(kind === 'ai' ? 'sl.pick.ai' : 'sl.pick.detail')} note={t(kind === 'ai' ? 'sl.pick.aiNote' : 'sl.pick.detailNote')}>
   <div class="picks">
     {#each rows as r (r.id)}
-      <label><input type="color" value={draft[r.id] ?? r.color} oninput={(e) => pick(r.id, e.currentTarget.value)} />{r.name}</label>
+      <span><ColorPicker value={draft[r.id] ?? r.color} label={r.name} onpick={(c) => pick(r.id, c)} />{r.name}</span>
     {/each}
-    {#if own}<button class="btn" onclick={() => { draft = {}; void set('slime', { aiColors: {} }); }}>{t('sl.pick.reset')}</button>{/if}
+    {#if kind === 'ai'}<button class="btn" disabled={!own} onclick={() => { draft = {}; void set('slime', { aiColors: {} }); }}>{t('sl.pick.reset')}</button>{/if}
   </div>
 </Row>
 <style>
   .picks { display: flex; align-items: center; justify-content: flex-end; gap: 8px 16px; flex-wrap: wrap; }
-  label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
-  input { width: 32px; height: 24px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: none; }
-  input:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+  span { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
 </style>

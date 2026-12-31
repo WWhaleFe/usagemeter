@@ -1,21 +1,23 @@
-import { ui } from '../lib/api.svelte';
-import { pageData, usable, type SettingRow } from '../slime/data';
+import { ui, set } from '../lib/api.svelte';
+import { absent, pageData, usable, type SettingRow } from '../slime/data';
 import { device } from '../slime/config.svelte';
 import type { Config } from '../slime/art';
 
-/** 카드로 고르거나 다른 화면에 있어 data.ts에 줄이 없는 설정. home은 제자리 화면이다. */
-const cards: (SettingRow & { home: string; on?: (s: Config) => boolean })[] = [
+/** 카드로 고르거나 다른 화면에 있어 data.ts에 줄이 없는 설정. home은 제자리 화면, here는 이 기기에 있는가, on은 지금 쓰이는가. */
+const cards: (SettingRow & { home: string; here?: () => boolean; on?: (s: Config) => boolean })[] = [
   { home: 'general', type: 'seg', key: 'barFillMode', label: 'set.fill', help: 'set.fillNote', options: [['remaining', 'sl.106'], ['used', 'sl.107']] },
   { home: 'shape', type: 'seg', key: 'boxForm', label: 'sl.shapePage', options: [['slime', 'sl.formSlime'], ['float', 'sl.formFloat']] },
   { home: 'look', type: 'seg', key: 'mat', label: 'slime.mat', options: [['solid', 'slime.matSolid'], ['bar', 'slime.matBar'], ['glass', 'slime.matGlass']] },
-  { home: 'bars', type: 'sel', key: 'menuWay', label: 'zone.menuBar', options: [['cover', 'sl.295'], ['behind', 'sl.300'], ['below', 'sl.302'], ['hide', 'sl.062']], on: s => s.boxForm !== 'float' && (device() !== 'win' || ui.s?.dockSide === 'top') },
-  { home: 'bars', type: 'sel', key: 'dockWay', label: 'sl.074', options: [['behind', 'sl.291'], ['above', 'sl.293'], ['cover', 'sl.295'], ['side', 'sl.061'], ['hide', 'sl.062']], on: s => s.boxForm !== 'float' && (device() !== 'win' || ui.s?.dockSide !== 'top') },
+  { home: 'bars', type: 'sel', key: 'menuWay', label: 'zone.menuBar', options: [['cover', 'sl.295'], ['behind', 'sl.300'], ['below', 'sl.302'], ['hide', 'sl.062']], here: () => device() !== 'win' || ui.s?.dockSide === 'top', on: s => s.boxForm !== 'float' },
+  { home: 'bars', type: 'sel', key: 'dockWay', label: 'sl.074', options: [['behind', 'sl.291'], ['above', 'sl.293'], ['cover', 'sl.295'], ['side', 'sl.061'], ['hide', 'sl.062']], here: () => device() !== 'win' || ui.s?.dockSide !== 'top', on: s => s.boxForm !== 'float' },
+  { home: 'tap', type: 'sel', key: 'tapShape', label: 'sl.tap', options: [['long', 'sl.tapLong'], ['round', 'sl.tapRound'], ['thin', 'sl.tapThin'], ['arrow', 'sl.tapArrow']], on: s => s.mode !== 'line' && s.open === 'click' },
   { home: 'detailColor', type: 'sel', key: 'detailColor', label: 'set.page.detailColor', options: [['ring', 'sl.dt.ring'], ['ai', 'sl.dt.ai'], ['shade', 'sl.dt.shade'], ['sub', 'sl.dt.sub'], ['item', 'sl.dt.clear']], on: s => s.mainColor },
   { home: 'layout', type: 'sw', key: 'vTurn', label: 'sl.vTurn', help: 'sl.vTurnNote' },
+  { home: 'menubar', type: 'seg', key: 'cardView', label: 'hover.view', help: 'card.help', options: [['glance', 'slime.glance'], ['simple', 'slime.simple'], ['detail', 'slime.detail'], ['text', 'card.text']] },
   ...['Left', 'Right'].map(side => ({ home: 'menubar', type: 'seg', key: 'tray' + side, label: 'tray.' + side.toLowerCase(), help: 'tray.doNote', options: ['menu', 'card', 'box'].map(v => [v, 'tray.do.' + v]) })),
 ];
 
-/** 화면마다 함께 보일 설정. 줄 이름이면 그 자리에서 바꾸고, '>'로 시작하면 그 화면으로 가는 단추만 둔다. */
+/** 화면마다 함께 보일 설정. 줄 이름이면 그 자리에서 바꾸고, '>'로 시작하면 그 화면으로 가는 단추만 둔다. 값에 따라 넣고 빼지 않는다. */
 const related: Record<string, string[]> = {
   general: ['>open', '>line'],
   notify: ['warn'],
@@ -30,47 +32,54 @@ const related: Record<string, string[]> = {
   ringColor: ['rings', 'detailColor', '>boxColor', '>aiColor'],
   boxColor: ['mainColor', 'ringColor', 'hoverColor', 'warn', '>aiColor'],
   detailColor: ['mainColor', 'openView', '>items'],
-  open: ['tapAt', 'posMode', 'closeDelay', 'trayLeft', 'trayRight', '>place'],
+  open: ['tapShape', 'tapAt', 'posMode', 'closeDelay', 'trayLeft', 'trayRight', '>lineCard'],
+  tap: ['open', 'tapAt'],
   close: ['open', 'header'],
-  place: ['open', 'tapOwn', 'glide', 'boxForm', 'vTurn', '>bars'],
+  place: ['open', 'tapShape', 'glide', 'boxForm', 'vTurn', '>bars'],
   bars: ['boxForm', 'floatGap', 'mat', '>place'],
   line: ['open', 'barFillMode', '>aiColor'],
-  menubar: ['openView', '>open', '>items'],
+  lineCard: ['open', 'cardView'],
+  menubar: ['openView', 'open', '>items'],
 };
 
-export interface Group { page: string; rows: SettingRow[] }
-function group(keys: string[], s: Config): Group[] {
-  const out: Group[] = [];
-  const add = (page: string, row?: SettingRow) => {
-    let g = out.find(g => g.page === page);
-    if (!g) out.push(g = { page, rows: [] });
-    if (row) g.rows.push(row);
-  };
-  for (const key of keys) {
-    if (key[0] === '>') { add(key.slice(1)); continue; }
+export interface Related { page: string; row?: SettingRow; off?: boolean }
+export function relatedTo(page: string, s: Config): Related[] {
+  return (related[page] ?? []).flatMap((key): Related[] => {
+    if (key[0] === '>') return [{ page: key.slice(1) }];
     const card = cards.find(c => c.key === key);
-    if (card) {
-      if (card.on?.(s) ?? true) add(card.home, { ...card, options: card.options?.filter(o => (o[0] !== 'glass' || ui.s?.glass) && (o[0] !== 'side' || device() !== 'win')) });
-      continue;
-    }
-    for (const p of pageData) for (const r of p.sections.flatMap(x => x.rows))
-      if (r.key === key && usable(p.id, r, s, device())) add(p.id, r);
-  }
-  return out;
+    if (card) return card.here?.() ?? true ? [{ page: card.home, off: !(card.on?.(s) ?? true), row: { ...card, options: card.options?.filter(o => (o[0] !== 'glass' || ui.s?.glass) && (o[0] !== 'side' || device() !== 'win')) } }] : [];
+    for (const p of pageData) for (const row of p.sections.flatMap(x => x.rows))
+      if (row.key === key) return absent(row, device()) ? [] : [{ page: p.id, row, off: !usable(p.id, row, s, device()) }];
+    return [];
+  });
 }
-// 선 옆 정보 창을 쓰는 동안에는 상자가 솟는 자리와 닫히는 시간이 쓰이지 않는다.
-export const relatedTo = (page: string, s: Config) => group(page === 'open' && s.mode === 'line' ? ['trayLeft', 'trayRight', '>line'] : related[page] ?? [], s);
 
-/** 다른 설정 때문에 이 화면의 값이 쓰이지 않거나 감춰지는 경우. keys를 바꾸면 풀린다. */
-const notices: { pages: string[]; on: (s: Config) => boolean; text: string; keys: string[] }[] = [
-  { pages: ['ringShape', 'ringColor'], on: s => !['both', 'all'].includes(s.rings), text: 'rel.oneRing', keys: ['rings'] },
-  { pages: ['boxColor', 'aiColor', 'detailColor'], on: s => !s.mainColor, text: 'rel.noMain', keys: ['mainColor'] },
-  { pages: ['boxColor', 'aiColor'], on: s => s.mainColor && s.ringColor === 'one', text: 'rel.oneColor', keys: ['ringColor'] },
-  { pages: ['aiColor'], on: s => s.mainColor && s.ringColor === 'ai' && Object.keys(ui.s?.slime?.aiColors ?? {}).length > 0, text: 'rel.ownColors', keys: ['>boxColor'] },
-  { pages: ['place'], on: s => s.mode !== 'line' && s.open === 'off', text: 'rel.noMouse', keys: ['open'] },
-  { pages: ['place'], on: s => s.boxForm === 'float', text: 'rel.float', keys: ['boxForm'] },
-  { pages: ['open'], on: s => s.mode !== 'line' && s.open === 'off' && !s.hotOn, text: 'rel.noWay', keys: ['trayLeft', 'trayRight'] },
-  { pages: ['open'], on: s => s.mode !== 'line' && s.open !== 'off' && s.glide && s.tapAt !== 'spot' && s.posMode === 'fixed', text: 'rel.fixed', keys: ['posMode'] },
-  { pages: ['menubar'], on: s => s.mode === 'line' && [s.trayLeft, s.trayRight].includes('box'), text: 'rel.trayLine', keys: ['open'] },
+/** 제목 아래 한 자리에 나오는 안내. 이 화면의 값이 쓰이지 않는 까닭과 푸는 방법 하나. 여러 개면 앞의 것만 보인다. */
+export interface Notice {
+  pages: string[]; on: (s: Config) => boolean; text: string;
+  /** 이 화면에 있는 그 줄로 데려간다. */ row?: string;
+  /** 다른 화면을 연다. */ page?: string;
+  /** 바로 바꾼다. */ fix?: { label: string; run: () => void };
+}
+const box = ['presets', 'layout', 'shape', 'look', 'ringShape', 'ringInfo', 'close', 'place', 'bars', 'boxColor', 'ringColor', 'detailColor', 'myColors'];
+const both = { label: 'sl.288', run: () => void set('slime', { mode: 'both' }) };
+const lineCard = () => ui.s?.slime?.mode === 'line' && ui.s.main.hoverInfoEnabled !== false;
+const notices: Notice[] = [
+  { pages: ['items'], on: () => !!ui.s?.providers.some(p => !p.itemsLive && p.items.length), text: 'subItems.lastKnown' },
+  { pages: ['open', 'tap'], on: lineCard, text: 'rel.lineCard', page: 'lineCard' },
+  { pages: [...box, 'tap'], on: s => s.mode === 'line', text: 'sl.287', fix: both },
+  { pages: ['lineCard'], on: () => !lineCard(), text: 'rel.noLineCard', fix: { label: 'rel.use', run: () => { void set('main', { hoverInfoEnabled: true }); void set('slime', { mode: 'line' }); } } },
+  { pages: ['line', 'lineLayout', 'linePart', 'lineCorner', 'lineNotch'], on: s => s.mode === 'box', text: 'line.off', fix: both },
+  { pages: ['tap'], on: s => s.open !== 'click', text: 'rel.noTap', row: 'sl.004' },
+  { pages: ['bars'], on: s => s.boxForm === 'float', text: 'sl.floatBars', row: 'sl.shapePage' },
+  { pages: ['ringShape', 'ringColor'], on: s => !['both', 'all'].includes(s.rings), text: 'rel.oneRing', row: 'sl.096' },
+  { pages: ['boxColor', 'aiColor', 'detailColor'], on: s => !s.mainColor, text: 'rel.noMain', row: 'sl.mainColor' },
+  { pages: ['boxColor', 'aiColor'], on: s => s.ringColor === 'one', text: 'rel.oneColor', row: 'sl.132' },
+  { pages: ['aiColor'], on: () => Object.keys(ui.s?.slime?.aiColors ?? {}).length > 0, text: 'rel.ownColors', page: 'boxColor' },
+  { pages: ['place'], on: s => s.open === 'off', text: 'rel.noMouse', row: 'sl.004' },
+  { pages: ['place'], on: s => s.boxForm === 'float', text: 'rel.float', row: 'sl.shapePage' },
+  { pages: ['open'], on: s => s.open === 'off' && !s.hotOn, text: 'rel.noWay', row: 'tray.left' },
+  { pages: ['open'], on: s => s.open !== 'off' && s.glide && s.tapAt !== 'spot' && s.posMode === 'fixed', text: 'rel.fixed', row: 'sl.spot.open' },
+  { pages: ['menubar'], on: s => s.mode === 'line' && [s.trayLeft, s.trayRight].includes('box'), text: 'rel.trayLine', row: 'sl.004' },
 ];
-export const noticesFor = (page: string, s: Config) => notices.filter(n => n.pages.includes(page) && n.on(s)).map(n => ({ text: n.text, keys: n.keys, groups: group(n.keys, s) }));
+export const noticeFor = (page: string, s: Config) => notices.find(n => n.pages.includes(page) && n.on(s));

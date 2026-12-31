@@ -24,8 +24,8 @@
   const text = (s: string) => t(labels[s]);
   // 사각형 꼭짓점은 위·아래 배치를 함께 써서 따로 고칠 것이 없다.
   const rect = $derived(ui.s?.slime?.cshape === 'rect' || ui.s?.slime?.boxForm === 'float');
-  const kinds = $derived((['h','v','c'] as const).filter(k => !(k === 'c' && rect) && !(k === 'v' && ui.s?.slime?.vTurn === false)));
-  $effect(() => { if (!kinds.some(k => k === kind)) chooseKind('h'); });
+  const without = (k: Kind) => k === 'c' && rect || k === 'v' && ui.s?.slime?.vTurn === false;
+  $effect(() => { if (without(kind)) chooseKind('h'); });
   const editing = $derived(ui.s?.slimeEdit);
   const grid = $derived(ui.s?.slimeLayouts?.[kind]);
   // 선만 쓰는 상태에서는 상자를 열 수 없어 고른 항목을 여기서만 기억한다.
@@ -138,18 +138,19 @@
 <svelte:window onkeydown={keydown} />
 {#if ui.s?.slime}
   <Live place={kind === 'h' ? 't' : kind === 'v' ? 'l' : 'tl'} />
+  <Section title={t('sl.162')} fold bare>
+    <Cards {items} dark onchange={(id) => act('slimeEdit', {cmd:'set', layouts:id === 'base' ? null : makeLayout(id as LayoutId,ui.s?.slimeAis || [])})} />
+  </Section>
   <Section title={t('sl.boardTitle')}>
     <Row label={text('어느 자리의 상자')} note={t(rect ? 'sl.placeNoteRect' : 'sl.placeNote')}>
-      <Segmented label={text('어느 자리의 상자')} value={kind} options={kinds.map(value => ({ value, label: value === 'h' && !ui.s!.slime!.vTurn ? t('sl.vAll') : text({ h: '위·아래', v: '왼쪽·오른쪽', c: '꼭짓점' }[value]) }))} onchange={chooseKind} />
+      <Segmented label={text('어느 자리의 상자')} value={kind} options={(['h', 'v', 'c'] as const).map(value => ({ value, disabled: without(value), label: value === 'h' && !ui.s!.slime!.vTurn ? t('sl.vAll') : text({ h: '위·아래', v: '왼쪽·오른쪽', c: '꼭짓점' }[value]) }))} onchange={chooseKind} />
     </Row>
     <Toggle label={t('sl.vTurn')} note={t('sl.vTurnNote')} checked={ui.s.slime.vTurn} onchange={(vTurn) => { local = null; void set('slime', { vTurn }); }} />
-    {#if kind === 'v'}
-      <Toggle label={t('sl.vSame')} note={t('sl.vSameNote')} checked={ui.s.slime.vSame} onchange={(vSame) => { local = null; void set('slime', { vSame }); }} />
-    {/if}
+    <Toggle disabled={kind !== 'v'} label={t('sl.vSame')} note={t('sl.vSameNote')} checked={ui.s.slime.vSame} onchange={(vSame) => { local = null; void set('slime', { vSame }); }} />
     {#if grid}
       <div class="stage">
         <Board {kind} {grid} {selected} name={shortName} onselect={select} onplace={place} onlines={(axis, d, start) => op(axis, { d, start })} onremove={(i) => op('remove', { i })} />
-        <p class="hint">{message || t(kind === 'c' ? 'sl.boardHintCorner' : 'sl.boardHint')}{#if !message && kind !== 'c'}<br />{t('sl.boxCellsNote')}{/if}</p>
+        <p class="hint">{message || t(kind === 'c' ? 'sl.boardHintCorner' : 'sl.boardHint')}<br />{message || kind === 'c' ? '\u00a0' : t('sl.boxCellsNote')}</p>
         <span class="sr" role="status">{message}</span>
       </div>
       <div class="row picked" data-label={t('sl.itemSize')}>
@@ -164,11 +165,9 @@
           </div>
         {/if}
       </div>
-      {#if item && isMulti(item.t)}
-        <Row label={t('sl.itemAi')}>
-          <Select label={t('sl.itemAi')} value={ui.s.slimeAis.includes(item.ai || '') ? item.ai! : ''} options={[{ value: '', label: tf('sl.itemAuto', accountName(ui.s.slimeMain)) }, ...ui.s.slimeAis.map(id => ({ value: id, label: accountName(id) }))]} onchange={(ai) => op('ai', { i: selected, ai })} />
-        </Row>
-      {/if}
+      <Row label={t('sl.itemAi')} disabled={!item || !isMulti(item.t)}>
+        <Select disabled={!item || !isMulti(item.t)} label={t('sl.itemAi')} value={ui.s.slimeAis.includes(item?.ai || '') ? item!.ai! : ''} options={[{ value: '', label: tf('sl.itemAuto', accountName(ui.s.slimeMain)) }, ...ui.s.slimeAis.map(id => ({ value: id, label: accountName(id) }))]} onchange={(ai) => op('ai', { i: selected, ai })} />
+      </Row>
       <div class="row" data-label={t('sl.include')}>
         <div class="l">{t('sl.include')}<small class="control-note">{t('sl.includeNote')}</small></div>
         <div class="chips">
@@ -190,7 +189,7 @@
       <div class="row foot">
         <button class="btn" onclick={() => op('base')}>{text('처음 배치로')}</button>
         <button class="btn" disabled={!editing?.undo} onclick={() => act('slimeEdit', { cmd: 'undo' })}>{text('되돌리기')}</button>
-        {#if editing}<button class="btn primary" onclick={() => { local = null; void act('slimeEdit', { cmd: 'done' }); }}>{text('완료')}</button>{/if}
+        <button class="btn primary" disabled={!editing} onclick={() => { local = null; void act('slimeEdit', { cmd: 'done' }); }}>{text('완료')}</button>
       </div>
     {/if}
   </Section>
@@ -202,15 +201,12 @@
       <Segmented label={t('sl.chartRange')} value={ui.s.slime.chartH} options={hours.map(value => ({ value, label: t('sl.chart' + value) }))} onchange={(chartH) => set('slime', { chartH })} />
     </Row>
   </Section>
-  <Section title={t('sl.162')} bare>
-    <Cards {items} dark onchange={(id) => act('slimeEdit', {cmd:'set', layouts:id === 'base' ? null : makeLayout(id as LayoutId,ui.s?.slimeAis || [])})} />
-  </Section>
 {/if}
 <style>
   .stage { padding: 4px 0 12px; }
   .hint { margin: 8px 0 0; font-size: 12px; line-height: 20px; color: var(--muted); text-align: center; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .picked { border-top: 1px solid var(--line); }
+  .picked { border-top: 1px solid var(--line); min-height: 60px; }
   .fixed { font-size: 12px; color: var(--muted); }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1 0 100%; padding-bottom: 4px; }
   .row.foot.foot { justify-content: flex-end; gap: 8px; border-top: 1px solid var(--line); }

@@ -1,13 +1,13 @@
 <script lang="ts">
   import { t } from '../lib/api.svelte';
-  let { items, value, onchange, dark = false, columns = 4 }: {
+  let { items, value, onchange, dark = false, disabled = false, columns = 4 }: {
     items: { value: string; name: string; desc: string; art: string; active?: boolean }[];
-    value?: string; onchange: (value: string) => void; dark?: boolean; columns?: number;
+    value?: string; onchange: (value: string) => void; dark?: boolean; disabled?: boolean; columns?: number;
   } = $props();
 </script>
-<div class="pg" class:dark style:--columns={columns}>
+<div class="pg" class:dark class:disabled title={disabled ? t('rel.off') : undefined} style:--columns={columns}>
   {#each items as item (item.value)}
-    <button class="pc" aria-pressed={item.active ?? value === item.value} onclick={() => onchange(item.value)} data-label={t(item.name)}>
+    <button class="pc" {disabled} aria-pressed={item.active ?? value === item.value} onclick={() => onchange(item.value)} data-label={t(item.name)}>
       <span class="art" aria-hidden="true">{@html item.art}</span>
       <b>{t(item.name)}</b><small>{t(item.desc)}</small>
     </button>

@@ -12,7 +12,7 @@ const extra: Record<string,string[]> = {
   place: ['sl.spot.btn','sl.spot.box','sl.scr.title','sl.scr.noCorner',labels['ㄱ자로 꺾기'],labels['사각형']],
   bars: [...choices.menu.map(x => x.name),...choices.dock.map(x => x.name)],
   shape: ['sl.formSlime','sl.formFloat'],
-  open: ['sl.tapLong','sl.tapRound','sl.tapThin','sl.tapArrow'],
+  tap: ['sl.tapLong','sl.tapRound','sl.tapThin','sl.tapArrow'],
   look: ['slime.matSolid','slime.matBar','slime.matGlass'],
   ringColor: [labels['메인 고리 색']]
 };
@@ -36,6 +36,7 @@ export const slimePages: Page[] = [
   view('ringShape', 'slime', 'ring', 'sl.quick.shape'),
   view('ringInfo', 'slime'),
   view('open', 'slime', 'form', 'sl.quick.way'),
+  view('tap', 'slime'),
   view('close', 'slime'),
   view('place', 'slime'),
   view('bars', 'slime'),
