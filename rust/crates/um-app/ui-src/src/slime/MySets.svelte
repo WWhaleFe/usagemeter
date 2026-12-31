@@ -16,6 +16,14 @@
   const saved = $derived<Saved[]>(color ? ui.s!.slime!.myColors.map(s => ({ name: s.name, values: s.colors })) : ui.s!.slime!.myPresets);
   let name = $state('');
   let removed = $state<Saved[] | null>(null);
+  let editing = $state<number | null>(null);
+  let newName = $state('');
+  function focus(input: HTMLInputElement) { input.select(); }
+  function rename(i: number) {
+    const n = newName.trim();
+    if (n && n !== saved[i].name) void store(saved.map((s, k) => k === i ? { ...s, name: n } : s));
+    editing = null;
+  }
   const now = () => JSON.parse(JSON.stringify(Object.fromEntries((color ? COLOR_KEYS : Object.keys(cfg).filter(k => !OWN_KEYS.includes(k))).map(k => [k, cfg[k]]))));
   const canonical = (v: any): string => JSON.stringify(v, (_, x) => x && typeof x === 'object' && !Array.isArray(x) ? Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b))) : x);
   const using = (values: Config) => Object.entries(color ? { mainColor: true, ...values } : values).every(([k, v]) => canonical(cfg[k]) === canonical(v));
@@ -26,6 +34,7 @@
     const auto = () => text('title') + ' ' + n;
     while (!name.trim() && saved.some(s => s.name === auto())) n++;
     removed = null;
+    editing = null;
     void store([...saved, { name: name.trim() || auto(), values: now() }]);
     name = '';
   }
@@ -38,20 +47,37 @@
     {#each saved as item, i}
       <div class="row settings-row" data-label={item.name}>
         <span class="art" class:scene={!color} aria-hidden="true">{@html art(item.values)}</span>
+        <div class="body" class:editing={editing === i}>
+        {#if editing === i}
+          <input type="text" maxlength="40" aria-label={t('sl.my.rename')} placeholder={item.name} use:focus bind:value={newName}
+            onkeydown={(e) => { if (e.key === 'Enter' && !e.isComposing) rename(i); if (e.key === 'Escape') { e.stopPropagation(); editing = null; } }} />
+          <div class="row-controls">
+            <button onclick={() => editing = null}>{t('acct.cancel')}</button>
+            <button class="primary" onclick={() => rename(i)}>{t('acct.save')}</button>
+          </div>
+        {:else}
         <b>{item.name}</b>
         <div class="row-controls">
           <button disabled={using(item.values)} onclick={() => apply(item.values)}>{t(using(item.values) ? 'sl.my.using' : 'sl.my.apply')}</button>
           <button disabled={using(item.values)} title={text('replaceNote')} onclick={() => store(saved.map((s, n) => n === i ? { ...s, values: now() } : s))}>{text('replace')}</button>
-          <button aria-label={t('set.delete') + ' ' + item.name} onclick={() => { removed = saved; void store(saved.filter((_, n) => n !== i)); }}>{t('set.delete')}</button>
+          <button aria-label={t('sl.my.rename') + ' ' + item.name} onclick={() => { newName = item.name; editing = i; }}>{t('sl.my.rename')}</button>
+          <button aria-label={t('set.delete') + ' ' + item.name} onclick={() => { removed = saved; editing = null; void store(saved.filter((_, n) => n !== i)); }}>{t('set.delete')}</button>
+        </div>
+        {/if}
         </div>
       </div>
     {:else}<p class="caption">{text('empty')}</p>{/each}
-    {#if removed}<Row label={text('removed')}><button onclick={() => { void store(removed!); removed = null; }}>{t('sl.my.undo')}</button></Row>{/if}
+    {#if removed}<Row label={text('removed')}><button onclick={() => { editing = null; void store(removed!); removed = null; }}>{t('sl.my.undo')}</button></Row>{/if}
 </Section>
 <style>
-  form input { flex: 1; }
-  b { flex: 1; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-  .art { display: flex; border-radius: 8px; background: #000; padding: 0 4px; }
+  input { flex: 1; min-width: 0; }
+  /* 이름을 위, 버튼을 아래에 둬 언어와 폭이 달라도 이름 자리가 줄지 않는다. 고칠 때도 높이가 같다. */
+  .body { flex: 1; min-width: 0; min-height: 60px; display: flex; flex-direction: column; justify-content: center; gap: 8px; }
+  .body.editing { flex-direction: row; align-items: center; }
+  .body .row-controls { margin: 0; justify-content: flex-start; flex-wrap: wrap; }
+  .body.editing .row-controls { flex: none; }
+  b { font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  .art { flex: none; display: flex; border-radius: 8px; background: #000; padding: 0 4px; }
   .art :global(svg) { width: 88px; height: 52px; }
   .scene { background: linear-gradient(#8fb4d6 0 46%, #64857c 46% 70%, #c5a43f 70%); }
 </style>

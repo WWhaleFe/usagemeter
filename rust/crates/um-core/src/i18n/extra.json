@@ -4279,6 +4279,11 @@
     "Name (added automatically if empty)",
     "名前(空欄なら自動で付けます)"
   ],
+  "sl.my.rename": [
+    "이름 바꾸기",
+    "Rename",
+    "名前を変更"
+  ],
   "sl.my.save": [
     "지금 색 저장",
     "Save current colors",
