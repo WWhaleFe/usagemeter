@@ -650,8 +650,9 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
         "slimePreview" => {
             let place = arg.get("place").cloned().and_then(|v| serde_json::from_value(v).ok());
             let fixed = arg.get("fixed").and_then(Value::as_bool).unwrap_or(false);
+            let tap = arg.get("tap").and_then(Value::as_bool).unwrap_or(false);
             let h = app.clone();
-            let _ = app.run_on_main_thread(move || crate::slime::preview(&h, place, fixed));
+            let _ = app.run_on_main_thread(move || crate::slime::preview(&h, place, fixed, tap));
         }
         "slimeEdit" => return crate::slime_edit::command(&app, arg),
         // 메뉴의 "테두리 숨기기"와 같은 값이다.

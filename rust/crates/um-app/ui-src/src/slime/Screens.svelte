@@ -19,11 +19,13 @@
   const picked = $derived(screens.some(d => config.screenIds.includes(d.id)));
   const used = (d: Screen) => config.screens === 'all' || (config.screens === 'pick' && picked ? config.screenIds.includes(d.id) : main(d));
   const off = (id: string): string[] => config.placeOff[id] || [];
-  const on = (d: Screen, p: string) => config.places.includes(p) && !off(d.id).includes(p);
+  const on = (d: Screen, p: string) => one ? p === config.tapPlace : config.places.includes(p) && !off(d.id).includes(p);
+  const one = $derived(config.tapAt === 'spot');
   const live = $derived(screens.filter(used).flatMap(d => places.filter(p => on(d, p) && !d.joined.includes(p as never)).map(p => d.id + p)));
   const last = (d: Screen, p: string) => live.length === 1 && live[0] === d.id + p;
 
   function toggle(d: Screen, p: string) {
+    if (one) return change({ tapPlace: p });
     if (last(d, p)) return;
     const next = { ...config.placeOff };
     if (on(d, p)) {
@@ -67,7 +69,7 @@
 {#snippet spots(d: Screen, name: string)}
   {#each places as p, i}
     {#if !d.joined.includes(p as never)}
-      <button class="spot {p}" class:corner={p.length > 1} disabled={!used(d)} title={many ? text(names[i]) : undefined} aria-label={name + text(names[i])} aria-pressed={on(d, p)} aria-disabled={last(d, p)} onclick={() => toggle(d, p)}>{many ? '' : text(names[i])}</button>
+      <button class="spot {p}" class:corner={p.length > 1} disabled={!used(d)} title={many ? text(names[i]) : undefined} aria-label={name + text(names[i])} aria-pressed={on(d, p)} aria-disabled={!one && last(d, p)} onclick={() => toggle(d, p)}>{many ? '' : text(names[i])}</button>
     {/if}
   {/each}
 {/snippet}
@@ -75,7 +77,7 @@
   <Row label={t('sl.scr.title')} help={t('sl.scr.help')}>
     <Segmented label={t('sl.scr.title')} options={['all','main','pick'].map(value => ({ value, label: t('sl.scr.' + value) }))} value={config.screens} onchange={setScreens} />
   </Row>
-  <p class="note">{t(config.screens === 'pick' ? 'sl.scr.pickNote' : 'sl.scr.note')}</p>
+  <p class="note">{t(one ? 'sl.spot.note' : config.screens === 'pick' ? 'sl.scr.pickNote' : 'sl.scr.note')}</p>
   <div class="desk" bind:clientWidth={width}>
     <div class="area" style="width:{box.w}px;height:{box.h}px">
       {#each screens as d, i (d.id)}
@@ -94,8 +96,10 @@
   <div class="map" role="group" aria-label={text('상자')} data-label={text('배치')}>{@render spots(screens[0], '')}</div>
 {/if}
 <div class="tools">
-  <button onclick={() => change({ places, placeOff: {} })}>{t('sl.scr.allOn')}</button>
-  <button onclick={noCorner} data-label={t('sl.scr.noCorner')}>{t('sl.scr.noCorner')}</button>
+  {#if !one}
+    <button onclick={() => change({ places, placeOff: {} })}>{t('sl.scr.allOn')}</button>
+    <button onclick={noCorner} data-label={t('sl.scr.noCorner')}>{t('sl.scr.noCorner')}</button>
+  {/if}
   {#if many}<button onclick={identify}>{t('display.identify')}</button>{/if}
 </div>
 <style>

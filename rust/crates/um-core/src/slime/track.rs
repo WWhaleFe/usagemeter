@@ -1,7 +1,7 @@
 //! 외부 시계(초)로 여닫는 마우스 상태 기계.
 use super::{
     Rect,
-    config::{CloseBy, HotAt, ModKey, Mode, Open, Place},
+    config::{CloseBy, HotAt, ModKey, Mode, Open, Place, TapAt},
     layout::{Ctx, Layout, TOUCH, Target, View, clamp, in_rect},
     motion::Phase,
 };
@@ -76,12 +76,21 @@ impl Tracker {
             o => o,
         }
     }
-    fn open_peek(&mut self) {
-        if let Some(t) = self.peek.take() {
+    fn open_peek(&mut self, ctx: &Ctx<'_>, now: f64) {
+        if let Some(p) = self.peek.take() {
+            let c = self.context(ctx);
+            let t = Some(c.landing(p)).filter(|t| c.solve(t, false).is_ok()).unwrap_or(p);
+            if t.key {
+                self.t_out = Some(Self::hold(ctx, now));
+            }
             self.hover = Some(t);
             self.cur_tg = Some(t);
             self.t_in = None;
         }
+    }
+    /// 마우스가 상자 밖에 있어도 보여 줄 시각.
+    fn hold(ctx: &Ctx<'_>, now: f64) -> f64 {
+        now + KEY_HOLD.max(ctx.cfg.close_delay as f64 / 1000.)
     }
     fn shut(&mut self) {
         self.t_out = None;
@@ -262,6 +271,9 @@ impl Tracker {
             if hover.key {
                 if self.interactive_at(x, y) {
                     self.t_out = None;
+                } else if z.is_some() && ctx.cfg.box_away() {
+                    // 떨어진 버튼에 마우스를 두고 있는 동안은 닫지 않고, 떠난 뒤 상자까지 갈 시간을 준다.
+                    self.t_out = Some(Self::hold(ctx, now));
                 } else {
                     self.wait_out(now, ctx.cfg.close_delay);
                 }
@@ -274,6 +286,7 @@ impl Tracker {
                         || in_rect(Self::reach(&c, l.b, l.p), x, y, 6.))
             });
             if ctx.cfg.glide
+                && ctx.cfg.tap_at == TapAt::Edge
                 && !(down && ctx.cfg.drag_off)
             {
                 let g = c.zone_at(x, y, false);
@@ -359,15 +372,15 @@ impl Tracker {
             .is_some_and(|(p, l)| *p == Phase::Open && l.p != Place::M)
             && self.interactive_at(x, y)
         {
-            self.hover = self.last.as_ref().and_then(|(_, l)| c.aim(l.p, false));
+            self.hover = self.last.as_ref().and_then(|(_, l)| c.aim(l.p, false)).map(|t| c.landing(t));
         }
     }
-    pub fn press(&mut self, ctx: &Ctx<'_>, x: f64, y: f64, _now: f64) -> bool {
+    pub fn press(&mut self, ctx: &Ctx<'_>, x: f64, y: f64, now: f64) -> bool {
         if self.blocked && ctx.cfg.menu_away || ctx.cfg.mode == Mode::Line {
             return false;
         }
         if self.peek.is_some() && self.how(ctx) == Open::Click {
-            self.open_peek();
+            self.open_peek(ctx, now);
             true
         } else if self.peek.is_some() {
             // 열리기 전에 눌렀으면 그 자리의 메뉴를 쓰려는 것이다.
@@ -430,30 +443,7 @@ impl Tracker {
                 slide: false,
                 key: false,
             }),
-            HotAt::Fixed => {
-                let p = ctx.cfg.hot_place;
-                let f = ctx.cfg.hot_pos / 100.;
-                Some(Target {
-                    p,
-                    x: if p.left() {
-                        0.
-                    } else if p.right() {
-                        ctx.env.w
-                    } else {
-                        ctx.env.w * f
-                    },
-                    y: if p.top() {
-                        0.
-                    } else if p.bottom() {
-                        ctx.env.h
-                    } else {
-                        ctx.env.h * f
-                    },
-                    free: true,
-                    slide: false,
-                    key: false,
-                })
-            }
+            HotAt::Fixed => Some(c.spot(ctx.cfg.hot_place, ctx.cfg.hot_pos)),
             HotAt::Near => {
                 let x = clamp(self.mouse.0, 1., ctx.env.w - 1.);
                 let y = clamp(self.mouse.1, 1., ctx.env.h - 1.);
@@ -468,7 +458,7 @@ impl Tracker {
                     }
                 }
                 // 이 화면의 자리를 모두 껐어도 단축키로는 열린다.
-                z.or_else(|| c.aim(ctx.cfg.hot_place, false))
+                z.or_else(|| c.button()).or_else(|| c.aim(ctx.cfg.hot_place, false))
             }
         };
         if let Some(t) = &mut z {
@@ -500,7 +490,7 @@ impl Tracker {
         self.cur_tg = Some(z);
         self.still.1 = now;
         self.t_out = (ctx.cfg.close_by != CloseBy::Press)
-            .then(|| now + KEY_HOLD.max(ctx.cfg.close_delay as f64 / 1000.));
+            .then(|| Self::hold(ctx, now));
         true
     }
     pub fn set_view(&mut self, ctx: &Ctx<'_>, view: View) -> bool {
@@ -525,7 +515,7 @@ impl Tracker {
             self.toast_until = None;
         }
         if self.t_in.is_some_and(|t| now >= t) {
-            self.open_peek();
+            self.open_peek(ctx, now);
             self.t_in = None;
         }
         if self.t_out.is_some_and(|t| now >= t) {

@@ -4,8 +4,8 @@ const glass = { mat: 'glass', tone: 'dark', clear: 60 };
 const kit = (s: Record<string, any>) => ({
   mode: 'box', open: 'hover', hotOn: true, hotAt: 'fixed', openView: 'glance', header: true,
   boxForm: 'slime', floatGap: 12, menuWay: 'cover', dockWay: 'behind', fitR: true, radius: 28, flare: 20, bounce: 55,
-  tapForm: 'slime', tapShape: 'long', tapMark: 'none', tapSize: 100, tapGap: 6,
-  mat: 'solid', tone: 'auto', clear: 0, blur: true, glow: 40, glowW: 9,
+  tapForm: 'slime', tapShape: 'long', tapMark: 'none', tapSize: 100, tapGap: 6, tapOwn: false,
+  mat: 'solid', tone: 'auto', clear: 0, blur: true, bgOn: false, glow: 40, glowW: 9,
   rings: 'both', main: 'fiveHour', mainPos: 'out', ov: 'sep', shape: 'full', th: 5, thSub: 60, cap: 'round', dir: 'cw', rtrack: true, pace: false, center: 'num', under: 'name', ringSize: 'm',
   mainColor: true, ringColor: 'ai', aiColors: {}, hoverColor: true, detailColor: 'ring', subMode: 'dark', subAmt: 45, warn: true, warnSub: true, w75: '#ffab2e', w90: '#ff5a4f',
   ...s

@@ -1,6 +1,6 @@
 <script lang="ts">
   import { tick, untrack, onDestroy } from 'svelte';
-  import { ui, t, tf } from '../lib/api.svelte';
+  import { ui, t, tf, act } from '../lib/api.svelte';
   import { groups, pagesForState, initialPage, LAST_PAGE, type Page } from './pages';
   import Icon from '../analytics/Icon.svelte';
   import InfoTip from '../components/InfoTip.svelte';
@@ -144,6 +144,7 @@
       </nav>
     {/if}
     <div class="sidebar-status">
+      <button class="nav top" onclick={() => act('openAnalytics')}><Icon name="chart.bar.xaxis" size={16} />{t('set.analytics')}</button>
       <span>UsageMeter {s.version}</span>
       {#if s.update.state === 'available'}
         <button onclick={() => { const about = pages.find(p => p.id === 'about'); if (about) go(about); }}>

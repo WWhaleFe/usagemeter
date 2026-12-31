@@ -7,7 +7,7 @@ use std::cell::RefCell;
 use std::collections::HashMap;
 
 use tauri::{AppHandle, Manager};
-use um_core::slime::config::{DockWay, Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, TapMark, TapShape, Tone};
+use um_core::slime::config::{DockWay, Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, TapAt, TapMark, TapShape, Tone, pale};
 use um_core::slime::edit::{self, Op};
 use um_core::slime::layout::{Ctx, Env, G, ItemKind, Layout, Target, View, cell_size};
 use um_core::slime::motion::{self, Motion, Phase, Spring};
@@ -66,8 +66,8 @@ struct Drag {
     drop: Option<(f64, f64, f64, f64, bool)>,
 }
 
-/// 설정 창이 보여 달라고 한 자리. `avoid`가 있으면 그 창(주 화면 왼쪽 위 원점)을 가장 덜 가리는 자리로 옮긴다.
-struct Preview { place: Place, avoid: Option<[f64; 4]> }
+/// 설정 창이 보여 달라고 한 자리. `tap`이면 상자 대신 여는 버튼을 보인다. `avoid`가 있으면 그 창(주 화면 왼쪽 위 원점)을 가장 덜 가리는 자리로 옮긴다.
+struct Preview { place: Place, avoid: Option<[f64; 4]>, tap: bool }
 
 struct Slime {
     app: AppHandle,
@@ -129,6 +129,8 @@ struct Slime {
     commit: Option<Press>,
     /// 설정이 바뀌어 용수철 목표를 다시 잡아야 한다.
     dirty: bool,
+    /// 상자와 따로 고른 버튼 색으로 칠한 상태.
+    tap_look: bool,
     /// 메뉴바 색 재질이 쓰는 배경 그림 띠와 그 출처(그림이 바뀌면 다시 읽는다).
     strip: Option<((String, bool, String), Option<Strip>)>,
 }
@@ -153,7 +155,7 @@ pub fn init(app: &AppHandle) {
             app: app.clone(), win, tracker: Tracker::default(), motion: Motion::default(), want_under: (false, false), under: (false, false), ticker: None, displays: display::displays(), display: None,
             env: Env::default(), cfg: SlimeConfig::default(), layouts: Layouts { h: none.clone(), v: none.clone(), c: none }, detail_rows: vec![],
             data: None, fill: Default::default(), revision: 0, shown: (Phase::Closed, None), painted: HashMap::new(), hover: None, hover_at: 0.0, tip: None,
-            scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, strip: None,
+            scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, tap_look: false, strip: None,
         })
     });
 }
@@ -192,8 +194,8 @@ pub fn refresh(st: &AppState) {
     });
 }
 
-/// 설정 창에서 바꾼 모습을 잠깐 보여 준다. None이면 가라앉는다. `fixed`면 설정 창을 가려도 그 자리에 띄운다.
-pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool) {
+/// 설정 창에서 바꾼 모습을 잠깐 보여 준다. None이면 가라앉는다. `fixed`면 설정 창을 가려도 그 자리에 띄우고, `tap`이면 여는 버튼을 보인다.
+pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool, tap: bool) {
     let avoid = app.get_webview_window("settings").filter(|_| !fixed).and_then(|w| {
         let (p, s) = (w.outer_position().ok()?, w.outer_size().ok()?);
         let k = if cfg!(windows) { 1.0 } else { w.scale_factor().ok()? };
@@ -203,7 +205,7 @@ pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool) {
     let st = crate::shared(app);
     let Ok(st) = st.lock() else { return };
     with(|s| {
-        s.preview = place.map(|place| Preview { place, avoid });
+        s.preview = place.map(|place| Preview { place, avoid, tap });
         if place.is_some() { s.held_at = now(); }
         if place.is_some() && s.ticker.is_none() { s.wake_preview(&st); }
     });
@@ -400,7 +402,7 @@ pub mod script {
                 std::thread::sleep(Duration::from_secs(2));
                 if k == "preview" {
                     let g = h.clone();
-                    let _ = h.run_on_main_thread(move || super::preview(&g, Some(super::Place::T), true));
+                    let _ = h.run_on_main_thread(move || super::preview(&g, Some(super::Place::T), true, false));
                     return;
                 }
                 let _ = crate::slime_edit::command(&h, serde_json::json!({ "cmd": "start", "kind": k }));
@@ -539,6 +541,11 @@ impl Slime {
 
     fn at_edge(&self, x: f64, y: f64) -> bool {
         self.screen_of(x, y).is_some_and(|(d, lx, ly)| {
+            // 한 곳에서만 열면 그 둘레에 닿았을 때만 깨어난다.
+            if self.cfg.tap_at == TapAt::Spot {
+                let env = env_of(d, &self.cfg, [false; 4]);
+                if (Ctx { env: &env, ..self.ctx() }).zone_at(lx, ly, false).is_none() { return false; }
+            }
             (lx < EDGE || ly < EDGE || d.width_pt - lx < EDGE || d.height_pt - ly < EDGE) && !shared_edge(&self.displays, d, lx, ly)
                 && self.off_at(d) != [true; 8]
         })
@@ -576,6 +583,7 @@ impl Slime {
         self.shown = (Phase::Closed, None);
         self.painted.clear();
         self.last_tick = 0.0;
+        self.tap_look = false;
         self.apply_look();
         let app = self.app.clone();
         self.ticker = Ticker::start(x, y, move |t| {
@@ -601,7 +609,7 @@ impl Slime {
 
     /// 미리보기 자리. 쓰지 않는 자리를 달라고 하면 쓰는 자리 중 첫 곳.
     fn preview_layout(&self) -> Option<Layout> {
-        if !self.cfg.box_on() || !self.held() { return None; }
+        if !self.cfg.box_on() || !self.held() || self.edit.is_none() && self.preview.as_ref().is_some_and(|p| p.tap) { return None; }
         let places = &self.cfg.places;
         let order: Vec<Place> = match self.edit {
             // 편집할 종류의 자리. 켜 둔 자리를 먼저 쓰고, 다 꺼져 있어도 편집은 된다.
@@ -615,9 +623,12 @@ impl Slime {
         let ctx = self.ctx();
         // 뜬 상자에서 고치면 그 자리에 그대로 둔다.
         if let Some(l) = self.edit.and(self.home.as_ref()).and_then(|t| ctx.solve(t, false).ok()) { return Some(l); }
+        // 열리는 자리를 하나로 정했으면 그 자리에 보인다.
+        if self.edit.is_none() && self.preview.as_ref().is_some_and(|p| p.avoid.is_some()) && (self.cfg.pos_mode == PosMode::Spot || self.cfg.tap_at == TapAt::Spot)
+            && let Ok(l) = ctx.solve(&ctx.landing(ctx.spot(Place::T, 50.0)), false) { return Some(l); }
         let mut spots = order.into_iter().filter_map(|p| {
             let mut t = ctx.aim(p, false)?;
-            t.free = self.cfg.pos_mode == PosMode::Cursor;
+            t.free = self.cfg.pos_mode != PosMode::Fixed;
             ctx.solve(&t, false).ok()
         });
         let avoid = self.preview.as_ref().filter(|_| self.edit.is_none()).and_then(|p| p.avoid).zip(self.display.as_ref());
@@ -629,6 +640,17 @@ impl Slime {
             side(r[0] * k, r[2] * k, w[0] - g[0], w[2] - g[0]) * side(r[1] * k, r[3] * k, w[1] - g[1], w[3] - g[1])
         }).sum::<f64>();
         spots.min_by(|a, b| hidden(a).total_cmp(&hidden(b)))
+    }
+
+    /// 여는 버튼 미리보기. 한 곳에서만 나오면 그 자리, 아니면 켜 둔 첫 자리.
+    fn preview_tap(&self) -> Option<(Target, Layout)> {
+        let place = self.preview.as_ref().filter(|p| p.tap && self.edit.is_none() && self.held())?.place;
+        if !self.cfg.box_on() || self.cfg.open == Open::Off { return None; }
+        let ctx = self.ctx();
+        let places = &self.cfg.places;
+        let order = std::iter::once(place).filter(|p| places.contains(p)).chain(places.iter().copied());
+        ctx.button().into_iter().chain(order.filter_map(|p| Some(Target { free: self.cfg.pos_mode != PosMode::Fixed, ..ctx.aim(p, false)? })))
+            .find_map(|t| Some((t, ctx.solve(&t, false).ok()?)))
     }
 
     /// 창 목록과 같은 좌표(주 화면 왼쪽 위 원점. 맥은 pt, Windows는 물리 픽셀).
@@ -686,9 +708,13 @@ impl Slime {
         let (tracker, ctx) = self.split();
         let (mut phase, mut layout) = tracker.want(&ctx);
         let on = cursor.is_some_and(|(x, y)| tracker.interactive_at(x, y) || (ctx.cfg.open == Open::Click && tracker.near_bump(&ctx, x, y)));
-        let peek = tracker.peek;
+        let mut peek = tracker.peek;
         if self.edit.is_none() { self.win.set_interactive(on); }
-        if phase == Phase::Closed && let Some(l) = self.preview_layout() {
+        if phase == Phase::Closed && let Some((t, l)) = self.preview_tap() {
+            self.tracker.last = Some((Phase::Closed, l.clone()));
+            self.win.set_interactive(false);
+            (phase, layout, peek) = (Phase::Peek, Some(l), Some(t));
+        } else if phase == Phase::Closed && let Some(l) = self.preview_layout() {
             // Closed로 적어 두면 클릭은 뒤로 흐르고, 가라앉을 때 쓸 모양은 남는다.
             self.tracker.last = Some((Phase::Closed, l.clone()));
             if self.edit.is_some() {
@@ -722,7 +748,8 @@ impl Slime {
             let menu = self.under_menu();
             self.shown = (phase, layout);
             // 메뉴 글자 뒤에 놓일 때와 아닐 때 색이 다를 수 있다. 가라앉는 동안에는 그대로 둔다.
-            if phase != Phase::Closed && menu != self.under_menu() { self.painted.clear(); self.apply_look(); }
+            let tap = phase == Phase::Peek && self.cfg.tap_rgb().is_some();
+            if phase != Phase::Closed && (menu != self.under_menu() || tap != self.tap_look) { self.tap_look = tap; self.painted.clear(); self.apply_look(); }
         }
         // 다른 변으로 넘어가는 동안에는 뒤에 있던 상자를 그대로 둔다. 바로 올리면 아직 Dock에 걸친 상자가 앞으로 튀어나온다.
         let hold = self.motion.turning();
@@ -747,6 +774,9 @@ impl Slime {
     }
 
     fn look(&self) -> Look {
+        // 직접 고른 바탕색에서는 그 색 위에서 읽히는 글자를 쓴다.
+        if self.tap_look && let Some(c) = self.cfg.tap_rgb() { return if pale(c) { Look::Light } else { Look::Solid }; }
+        if let Some(c) = self.cfg.box_rgb() { return if pale(c) { Look::Light } else { Look::Glass }; }
         let light = || self.strip.as_ref().and_then(|s| s.1.as_ref()).map_or(!self.dark, Strip::light);
         // 메뉴 글자색은 맥이 배경 그림에 맞춰 정하므로, 그 글자가 읽히는 쪽으로 상자 색을 맞춘다.
         if self.under_menu() {
@@ -767,19 +797,32 @@ impl Slime {
     }
 
     fn apply_look(&mut self) {
+        let soft = self.cfg.blur && !self.reduce.1;
+        let blur = |on: bool, dark| if on && soft { Backdrop::Blur { dark } } else { Backdrop::None };
+        if self.tap_look && let Some([r, g, b]) = self.cfg.tap_rgb() {
+            let back = blur(self.cfg.tap_clear > 0.0, !pale([r, g, b]));
+            return self.win.set_look([r, g, b, 1.0 - self.cfg.tap_clear / 100.0], back, false);
+        }
         if self.cfg.mat == Material::Bar || self.under_menu() { self.read_strip(); }
         let k = 1.0 - self.cfg.clear / 100.0;
         let look = self.look();
         // 맥 유리는 색을 옅게만 깔고 글자는 둘레 그림자로 읽히게 한다(`SlimeWindow::set_look`). 투명도가 끝(60)이면 어두운 유리는 덧칠이 없어 독과 같고, 밝은 유리는 검은 글자가 읽히게 흰색을 남긴다. 옛 맥의 흐림에는 더 짙게 깐다.
         let glass = glass_supported();
-        let pale = 1.0 - self.cfg.clear / 60.0;
-        let (dark, light) = if glass { (0.16 * pale, 0.3 + 0.12 * pale) } else { (0.4 * k, 0.5 * k) };
+        let pale_glass = 1.0 - self.cfg.clear / 60.0;
+        let (dark, light) = if glass { (0.16 * pale_glass, 0.3 + 0.12 * pale_glass) } else { (0.4 * k, 0.5 * k) };
+        let own = self.cfg.box_rgb();
         let (fill, back, rim) = match (self.cfg.mat, look) {
+            // 유리에 고른 색을 물들인다. 투명도 0%면 고른 색 그대로이고, 검은 글자를 쓰는 밝은 색은 끝까지 올려도 더 짙게 남긴다.
+            (Material::Glass, _) if !self.reduce.1 && let Some([r, g, b]) = own => {
+                let low = if look == Look::Light { 0.6 } else { 0.4 };
+                ([r, g, b, low + (1.0 - low) * pale_glass], Backdrop::Glass { dark: look != Look::Light }, !glass)
+            }
+            _ if let Some([r, g, b]) = own => ([r, g, b, k], blur(self.cfg.clear > 0.0, look != Look::Light), false),
             // 뒤의 실제 화면이 비치는 유리에 메뉴바의 평균색만 물들인다. Windows는 작업 표시줄에서 읽은 색 그대로 채운다.
             (Material::Bar, _) => {
                 let dark = look != Look::Light;
                 let [r, g, b] = self.strip.as_ref().and_then(|s| s.1.as_ref()).map_or([if dark { 0.1 } else { 0.95 }; 3], Strip::mean);
-                let a = if self.reduce.1 || cfg!(windows) { 1.0 } else if glass { 0.25 + 0.2 * pale } else { 0.6 * k };
+                let a = if self.reduce.1 || cfg!(windows) { 1.0 } else if glass { 0.25 + 0.2 * pale_glass } else { 0.6 * k };
                 ([r, g, b, a], if self.reduce.1 { Backdrop::None } else { Backdrop::Glass { dark } }, false)
             }
             (_, Look::Glass) => ([16.0 / 255.0, 18.0 / 255.0, 24.0 / 255.0, dark], Backdrop::Glass { dark: true }, !glass),
@@ -787,7 +830,7 @@ impl Slime {
             _ => {
                 let dark = look != Look::Light;
                 let c = if dark { 0.0 } else { 0.97 };
-                ([c, c, c, k], if self.cfg.clear > 0.0 && self.cfg.blur && !self.reduce.1 { Backdrop::Blur { dark } } else { Backdrop::None }, false)
+                ([c, c, c, k], blur(self.cfg.clear > 0.0, dark), false)
             }
         };
         self.win.set_look(fill, back, rim);
@@ -816,15 +859,20 @@ impl Slime {
         }
     }
 
+    /// 자료나 설정이 바뀌었으면 색을 다시 입히고 그림을 모두 새로 그리게 한다.
+    fn renew(&mut self) {
+        if self.painted.get("").is_some_and(|r| *r == self.revision.to_string()) { return; }
+        self.painted.clear();
+        self.painted.insert(String::new(), self.revision.to_string());
+        self.tap_look = self.shown.0 == Phase::Peek && self.cfg.tap_rgb().is_some();
+        self.apply_look();
+    }
+
     /// 모습이 바뀐 항목만 다시 그린다.
     fn paint_items(&mut self) {
         if self.motion.swapping() { return; }
         let (Some(l), Some(scale)) = (self.shown.1.clone(), self.display.as_ref().map(|d| d.scale)) else { return };
-        if self.painted.get("").is_none_or(|r| *r != self.revision.to_string()) {
-            self.painted.clear();
-            self.painted.insert(String::new(), self.revision.to_string());
-            self.apply_look();
-        }
+        self.renew();
         // 한 틀에 몰아 그리면 넘어가는 움직임이 끊긴다.
         let (start, spread) = (now(), self.motion.hidden() || self.motion.content_alpha(&l, true) <= 0.0);
         for i in &l.items {
@@ -898,6 +946,7 @@ impl Slime {
     }
 
     fn paint_tap(&mut self) {
+        self.renew();
         let (Some(art), Some((_, dir)), Some(scale)) = (self.tap_mark(), self.motion.tap_mark(), self.display.as_ref().map(|d| d.scale)) else { return };
         let sig = format!("{art:?}{dir:?}{}{:?}", self.cfg.tap_size, self.look());
         if self.painted.get(TAP) == Some(&sig) && self.win.has_item(TAP) { return; }

@@ -306,6 +306,15 @@ fn near_cursor(d: &DisplayInfo, cx: f64, cy: f64, w: f64, h: f64) -> (f64, f64) 
 
 /// 솟는 상자(`Slime::apply_look`)와 같은 글자 모습과 바탕색. Windows는 뒤를 흐리게 할 수 없어 거의 불투명하게 깐다.
 pub fn slime_back(st: &AppState) -> (um_render::slime::Look, [u8; 4]) {
+    use um_render::slime::Look;
+    let Some(c) = st.slime.box_rgb() else { return theme_back(st) };
+    let [r, g, b] = c.map(|v| (v * 255.0).round() as u8);
+    let k = if st.slime.mat == um_core::slime::config::Material::Glass { 0.8 } else { 1.0 };
+    (if um_core::slime::config::pale(c) { Look::Light } else { Look::Glass }, [r, g, b, (255.0 * k * (1.0 - st.slime.clear / 100.0)) as u8])
+}
+
+/// 고른 바탕색을 빼고 재질과 테마로만 정한 모습. 분석 창이 쓴다.
+pub fn theme_back(st: &AppState) -> (um_render::slime::Look, [u8; 4]) {
     use um_core::slime::config::{Material, Tone};
     use um_render::slime::Look;
     let cfg = &st.slime;

@@ -32,7 +32,7 @@ pub fn shade(c: Rgba, n: usize, dark: bool) -> Rgba {
 }
 
 /// 분석 창이 어두운가. 검은 상자는 늘 어둡고, 유리는 고른 밝기를 따른다.
-pub fn dark(st: &AppState) -> bool { crate::panels::slime_back(st).0 != Look::Light }
+pub fn dark(st: &AppState) -> bool { crate::panels::theme_back(st).0 != Look::Light }
 
 pub struct Colors<'a> { st: &'a AppState, cfg: &'a SlimeConfig, dark: bool }
 

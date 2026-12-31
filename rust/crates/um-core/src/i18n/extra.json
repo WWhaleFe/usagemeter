@@ -1955,14 +1955,14 @@
     "開くボタン"
   ],
   "sl.tapForm": [
-    "버튼 자리",
-    "Button position",
-    "ボタンの位置"
+    "버튼이 붙는 방법",
+    "Button attachment",
+    "ボタンのつけ方"
   ],
   "sl.tapFormNote": [
-    "어느 쪽이든 마우스가 닿은 화면 끝에 나오고, 화면 끝을 눌러도 열립니다. 상자 모양과는 따로 고릅니다",
-    "Either way it appears where the pointer meets the edge, and clicking the edge itself also opens the box. This is separate from the box shape",
-    "どちらもマウスが触れた画面端に出て、画面端を押しても開きます。ボックスの形とは別に選びます"
+    "어느 쪽이든 화면 끝을 눌러도 열립니다. 상자 모양과는 따로 고릅니다",
+    "Either way, clicking the edge itself also opens the box. This is separate from the box shape",
+    "どちらでも画面端を押すと開きます。ボックスの形とは別に選びます"
   ],
   "sl.tapSlime": [
     "화면 끝에 붙이기",
@@ -4580,9 +4580,9 @@
     "上がる場所"
   ],
   "set.desc.place": [
-    "어느 화면의 어느 가장자리와 꼭짓점에서 솟을지 고릅니다",
-    "Which screens, edges and corners it rises from",
-    "どの画面のどの端と角から上がるかを選びます"
+    "버튼과 상자가 어느 화면의 어디에 나올지 고릅니다",
+    "Where on which screen the button and the box appear",
+    "ボタンとボックスをどの画面のどこに出すかを選びます"
   ],
   "set.page.bars": [
     "메뉴바와 Dock",
@@ -5463,5 +5463,135 @@
     "끄면 꼭짓점 근처에서 옆 변의 상자가 대신 열립니다",
     "When off, the box of the next edge opens near the corner instead",
     "オフにすると、角の近くでは隣の辺のボックスが代わりに開きます"
+  ],
+  "sl.bgOn": [
+    "배경색 직접 고르기",
+    "Choose a background color",
+    "背景色を選ぶ"
+  ],
+  "sl.bgOnNote": [
+    "상자 바탕을 고른 색으로 칠합니다. 글자는 그 색에서 잘 읽히는 쪽(흰색이나 검은색)으로 저절로 바뀝니다",
+    "Fills the box with your color. Text switches to white or black, whichever is easier to read on it",
+    "ボックスの背景を選んだ色で塗ります。文字は読みやすい方(白か黒)に自動で変わります"
+  ],
+  "sl.bg": [
+    "배경색",
+    "Background color",
+    "背景色"
+  ],
+  "sl.tapOwn": [
+    "버튼 색 따로 고르기",
+    "Separate button color",
+    "ボタンの色を別に選ぶ"
+  ],
+  "sl.tapOwnNote": [
+    "끄면 버튼도 상자와 같은 색을 씁니다",
+    "When off, the button uses the box color",
+    "オフにするとボタンもボックスと同じ色になります"
+  ],
+  "sl.tapColor": [
+    "버튼 색",
+    "Button color",
+    "ボタンの色"
+  ],
+  "sl.tapClear": [
+    "버튼 투명도",
+    "Button transparency",
+    "ボタンの透明度"
+  ],
+  "sl.spot.btn": [
+    "버튼 자리",
+    "Button position",
+    "ボタンの位置"
+  ],
+  "sl.spot.where": [
+    "버튼이 나오는 자리",
+    "Where the button appears",
+    "ボタンが出る場所"
+  ],
+  "sl.spot.whereNote": [
+    "마우스를 대면 여는 버튼이 나오는 자리입니다. 버튼 없이 바로 열 때는 상자를 여는 자리입니다",
+    "Where the open button appears on hover. If the box opens without a button, this is where you hover to open it",
+    "マウスを当てると開くボタンが出る場所です。ボタンなしで開く場合は、ボックスを開く場所です"
+  ],
+  "sl.spot.edge": [
+    "켜 둔 자리 어디서나",
+    "Anywhere turned on",
+    "オンの場所すべて"
+  ],
+  "sl.spot.one": [
+    "정한 한 곳에서만",
+    "One fixed spot",
+    "決めた1か所だけ"
+  ],
+  "sl.spot.note": [
+    "버튼이 나올 변이나 꼭짓점 하나를 누릅니다. 화면끼리 이어진 곳에서는 나오지 않습니다",
+    "Click the one edge or corner where the button should appear. It never appears where screens meet",
+    "ボタンを出す辺か角を1つ押します。画面同士がつながる場所では出ません"
+  ],
+  "sl.spot.box": [
+    "상자 자리",
+    "Box position",
+    "ボックスの位置"
+  ],
+  "sl.spot.open": [
+    "상자가 열리는 자리",
+    "Where the box opens",
+    "ボックスが開く場所"
+  ],
+  "sl.spot.openNote": [
+    "버튼과 같게 하면 버튼이 나온 곳에서 솟습니다. 다른 자리로 정하면 버튼이 어디에 있든 늘 그 자리에서 열립니다",
+    "Same as button opens it where the button appears. A different spot always opens it there, wherever the button is",
+    "ボタンと同じにすると、ボタンが出た場所から上がります。別の場所にすると、ボタンがどこにあっても必ずそこで開きます"
+  ],
+  "sl.spot.same": [
+    "버튼과 같게",
+    "Same as button",
+    "ボタンと同じ"
+  ],
+  "sl.spot.side": [
+    "같은 변의 정한 위치",
+    "Fixed point on that edge",
+    "同じ辺の決めた位置"
+  ],
+  "sl.spot.apart": [
+    "버튼과 다르게",
+    "Different spot",
+    "ボタンと別の場所"
+  ],
+  "sl.spot.corner": [
+    "꼭짓점",
+    "Corners",
+    "角"
+  ],
+  "set.analytics": [
+    "사용량 분석 열기",
+    "Open usage analytics",
+    "使用量分析を開く"
+  ],
+  "sl.tapLongNote": [
+    "눈에 잘 띄는 막대",
+    "A bar that is easy to spot",
+    "目につきやすいバー"
+  ],
+  "sl.tapRoundNote": [
+    "짧고 둥근 단추",
+    "A short, round button",
+    "短くて丸いボタン"
+  ],
+  "sl.tapThinNote": [
+    "화면을 거의 가리지 않는 선",
+    "A line that hides very little",
+    "画面をほとんど隠さない線"
+  ],
+  "sl.tapArrowNote": [
+    "상자가 나올 쪽을 가리킵니다",
+    "Points to where the box opens",
+    "ボックスが出る方向を指します"
+  ],
+  "sl.matFlat": [
+    "단색",
+    "Solid color",
+    "単色"
   ]
 }

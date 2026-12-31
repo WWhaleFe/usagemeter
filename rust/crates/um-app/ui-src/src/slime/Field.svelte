@@ -34,7 +34,7 @@
   <Slider label={t(row.label!)} help={t(row.help || '')} value={value(row.key!) / (row.options![4] ?? 1)} min={row.options![0]} max={row.key === 'thSub' ? 100 : row.options![1]} step={row.options![2]} unit={t(row.options![3])} onchange={(v) => update(row.key!,v * (row.options![4] ?? 1),true)} />
 {:else if row.type === 'col'}
   <Row label={t(row.label!)} help={t(row.help || '')}>
-    <div class="colors">{#each row.options || [] as [key,label]}<label><input type="color" value={value(key)} aria-label={t(label)} oninput={(e) => update(key,e.currentTarget.value,true)} />{t(label)}</label>{/each}</div>
+    <div class="colors">{#each row.options || [] as [key,label]}<label><input type="color" value={value(key)} aria-label={t(label)} oninput={(e) => update(key,e.currentTarget.value,true)} />{row.options!.length > 1 ? t(label) : ''}</label>{/each}</div>
   </Row>
 {:else}
   <Row label={t(row.label!)} help={t(row.help || '')} note={row.key === 'hotkey' && ui.s?.hotkeyTaken ? t('sl.hotTaken') : undefined}>

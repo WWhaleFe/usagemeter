@@ -120,7 +120,9 @@ impl Motion {
         l: Option<&Layout>,
         peek: Option<&Target>,
     ) {
-        let was_shut = self.o.x < 0.02 && self.phase == Phase::Closed;
+        // 버튼과 떨어진 곳에 열리는 상자는 화면을 가로질러 날아가지 않고 제 자리에서 솟는다.
+        let apart = ctx.cfg.box_away() && matches!((self.phase, phase), (Phase::Peek, Phase::Open) | (Phase::Open, Phase::Peek));
+        let was_shut = self.o.x < 0.02 && self.phase == Phase::Closed || apart;
         if phase == Phase::Closed {
             if let Some(l) = &self.layout {
                 targets(&mut self.a, l.fa);

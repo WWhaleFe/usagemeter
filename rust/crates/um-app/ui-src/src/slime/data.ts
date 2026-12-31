@@ -28,6 +28,8 @@ export const pageData: PageData[] = [
       {"special":"matPs"}
     ]},
     {"title":"sl.077","rows":[
+      {"type":"sw","key":"bgOn","label":"sl.bgOn","help":"sl.bgOnNote","condition":40},
+      {"type":"col","key":"bgc","label":"sl.bg","help":"","options":[["bg","sl.bg"]],"condition":41},
       {"type":"seg","key":"tone","label":"sl.078","help":"","options":[["auto","sl.079"],["dark","sl.080"],["light","sl.081"]],"condition":15},
       {"type":"rng","key":"clear","label":"sl.082","help":"sl.083","options":[0,60,1,"%"],"condition":16},
       {"type":"sw","key":"blur","label":"sl.084","help":"sl.085","condition":17},
@@ -102,7 +104,10 @@ export const pageData: PageData[] = [
       {"type":"seg","key":"tapForm","label":"sl.tapForm","help":"sl.tapFormNote","options":[["slime","sl.tapSlime"],["float","sl.tapFloat"]],"condition":36},
       {"type":"seg","key":"tapMark","label":"sl.tapMark","help":"","options":[["none","cap.none"],["arrow","sl.tapArrow"],["dots","sl.tapDots"]],"condition":37},
       {"type":"rng","key":"tapSize","label":"sl.tapSize","help":"","options":[60,180,5,"%"],"condition":36},
-      {"type":"rng","key":"tapGap","label":"sl.floatGap","help":"","options":[2,24,1,"pt"],"condition":38}
+      {"type":"rng","key":"tapGap","label":"sl.floatGap","help":"","options":[2,24,1,"pt"],"condition":38},
+      {"type":"sw","key":"tapOwn","label":"sl.tapOwn","help":"sl.tapOwnNote","condition":36},
+      {"type":"col","key":"tapc","label":"sl.tapColor","help":"","options":[["tapColor","sl.tapColor"]],"condition":42},
+      {"type":"rng","key":"tapClear","label":"sl.tapClear","help":"","options":[0,60,1,"%"],"condition":42}
     ]},
     {"title":"sl.019","rows":[
       {"type":"sw","key":"hotOn","label":"sl.020","help":"sl.021"},
@@ -125,11 +130,19 @@ export const pageData: PageData[] = [
     ]}
   ]},
   { "id":"place", "title":"set.page.place", "desc":"set.desc.place", "sections":[
-    {"title":"","rows":[
+    {"title":"sl.spot.btn","rows":[
+      {"type":"seg","key":"tapAt","label":"sl.spot.where","help":"sl.spot.whereNote","options":[["edge","sl.spot.edge"],["spot","sl.spot.one"]]},
       {"special":"map"},
-      {"type":"seg","key":"posMode","label":"sl.034","help":"sl.052","options":[["cursor","sl.053"],["fixed","sl.054"]]},
+      {"type":"rng","key":"tapPos","label":"sl.034","help":"sl.035","options":[0,100,1,"%"],"condition":43}
+    ]},
+    {"title":"sl.spot.box","rows":[
+      {"type":"seg","key":"posMode","label":"sl.spot.open","help":"sl.spot.openNote","options":[["cursor","sl.spot.same"],["fixed","sl.spot.side"],["spot","sl.spot.apart"]]},
       {"type":"rng","key":"pos","label":"sl.055","help":"sl.035","options":[5,95,1,"%"],"condition":8},
-      {"type":"rng","key":"corner","label":"sl.056","help":"sl.057","options":[80,400,10,"pt"]},
+      {"type":"sel","key":"boxPlace","label":"sl.027","help":"","options":[["t","cap.upShort"],["b","cap.downShort"],["l","cap.leftEnd"],["r","cap.rightEnd"],["tl","sl.030"],["tr","sl.031"],["bl","sl.032"],["br","sl.033"]],"condition":44},
+      {"type":"rng","key":"boxPos","label":"sl.034","help":"sl.035","options":[0,100,1,"%"],"condition":45}
+    ]},
+    {"title":"sl.spot.corner","rows":[
+      {"type":"rng","key":"corner","label":"sl.056","help":"sl.057","options":[80,400,10,"pt"],"condition":46},
       {"type":"sw","key":"cornerQuiet","label":"sl.quiet","help":"sl.quietNote","condition":39},
       {"type":"sw","key":"hotAway","label":"sl.hotAway","help":"sl.hotAwayNote","condition":33}
     ]},
@@ -171,7 +184,7 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>,device: string)=>device==='island'&&s.isl==='swallow'&&s.mat!=='bar',
 (s: Record<string, any>,device: string)=>device==='island',
 (s: Record<string, any>,device: string)=>device==='island',
-(s: Record<string, any>,device: string)=>s.mat==='glass'&&device!=='win',
+(s: Record<string, any>,device: string)=>s.mat==='glass'&&!s.bgOn&&device!=='win',
 (s: Record<string, any>, device: string)=>s.mat!=='bar'||device!=='win',
 (s: Record<string, any>, device: string)=>s.mat==='solid'&&s.clear>0&&device!=='win',
 (s: Record<string, any>, device: string)=>!s.fitR,
@@ -195,4 +208,11 @@ export const conditions: ((s: Record<string, any>, device: string) => boolean)[]
 (s: Record<string, any>)=>s.open==='click',
 (s: Record<string, any>)=>s.open==='click'&&(s.tapShape==='long'||s.tapShape==='round'),
 (s: Record<string, any>)=>s.open==='click'&&s.tapForm==='float',
-(s: Record<string, any>)=>['tl','tr','bl','br'].some(p => !s.places.includes(p) || Object.values(s.placeOff as Record<string, string[]>).some(o => o.includes(p)))];
+(s: Record<string, any>)=>s.tapAt!=='spot'&&['tl','tr','bl','br'].some(p => !s.places.includes(p) || Object.values(s.placeOff as Record<string, string[]>).some(o => o.includes(p))),
+(s: Record<string, any>)=>s.mat!=='bar',
+(s: Record<string, any>)=>s.mat!=='bar'&&s.bgOn,
+(s: Record<string, any>)=>s.open==='click'&&s.tapOwn,
+(s: Record<string, any>)=>s.tapAt==='spot'&&s.tapPlace.length<2,
+(s: Record<string, any>)=>s.posMode==='spot',
+(s: Record<string, any>)=>s.posMode==='spot'&&s.boxPlace.length<2,
+(s: Record<string, any>)=>s.tapAt!=='spot'];

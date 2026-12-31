@@ -6,7 +6,7 @@
   import { aiArt, detailArt, type Config } from './art';
   let { view, apply }: { view: (colors: Config) => Config; apply: (colors: Config) => void } = $props();
   const MAX = 20;
-  const COLOR_KEYS = ['mainColor', 'ringColor', 'color', 'aiColors', 'subMode', 'subAmt', 'sub1', 'sub2', 'warn', 'warnSub', 'w75', 'w90', 'detailColor', 'itemColors'];
+  const COLOR_KEYS = ['mainColor', 'ringColor', 'color', 'aiColors', 'subMode', 'subAmt', 'sub1', 'sub2', 'warn', 'warnSub', 'w75', 'w90', 'detailColor', 'itemColors', 'bgOn', 'bg', 'tapOwn', 'tapColor'];
   const cfg = $derived(ui.s!.slime! as Config);
   const saved = $derived(ui.s!.slime!.myColors);
   let name = $state('');

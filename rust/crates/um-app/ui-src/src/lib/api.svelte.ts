@@ -78,7 +78,8 @@ export interface SlimeCfg {
   itemColors: string[];
   hoverColor: boolean;
   cardView: 'glance' | 'detail' | 'simple' | 'text';
-  tapForm: 'slime' | 'float'; tapShape: 'long' | 'round' | 'thin' | 'arrow'; tapMark: 'none' | 'arrow' | 'dots'; tapSize: number; tapGap: number;
+  tapForm: 'slime' | 'float'; tapShape: 'long' | 'round' | 'thin' | 'arrow'; tapMark: 'none' | 'arrow' | 'dots'; tapSize: number; tapGap: number; tapOwn: boolean; tapColor: string; tapClear: number;
+  tapAt: 'edge' | 'spot'; tapPlace: string; tapPos: number; boxPlace: string; boxPos: number; bgOn: boolean; bg: string;
   boxForm: 'slime' | 'float'; floatGap: number; openView: 'glance' | 'detail' | 'simple';
   hotAway: boolean;
   trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; vTurn: boolean; headBtn: 'icon' | 'text'; toolBtn: 'icon' | 'text'; trayHover: boolean;

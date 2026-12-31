@@ -53,7 +53,10 @@ choice!(/// 여는 방법.
     Open { Hover, Click, Mod, Off });
 choice!(/// 닫는 방법: 벗어나면, 눌러야.
     CloseBy { Leave, Press });
-choice!(PosMode { Cursor, Fixed });
+choice!(/// 상자가 열리는 자리: 버튼(마우스를 댄 곳)과 같게, 그 변의 정한 위치, 버튼과 다른 정한 자리.
+    PosMode { Cursor, Fixed, Spot });
+choice!(/// 마우스로 여는 자리(버튼이 나오는 자리): 켜 둔 변과 꼭짓점 어디서나, 정한 한 곳에서만.
+    TapAt { Edge, Spot });
 choice!(/// 마우스를 댔을 때 상자를 여는 화면: 모두, 주 화면만, 고른 화면만.
     Screens { All, Main, Pick });
 choice!(/// 메뉴바 아이콘을 누르면 할 일: 빠른 설정 메뉴, 글자 정보 카드, 솟는 상자.
@@ -165,7 +168,7 @@ pub enum CardView { Glance, Detail, Simple, Text }
 pub struct ColorSet { pub name: String, pub colors: Map<String, Value> }
 pub const MAX_COLOR_SETS: usize = 20;
 /// 색 한 벌에 담는 설정 이름(화면의 `COLOR_KEYS`와 같다).
-const COLOR_KEYS: [&str; 14] = ["mainColor", "ringColor", "color", "aiColors", "subMode", "subAmt", "sub1", "sub2", "warn", "warnSub", "w75", "w90", "detailColor", "itemColors"];
+const COLOR_KEYS: [&str; 18] = ["mainColor", "ringColor", "color", "aiColors", "subMode", "subAmt", "sub1", "sub2", "warn", "warnSub", "w75", "w90", "detailColor", "itemColors", "bgOn", "bg", "tapOwn", "tapColor"];
 
 /// 상자 설정 전부. 필드 이름은 시안 `settings.js`의 `DEF`와 같은 뜻이다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -180,6 +183,14 @@ pub struct SlimeConfig {
     pub tap_mark: TapMark,
     pub tap_size: f64,
     pub tap_gap: f64,
+    /// 버튼 색을 상자와 따로 고르기: 켬, "#rrggbb", 투명도(0~60).
+    pub tap_own: bool,
+    pub tap_color: String,
+    pub tap_clear: f64,
+    /// 마우스로 여는 자리. `TapAt::Spot`이면 `tap_place`의 `tap_pos`(0~100%) 한 곳에서만 열린다.
+    pub tap_at: TapAt,
+    pub tap_place: Place,
+    pub tap_pos: f64,
     pub close_by: CloseBy,
     pub mod_key: ModKey,
     /// 여는 데 머무는 시간, 닫히기까지 기다리는 시간(ms).
@@ -189,6 +200,9 @@ pub struct SlimeConfig {
     pub pos_mode: PosMode,
     /// 고정 위치(0~100%).
     pub pos: f64,
+    /// `PosMode::Spot`에서 상자가 열리는 자리와 위치(0~100%).
+    pub box_place: Place,
+    pub box_pos: f64,
     pub hot_on: bool,
     pub hotkey: Hotkey,
     pub hot_at: HotAt,
@@ -234,6 +248,9 @@ pub struct SlimeConfig {
     /// 투명도(0~60).
     pub clear: f64,
     pub blur: bool,
+    /// 상자 바탕색을 직접 고르기: 켬, "#rrggbb". 메뉴바와 같은 색 재질에서는 쓰지 않는다.
+    pub bg_on: bool,
+    pub bg: String,
     /// 유리 테두리의 빛 번짐: 세기(0~200%)와 너비(pt).
     pub glow: f64,
     pub glow_w: f64,
@@ -313,15 +330,16 @@ impl Default for SlimeConfig {
         let (tray_left, tray_right) = if cfg!(windows) { (TrayDo::Box, TrayDo::Menu) } else { (TrayDo::Menu, TrayDo::Box) };
         Self {
             mode: Mode::Box, places: Place::EDGES.to_vec(), open: Open::Hover,
-            tap_form: TapForm::Slime, tap_shape: TapShape::Long, tap_mark: TapMark::None, tap_size: 100.0, tap_gap: 6.0, close_by: CloseBy::Leave, mod_key: ModKey::Alt,
-            delay: 120, close_delay: 2000, glide: true, pos_mode: PosMode::Cursor, pos: 50.0,
+            tap_form: TapForm::Slime, tap_shape: TapShape::Long, tap_mark: TapMark::None, tap_size: 100.0, tap_gap: 6.0,
+            tap_own: false, tap_color: "#4a82e8".into(), tap_clear: 0.0, tap_at: TapAt::Edge, tap_place: Place::T, tap_pos: 50.0, close_by: CloseBy::Leave, mod_key: ModKey::Alt,
+            delay: 120, close_delay: 2000, glide: true, pos_mode: PosMode::Cursor, pos: 50.0, box_place: Place::R, box_pos: 50.0,
             hot_on: true, hotkey: Hotkey::Ctrl, hot_at: HotAt::Fixed, hot_place: Place::R, hot_pos: 50.0, esc_on: true, del_on: true,
             full: true, drag_off: true, menu_away: true,
             screens: Screens::All, screen_ids: vec![], place_off: BTreeMap::new(),
             corner: 220.0, corner_quiet: true, cshape: CornerShape::Bend, hot_away: true, notch: Avoid::Side, notch_gap: 8.0, dock_way: DockWay::Behind, menu_way: MenuWay::Cover,
             isl: IslandWay::Swallow, isl_edge: IslandEdge::Attach, isl_w: 128.0, isl_h: 22.0,
             box_form: BoxForm::Slime, float_gap: 12.0, open_view: CardView::Glance,
-            mat: Material::Solid, tone: Tone::Auto, clear: 0.0, blur: true, glow: 40.0, glow_w: 9.0, fit_r: true, radius: 28.0, flare: 20.0, bounce: 55.0, header: true,
+            mat: Material::Solid, tone: Tone::Auto, clear: 0.0, blur: true, bg_on: false, bg: "#1f2a44".into(), glow: 40.0, glow_w: 9.0, fit_r: true, radius: 28.0, flare: 20.0, bounce: 55.0, header: true,
             rings: Rings::Both, main: MainRing::FiveHour, main_pos: MainPos::Out, ov: Overlap::Sep, shape: RingShape::Full, ring_size: RingSize::M,
             th: 5.0, th_sub: 60.0, cap: Cap::Round, dir: Dir::Cw, rtrack: true, pace: false, center: Center::Num, under: Under::Name,
             ring_color: RingColor::Ai, ai_colors: BTreeMap::new(), detail_color: DetailColor::Ring, hover_color: true, card_view: CardView::Glance, main_color: true,
@@ -332,10 +350,29 @@ impl Default for SlimeConfig {
     }
 }
 
+/// "#rrggbb"를 0~1 값으로.
+fn rgb(s: &str) -> Option<[f64; 3]> {
+    let h = s.strip_prefix('#').filter(|h| h.len() == 6)?;
+    let n = u32::from_str_radix(h, 16).ok()?;
+    Some([n >> 16, n >> 8 & 255, n & 255].map(|v| v as f64 / 255.0))
+}
+
+/// 이 바탕 위에서는 검은 글자가 흰 글자보다 잘 읽히는가(WCAG 상대 휘도).
+pub fn pale(c: [f64; 3]) -> bool {
+    let [r, g, b] = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+    0.2126 * r + 0.7152 * g + 0.0722 * b > 0.19
+}
+
 impl SlimeConfig {
     /// 상자를 쓰는가 / 테두리 선을 쓰는가.
     pub fn box_on(&self) -> bool { self.mode != Mode::Line }
     pub fn floats(&self) -> bool { self.box_form == BoxForm::Float }
+    /// 마우스로 연 상자가 버튼에서 떨어진 곳에 열리는가.
+    pub fn box_away(&self) -> bool { self.pos_mode == PosMode::Spot || self.pos_mode == PosMode::Fixed && self.tap_at == TapAt::Spot }
+    /// 직접 고른 상자 바탕색.
+    pub fn box_rgb(&self) -> Option<[f64; 3]> { if self.bg_on && self.mat != Material::Bar { rgb(&self.bg) } else { None } }
+    /// 상자와 따로 고른 버튼 색.
+    pub fn tap_rgb(&self) -> Option<[f64; 3]> { if self.tap_own && self.open == Open::Click { rgb(&self.tap_color) } else { None } }
     /// 꼭짓점 상자가 위·아래 배치를 함께 쓰는가(사각형이거나 떨어진 상자).
     pub fn corner_as_h(&self) -> bool { self.floats() || self.cshape == CornerShape::Rect }
     /// 그 자리의 상자가 쓰는 배치.
@@ -357,7 +394,10 @@ impl SlimeConfig {
             Screens::Pick => main(),
         };
         let off = self.place_off.get(id);
-        Place::EDGES.map(|p| !used || !self.places.contains(&p) || off.is_some_and(|o| o.contains(&p)))
+        Place::EDGES.map(|p| !used || match self.tap_at {
+            TapAt::Edge => !self.places.contains(&p) || off.is_some_and(|o| o.contains(&p)),
+            TapAt::Spot => p != self.tap_place,
+        })
     }
     /// 화면 id가 바뀌었다(다른 단자에 꽂음).
     pub fn rename_screen(&mut self, old: &str, new: &str) {
@@ -373,6 +413,11 @@ impl SlimeConfig {
         if self.open_view == CardView::Text { self.open_view = CardView::Glance; }
         self.pos = self.pos.clamp(0.0, 100.0);
         self.hot_pos = self.hot_pos.clamp(0.0, 100.0);
+        self.tap_pos = self.tap_pos.clamp(0.0, 100.0);
+        self.box_pos = self.box_pos.clamp(0.0, 100.0);
+        self.tap_clear = self.tap_clear.clamp(0.0, 60.0);
+        // 마우스 옆은 단축키로만 여는 자리다.
+        for p in [&mut self.tap_place, &mut self.box_place] { if *p == Place::M { *p = Place::T; } }
         self.clear = self.clear.clamp(0.0, 60.0);
         self.glow = self.glow.clamp(0.0, 200.0);
         self.glow_w = self.glow_w.clamp(2.0, 30.0);
@@ -431,6 +476,27 @@ mod tests {
         c.rename_screen("b", "z");
         assert!(c.place_off.contains_key("z"));
         assert_eq!((on(&c, "a").len(), on(&c, "b").len()), (2, 0));
+    }
+
+    #[test]
+    fn 한_곳에서만_열면_그_자리만_남는다() {
+        let c = SlimeConfig { tap_at: TapAt::Spot, tap_place: Place::Br, places: vec![Place::T], ..Default::default() };
+        let on = |id| Place::EDGES.into_iter().zip(c.off_at(id, &[("a", true)])).filter(|x| !x.1).map(|x| x.0).collect::<Vec<_>>();
+        assert_eq!(on("a"), vec![Place::Br]);
+    }
+
+    #[test]
+    fn 고른_바탕색에_맞는_글자색을_쓴다() {
+        let mut c = SlimeConfig { bg_on: true, bg: "#ffd60a".into(), ..Default::default() };
+        assert!(pale(c.box_rgb().unwrap()));
+        c.bg = "#1f2a44".into();
+        assert!(!pale(c.box_rgb().unwrap()));
+        c.bg = "빨강".into();
+        assert_eq!(c.box_rgb(), None);
+        c = SlimeConfig { bg_on: true, mat: Material::Bar, tap_own: true, ..Default::default() };
+        assert_eq!((c.box_rgb(), c.tap_rgb()), (None, None));
+        c.open = Open::Click;
+        assert!(c.tap_rgb().is_some());
     }
 
     #[test]

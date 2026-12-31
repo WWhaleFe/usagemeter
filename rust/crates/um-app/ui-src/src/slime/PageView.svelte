@@ -22,7 +22,7 @@
 </script>
 {#if ui.s?.slime}
   <div class="slime-page">
-    <Live quiet={id === 'open'} place={['place', 'bars'].includes(id) ? preview.place : undefined} />
+    <Live quiet={id === 'open'} place={id === 'bars' || id === 'place' && s.config.tapAt !== 'spot' && s.config.posMode !== 'spot' ? preview.place : undefined} />
     {#if cards}<Presets group={cards} title={t(cardsTitle)} />{/if}
     {#each sections as section}
       {@const rows = section.rows.filter(visible)}

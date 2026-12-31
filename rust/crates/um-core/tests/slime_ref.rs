@@ -854,6 +854,79 @@ fn 끈_자리와_끈_꼭짓점에서는_열지_않는다() {
     assert_eq!(at(&cfg, off, w - 1.0, 1.0), Some(Place::T));
 }
 
+/// 버튼을 한 곳(아래 25%)에만 두고 상자 자리를 바꿔 가며 연다.
+#[test]
+fn 버튼과_상자의_자리를_따로_정한다() {
+    let layouts = Layouts::base(&["claude".to_string()]);
+    let env = screen();
+    let base = SlimeConfig { open: Open::Click, tap_at: TapAt::Spot, tap_place: Place::B, tap_pos: 25., places: vec![Place::T], ..Default::default() };
+    let (bx, by) = (env.w / 4., env.h - 1.);
+    for (pos_mode, place, away) in [(PosMode::Cursor, Place::B, false), (PosMode::Fixed, Place::B, true), (PosMode::Spot, Place::Tr, true)] {
+        let cfg = SlimeConfig { pos_mode, pos: 80., box_place: Place::Tr, ..base.clone() };
+        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2] };
+        // 정한 곳 둘레가 아니면 나오지 않는다.
+        for (x, y) in [(env.w / 2., by), (bx, 1.), (1., env.h / 2.), (bx, env.h - 40.)] {
+            assert!(c.zone_at(x, y, false).is_none(), "{pos_mode:?} {x},{y}");
+        }
+        let mut t = Tracker::default();
+        t.pointer(&c, bx + 20., by, false, Mods::default(), 0.);
+        let (phase, l) = t.want(&c);
+        assert_eq!((phase, l.unwrap().p), (Phase::Peek, Place::B));
+        // 마우스가 조금 움직여도 버튼은 제자리다.
+        assert_eq!(t.peek.unwrap().x, bx);
+        assert!(t.press(&c, bx, by, 1.));
+        let (phase, l) = t.want(&c);
+        let l = l.unwrap();
+        assert_eq!((phase, l.p), (Phase::Open, place), "{pos_mode:?}");
+        if pos_mode == PosMode::Fixed { assert!(l.a[0] > bx, "정한 위치에서 열린다"); }
+        // 버튼에 마우스를 두고 있는 동안은 닫히지 않고, 떠나면 상자까지 갈 시간을 준 뒤 닫힌다.
+        for i in 1..=6 {
+            let now = 1. + i as f64;
+            t.pointer(&c, bx + f64::from(i % 2) * 4., by, false, Mods::default(), now);
+            t.tick(&c, now);
+            assert_eq!(t.want(&c).0, Phase::Open, "{pos_mode:?} {now}");
+        }
+        let far = (env.w / 2., env.h / 2.);
+        t.pointer(&c, far.0, far.1, false, Mods::default(), 7.5);
+        t.tick(&c, 7.6);
+        assert_eq!(t.want(&c).0, Phase::Open);
+        t.tick(&c, 12.);
+        assert_eq!(t.want(&c).0, Phase::Closed, "{pos_mode:?} {away}");
+    }
+}
+
+#[test]
+fn 어느_자리에_정해도_버튼을_눌러_연다() {
+    let layouts = Layouts::base(&["claude".to_string(), "codex".to_string()]);
+    for notch in [None, Some((200., 32.))] {
+        let env = Env { notch, ..screen() };
+        for tap_place in Place::EDGES {
+            for tap_pos in [0., 5., 50., 95., 100.] {
+                for (open, tap_shape) in [(Open::Hover, TapShape::Long), (Open::Click, TapShape::Long), (Open::Click, TapShape::Round), (Open::Click, TapShape::Thin), (Open::Click, TapShape::Arrow)] {
+                    for box_place in [Place::T, Place::L, Place::Br] {
+                        let cfg = SlimeConfig { open, tap_shape, tap_at: TapAt::Spot, tap_place, tap_pos, pos_mode: PosMode::Spot, box_place, box_pos: tap_pos, ..Default::default() };
+                        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2, 2] };
+                        let what = format!("{notch:?} {tap_place:?} {tap_pos} {open:?} {tap_shape:?} {box_place:?}");
+                        let b = c.button().unwrap();
+                        let (x, y) = (b.x.clamp(1., env.w - 1.), b.y.clamp(1., env.h - 1.));
+                        let mut t = Tracker::default();
+                        t.pointer(&c, x, y, false, Mods::default(), 0.);
+                        let (phase, l) = t.want(&c);
+                        assert_eq!(phase, Phase::Peek, "{what}");
+                        let tap = c.tap(&l.unwrap(), b.x, b.y);
+                        let near = |r: [f64; 4]| (r[0] - x).max(x - r[2]).max(0.).hypot((r[1] - y).max(y - r[3]).max(0.));
+                        assert!(near(tap.a).min(near(tap.b)) < 90., "{what} {:?}", tap.a);
+                        if open == Open::Click { assert!(t.press(&c, x, y, 0.1), "{what}"); }
+                        t.tick(&c, 1.);
+                        let (phase, l) = t.want(&c);
+                        assert_eq!((phase, l.unwrap().p), (Phase::Open, box_place), "{what}");
+                    }
+                }
+            }
+        }
+    }
+}
+
 #[test]
 fn 핫코너가_있는_꼭짓점에서는_열지_않는다() {
     let cfg = SlimeConfig::default();

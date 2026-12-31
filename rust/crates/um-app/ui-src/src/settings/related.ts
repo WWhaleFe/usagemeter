@@ -30,9 +30,9 @@ const related: Record<string, string[]> = {
   ringColor: ['rings', 'detailColor', '>boxColor', '>aiColor'],
   boxColor: ['mainColor', 'ringColor', 'hoverColor', 'warn', '>aiColor'],
   detailColor: ['mainColor', 'openView', '>items'],
-  open: ['posMode', 'closeDelay', 'trayLeft', 'trayRight', '>place'],
+  open: ['tapAt', 'posMode', 'closeDelay', 'trayLeft', 'trayRight', '>place'],
   close: ['open', 'header'],
-  place: ['open', 'glide', 'boxForm', 'vTurn', '>bars'],
+  place: ['open', 'tapOwn', 'glide', 'boxForm', 'vTurn', '>bars'],
   bars: ['boxForm', 'floatGap', 'mat', '>place'],
   line: ['open', 'barFillMode', '>aiColor'],
   menubar: ['openView', '>open', '>items'],
@@ -70,7 +70,7 @@ const notices: { pages: string[]; on: (s: Config) => boolean; text: string; keys
   { pages: ['place'], on: s => s.mode !== 'line' && s.open === 'off', text: 'rel.noMouse', keys: ['open'] },
   { pages: ['place'], on: s => s.boxForm === 'float', text: 'rel.float', keys: ['boxForm'] },
   { pages: ['open'], on: s => s.mode !== 'line' && s.open === 'off' && !s.hotOn, text: 'rel.noWay', keys: ['trayLeft', 'trayRight'] },
-  { pages: ['open'], on: s => s.mode !== 'line' && s.open !== 'off' && s.glide && s.posMode === 'fixed', text: 'rel.fixed', keys: ['posMode'] },
+  { pages: ['open'], on: s => s.mode !== 'line' && s.open !== 'off' && s.glide && s.tapAt !== 'spot' && s.posMode === 'fixed', text: 'rel.fixed', keys: ['posMode'] },
   { pages: ['menubar'], on: s => s.mode === 'line' && [s.trayLeft, s.trayRight].includes('box'), text: 'rel.trayLine', keys: ['open'] },
 ];
 export const noticesFor = (page: string, s: Config) => notices.filter(n => n.pages.includes(page) && n.on(s)).map(n => ({ text: n.text, keys: n.keys, groups: group(n.keys, s) }));

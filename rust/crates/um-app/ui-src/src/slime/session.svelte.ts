@@ -2,12 +2,13 @@ import { act } from '../lib/api.svelte';
 export const preview = $state({ place: 't' });
 let users = 0;
 let closeTimer: ReturnType<typeof setTimeout> | undefined;
-let lastPlace: string | null = null;
+let open = false;
 let queue = Promise.resolve();
-function send(place: string | null, fixed = false) {
-  if (lastPlace === place) return;
-  lastPlace = place;
-  queue = queue.catch(() => {}).then(async () => { await act('slimePreview', place ? { place, fixed } : {}); }).catch(() => { lastPlace = null; });
+// 바꿀 때마다 앱에 알려 보여 줄 시간을 늘린다. 앱이 먼저 닫은 뒤에도 다시 뜬다.
+function send(place: string | null, fixed = false, tap = false) {
+  if (!place && !open) return;
+  open = !!place;
+  queue = queue.then(async () => { await act('slimePreview', place ? { place, fixed, tap } : {}); }).catch(() => {});
 }
 export function holdPreview() {
   users++;
@@ -19,9 +20,9 @@ export function holdPreview() {
   };
 }
 let flashTimer: ReturnType<typeof setTimeout> | undefined;
-/** 바꾼 모습을 잠깐만 보여 주고 가라앉힌다. fixed가 아니면 설정 창을 덜 가리는 자리에 띄운다. */
-export function flashPreview(place: string, fixed: boolean) {
-  send(place, fixed);
+/** 바꾼 모습을 잠깐만 보여 주고 가라앉힌다. fixed가 아니면 설정 창을 덜 가리는 자리에 띄운다. tap이면 상자 대신 여는 버튼을 보인다. */
+export function flashPreview(place: string, fixed: boolean, tap: boolean) {
+  send(place, fixed, tap);
   clearTimeout(flashTimer);
   flashTimer = setTimeout(() => send(null), 5000);
 }

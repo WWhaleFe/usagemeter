@@ -1,7 +1,7 @@
 //! 자리 계산(시안의 `solve`·`corner`·`tile`·`block`·`floating`).
 
 use super::Rect;
-use super::config::{BtnLook, CardView, Kind, Place, Widget};
+use super::config::{BtnLook, CardView, Kind, Place, TapAt, Widget};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum View {
@@ -1221,6 +1221,43 @@ impl Ctx<'_> {
         }
         None
     }
+    /// 변의 `pos`(0~100%) 자리나 꼭짓점. 막힌 곳에서는 비켜 간다.
+    pub fn spot(&self, p: Place, pos: f64) -> Target {
+        let f = pos / 100.;
+        Target {
+            p,
+            x: if p.left() { 0. } else if p.right() { self.env.w } else { self.env.w * f },
+            y: if p.top() { 0. } else if p.bottom() { self.env.h } else { self.env.h * f },
+            free: true,
+            slide: true,
+            key: false,
+        }
+    }
+    /// 버튼이 한 곳에서만 나올 때 그 자리.
+    pub fn button(&self) -> Option<Target> {
+        if self.cfg.tap_at != TapAt::Spot { return None; }
+        let mut t = self.spot(self.cfg.tap_place, self.cfg.tap_pos);
+        if t.p == Place::T { t.x = self.off_notch(t.x, self.tap_half()); }
+        Some(t)
+    }
+    /// 버튼에서 연 상자가 놓일 자리. 버튼과 떨어진 곳이면 마우스가 상자 밖에 있으므로 단축키로 연 상자처럼 다룬다.
+    pub fn landing(&self, t: Target) -> Target {
+        let away = self.cfg.box_away();
+        if self.cfg.pos_mode == PosMode::Spot {
+            return Target { key: away, ..self.spot(self.cfg.box_place, self.cfg.box_pos) };
+        }
+        self.button().map_or(t, |b| Target { free: self.cfg.pos_mode != PosMode::Fixed, key: away, ..b })
+    }
+    fn tap_half(&self) -> f64 {
+        if self.cfg.open != Open::Click { return 42.; }
+        (if self.cfg.tap_shape == TapShape::Thin { 72. } else { 42. }) * self.cfg.tap_size / 100.
+    }
+    /// 노치 뒤에 숨지 않게 가까운 옆으로 비킨다.
+    fn off_notch(&self, c: f64, half: f64) -> f64 {
+        let Some((nw, _)) = self.env.notch else { return c };
+        let (mid, far) = (self.env.w / 2., nw / 2. + half + 8.);
+        if (c - mid).abs() >= far { c } else if c < mid { mid - far } else { mid + far }
+    }
     /// 화면 끝에 보일 버튼. 눌러서 열 때는 상자 모양이나 Dock과 상관없이 마우스가 닿은 화면 끝에 둔다.
     pub fn tap(&self, l: &Layout, tx: f64, ty: f64) -> Tap {
         let dir = |p: Place| {
@@ -1285,11 +1322,7 @@ impl Ctx<'_> {
             let m = half + if free { cfg.tap_gap } else { 0. };
             c = clamp(c, lo + m, hi - m);
         }
-        // 노치 뒤에 숨지 않게 가까운 옆으로 비킨다.
-        if side == Place::T && let Some((nw, _)) = self.env.notch {
-            let (mid, far) = (self.env.w / 2., nw / 2. + half + 8.);
-            if (c - mid).abs() < far { c = if c < mid { mid - far } else { mid + far }; }
-        }
+        if side == Place::T { c = self.off_notch(c, half); }
         // 변에서 안쪽으로 `u`부터 `v`까지.
         let band = |u: f64, v: f64| match side {
             Place::T => [c - half, work[1] + u, c + half, work[1] + v],
@@ -1377,6 +1410,14 @@ impl Ctx<'_> {
     pub fn zone_at(&self, x: f64, y: f64, down: bool) -> Option<Target> {
         if down && self.cfg.drag_off {
             return None;
+        }
+        if let Some(t) = self.button() {
+            let (dx, dy) = ((x - t.x).abs(), (y - t.y).abs());
+            let hot = [Place::Tl, Place::Tr, Place::Bl, Place::Br].iter().position(|p| *p == t.p).is_some_and(|i| self.env.hot[i]);
+            // 버튼이 놓인 변에 닿았고 버튼 둘레 안인가. 꼭짓점은 두 변 모두에서 받는다.
+            let touch = t.p.kind() != Kind::V && dy < TOUCH || t.p.kind() != Kind::H && dx < TOUCH;
+            let near = dx.max(dy) < self.tap_half() + if t.p.is_corner() { 48. } else { 18. };
+            return (touch && near && !hot && !self.env.off[t.p as usize]).then_some(t);
         }
         // 메뉴바에서 띄우지 않기: 위쪽 끝은 닿지 않은 것으로 보고, 옆 끝에서도 위 꼭짓점으로 가지 않는다.
         let bar = self.cfg.menu_way == MenuWay::Hide && self.env.menu_h > 0.;
