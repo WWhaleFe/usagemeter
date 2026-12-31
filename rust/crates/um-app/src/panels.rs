@@ -201,11 +201,17 @@ pub fn theme_back(st: &AppState) -> (um_render::slime::Look, [u8; 4]) {
     (look, [r, g, b, (f64::from(a) * (1.0 - cfg.clear / 100.0)) as u8])
 }
 
+/// 메뉴와 메뉴바 정보 카드에 글자로 보일 항목(`LINE_INFO` 차례).
+pub fn menu_info(s: &um_core::settings::Settings) -> [bool; 7] {
+    [s.menu_show_5h, s.menu_show_weekly, s.menu_show_opus, s.menu_show_countdown, s.menu_show_reset, s.menu_show_pace, s.menu_show_updated]
+}
+
 /// 정보 카드 한 장. 솟는 상자와 같은 자료, 바탕, 글자로 그린다. `border`면 선에서 숨긴 AI를 글자로 볼 때 뺀다. `bare`면 바탕을 깔지 않는다(메뉴 안).
 fn info_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: &[(String, Option<String>)], border: bool, bare: bool) -> panel::Rendered {
     use um_core::slime::layout::{Ctx, Env, ItemKind, View};
     use um_render::slime::{HoverHit, Look, Paint, render_item};
     let cfg = &st.slime;
+    let shown = if border { cfg.line_view } else { cfg.card_view };
     let data = crate::slime_data::build(app, st, &Default::default());
     let (look, [r, g, b, alpha]) = if bare { (if theme(&st.main).dark { Look::Glass } else { Look::Light }, [0; 4]) } else { slime_back(st) };
     let back = [r, g, b, alpha].map(|v| f64::from(v) / 255.0);
@@ -216,7 +222,7 @@ fn info_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: &[(String, Op
         pm
     };
     let paint = |view, hover| Paint { cfg, words: &data.words, fill: st.main.bar_fill_mode, look, view, hover, wide_tools: false, head: (f64::INFINITY, false), chart_nav: false, edit: None };
-    if data.ais.is_empty() || cfg.card_view == um_core::slime::config::CardView::Text {
+    if data.ais.is_empty() || shown == um_core::slime::config::CardView::Text {
         let (img, w, h) = text_image(st, &data, emphasis, border, bare, &paint(View::Glance, None), scale);
         let mut pm = sheet(w, h);
         pm.draw_pixmap(0, 0, img.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
@@ -225,7 +231,7 @@ fn info_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: &[(String, Op
     let emphasis = emphasis.first().map(|e| e.0.as_str());
     let rows: Vec<usize> = data.detail_ais().iter().map(|a| a.items.len()).collect();
     let layouts = crate::slime_edit::current(st);
-    let mut view = View::from(cfg.card_view);
+    let mut view = View::from(shown);
     let env = Env { w: 0.0, h: 0.0, menu_h: 0.0, task_h: 0.0, windows: false, dock: None, notch: None, island: false, hot: [false; 4], off: [false; 8] };
     let ctx = Ctx { env: &env, cfg, layouts: &layouts, view, detail_rows: &rows, simple: data.simple_ais().len() };
     let (mut w, mut h, mut items) = ctx.card();
@@ -251,6 +257,7 @@ fn text_image(st: &AppState, data: &um_render::slime::SlimeData, emphasis: &[(St
     use um_core::i18n::{tf, tr};
     use um_render::slime::{TextAi, TextRow, text_card};
     let (s, lang, now) = (&st.main, st.main.language, Utc::now());
+    let [five, week, models, countdown, reset, pace, updated] = if border { um_core::slime::config::LINE_INFO.map(|k| st.slime.line_info.iter().any(|x| x == k)) } else { menu_info(s) };
     let now_s = now.timestamp_millis() as f64 / 1000.0;
     let clock = |t| menu_text::clock(t, now, &Local);
     let mut ais: Vec<TextAi> = vec![];
@@ -261,23 +268,23 @@ fn text_image(st: &AppState, data: &um_render::slime::SlimeData, emphasis: &[(St
             .filter(|i| !s.sub_item_menu_hidden.contains(&um_core::model::UsageSubItem::settings_key(&a.id, i))).collect();
         let lit = |item: Option<&String>| emphasis.iter().any(|e| e.0 == a.id && e.1.as_ref() == item);
         let rows = a.items.iter().enumerate()
-            .filter(|(_, l)| match l.slot { 0 => s.menu_show_5h, 1 => s.menu_show_weekly, _ => s.menu_show_opus })
+            .filter(|(_, l)| match l.slot { 0 => five, 1 => week, _ => models })
             .map(|(i, l)| TextRow {
                 limit: l,
-                at: l.reset_at.filter(|_| s.menu_show_reset).and_then(|t| chrono::DateTime::from_timestamp(t, 0)).map(clock).unwrap_or_default(),
+                at: l.reset_at.filter(|_| reset).and_then(|t| chrono::DateTime::from_timestamp(t, 0)).map(clock).unwrap_or_default(),
                 // 점은 선에 그린 색과 맞춰 볼 때만 뜻이 있다.
                 dot: st.slime.line_on() && s.sub_item_split_ids.contains(&a.id),
                 lit: ids.get(i).is_some_and(|id| lit(Some(id))),
             }).collect();
-        let pace = st.history.as_ref().filter(|_| s.menu_show_pace).and_then(|db| db.pace(&a.id, now_s).ok().flatten()).map(|x| {
+        let pace = st.history.as_ref().filter(|_| pace).and_then(|db| db.pace(&a.id, now_s).ok().flatten()).map(|x| {
             let soon = snap.and_then(|x| x.reset_at).map(|r| x.depletion < r.timestamp_millis() as f64 / 1000.0);
             let text = tf("pace.depleteFmt", lang, &data.words.time_left(Some((x.depletion - now_s) / 3600.0)));
             (match soon { Some(b) => format!("{text} · {}", tr(if b { "pace.warnReset" } else { "pace.okReset" }, lang)), None => text }, soon == Some(true))
         });
-        let note = if a.failed { data.words.retrying.clone() } else { snap.filter(|_| s.menu_show_updated).map(|x| tf("card.updatedFmt", lang, &clock(x.last_updated))).unwrap_or_default() };
+        let note = if a.failed { data.words.retrying.clone() } else { snap.filter(|_| updated).map(|x| tf("card.updatedFmt", lang, &clock(x.last_updated))).unwrap_or_default() };
         ais.push(TextAi { ai: a, rows, pace, note, lit: lit(None) });
     }
-    text_card(&ais, s.menu_show_countdown, &tr(if bare { "menu.noAI" } else { "hover.noAI" }, lang), p, scale)
+    text_card(&ais, countdown, &tr(if bare { "menu.noAI" } else { "hover.noAI" }, lang), p, scale)
 }
 
 fn show_hover_at(p: &mut Panels, app: &AppHandle, st: &AppState, scale: f32, border: bool, place: impl Fn(f64, f64) -> (f64, f64)) {
@@ -285,7 +292,7 @@ fn show_hover_at(p: &mut Panels, app: &AppHandle, st: &AppState, scale: f32, bor
     let emphasis = if border && st.main.hover_text_emphasis { p.emphasis.clone() } else { vec![] };
     // 마우스가 움직일 때마다 다시 만들지 않도록 내용이 달라질 때만 그린다(남은 시간 때문에 1분마다도).
     let s = &st.main;
-    let text = (s.language, s.menu_show_5h, s.menu_show_weekly, s.menu_show_opus, s.menu_show_countdown, s.menu_show_reset, s.menu_show_pace, s.menu_show_updated);
+    let text = (s.language, menu_info(s));
     let key = format!("{scale}:{border}:{}:{emphasis:?}:{}:{text:?}:{:?}:{:?}:{:?}", theme(s).dark, Utc::now().timestamp() / 60, s.sub_item_menu_hidden, st.slime, st.snapshots);
     if key == p.hover_key && p.hover.is_visible() {
         let (w, h) = p.hover.size();

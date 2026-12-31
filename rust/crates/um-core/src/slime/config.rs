@@ -159,7 +159,9 @@ impl Layouts {
 }
 
 /// 이름을 붙여 저장한 색 한 벌. `colors`는 상자 설정에 그대로 덮어쓸 값이다.
-/// 보일 내용. 글자로는 정보 카드에만 쓴다(항목은 `menu_show_*`).
+/// 글자로 보는 선 옆 정보 카드의 항목 이름. 앞의 다섯이 기본이다.
+pub const LINE_INFO: [&str; 7] = ["fiveHour", "weekly", "models", "countdown", "reset", "pace", "updated"];
+/// 보일 내용. 글자로는 정보 카드에만 쓴다(항목은 메뉴바 카드가 `menu_show_*`, 선 옆 카드가 `line_info`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum CardView { Glance, Detail, Simple, Text }
@@ -217,8 +219,8 @@ const COLOR_KEYS: [&str; 18] = ["mainColor", "ringColor", "color", "aiColors", "
 /// 이름 붙여 저장한 상자 설정 한 벌(내 프리셋).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct BoxSet { pub name: String, pub values: Map<String, Value> }
-/// 내 프리셋에 담지 않는 설정 이름(화면의 `OWN_KEYS`와 같다): 저장 목록, 자리와 화면, 단축키 글쇠, 메뉴바.
-const OWN_KEYS: [&str; 22] = ["myColors", "myPresets", "places", "placeOff", "screens", "screenIds", "hotkey", "modKey", "tapAt", "tapPlace", "tapPos", "posMode", "pos", "boxPlace", "boxPos", "hotPlace", "hotPos", "trayLeft", "trayRight", "trayInfo", "trayHover", "cardView"];
+/// 내 프리셋에 담지 않는 설정 이름(화면의 `OWN_KEYS`와 같다): 저장 목록, 자리와 화면, 단축키 글쇠, 메뉴바와 정보 카드.
+const OWN_KEYS: [&str; 24] = ["myColors", "myPresets", "places", "placeOff", "screens", "screenIds", "hotkey", "modKey", "tapAt", "tapPlace", "tapPos", "posMode", "pos", "boxPlace", "boxPos", "hotPlace", "hotPos", "trayLeft", "trayRight", "trayInfo", "trayHover", "cardView", "lineView", "lineInfo"];
 
 /// 상자 설정 전부. 필드 이름은 시안 `settings.js`의 `DEF`와 같은 뜻이다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -338,8 +340,11 @@ pub struct SlimeConfig {
     pub detail_color: DetailColor,
     /// 색을 하나로 맞췄을 때 마우스를 댄 고리와 막대를 AI 색으로 켠다.
     pub hover_color: bool,
-    /// 상자를 끄고 선만 쓸 때(`Mode::Line`) 마우스 옆 정보 창에 보일 내용.
+    /// 메뉴바 아이콘의 정보 카드에 보일 내용.
     pub card_view: CardView,
+    /// 상자를 끄고 선만 쓸 때(`Mode::Line`) 선 옆 정보 카드에 보일 내용과, 글자로 볼 때의 항목(`LINE_INFO`).
+    pub line_view: CardView,
+    pub line_info: Vec<String>,
     /// 끄면 고른 색은 남겨 둔 채 모두 흰색 계열로 그린다. 한도 경고 색은 `warn`이 따로 정한다.
     pub main_color: bool,
     /// `DetailColor::Item`의 색: 5시간, 주간, 그 밖의 한도 차례.
@@ -395,7 +400,7 @@ impl Default for SlimeConfig {
             mat: Material::Solid, tone: Tone::Auto, clear: 0.0, blur: true, bg_on: false, bg: "#1f2a44".into(), glow: 40.0, glow_w: 9.0, fit_r: true, radius: 28.0, flare: 20.0, bounce: 55.0, header: true,
             rings: Rings::Both, main: MainRing::FiveHour, main_pos: MainPos::Out, ov: Overlap::Sep, shape: RingShape::Full, ring_size: RingSize::M,
             th: 5.0, th_sub: 60.0, cap: Cap::Round, dir: Dir::Cw, rtrack: true, pace: false, center: Center::Num, under: Under::Name,
-            ring_color: RingColor::Ai, ai_colors: BTreeMap::new(), detail_color: DetailColor::Ring, hover_color: true, card_view: CardView::Glance, main_color: true,
+            ring_color: RingColor::Ai, ai_colors: BTreeMap::new(), detail_color: DetailColor::Ring, hover_color: true, card_view: CardView::Glance, line_view: CardView::Glance, line_info: LINE_INFO[..5].iter().map(|s| s.to_string()).collect(), main_color: true,
             item_colors: ["#4ab4b7", "#4a82e8", "#dab2f4", "#f0a3c0", "#a9cf6a"].map(String::from).to_vec(), my_colors: vec![], my_presets: vec![],
             color: "#ffffff".into(), sub_mode: SubMode::Dark, sub_amt: 45.0, sub1: "#4ab4b7".into(), sub2: "#4a82e8".into(),
             warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left, tray_right, tray_info: false, head_btn: BtnLook::Icon, tool_btn: BtnLook::Icon, v_same: true, v_turn: true, tray_hover: false, layouts: None,

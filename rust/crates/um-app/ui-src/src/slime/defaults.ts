@@ -42,6 +42,8 @@ export const defaults = {
   "detailColor": "ring",
   "hoverColor": true,
   "cardView": "glance",
+  "lineView": "glance",
+  "lineInfo": ["fiveHour", "weekly", "models", "countdown", "reset"],
   "tapForm": "slime",
   "tapShape": "long",
   "tapMark": "none",

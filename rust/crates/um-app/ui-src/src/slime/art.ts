@@ -47,6 +47,12 @@ export function detailArt(o: Config) {
   const w = [[52, 34, 44], [46, 56, 26]];
   return `<svg width="136" height="80" viewBox="0 0 136 80">${[0, 1].map(a => { const x = 4 + a * 68; return `<rect x="${x}" y="12" width="24" height="4" rx="2" fill="#8f939b"/>` + w[a].map((v, i) => `<rect x="${x}" y="${28 + i * 14}" width="60" height="5" rx="2.5" fill="#33353a"/><rect x="${x}" y="${28 + i * 14}" width="${v}" height="5" rx="2.5" fill="${detailC(a, i, o)}"/>`).join(''); }).join('')}</svg>`;
 }
+/** 색 한 벌: 위에 AI 넷의 고리, 아래에 자세히 보기의 한도 막대. */
+export function themeArt(o: Config) {
+  const u = [70, 88, 62, 78], w = [104, 76, 52];
+  const c = (x: number, r: number, v: number, col: string, t: number) => `<circle cx="${x}" cy="22" r="${r}" pathLength="100" stroke="${col}" stroke-width="${t}" stroke-linecap="round" stroke-dasharray="${v} 1000" transform="rotate(-90 ${x} 22)"/>`;
+  return `<svg width="128" height="80" viewBox="0 0 128 80"><g fill="none">${examples.map((_, a) => { const x = 19 + a * 30; return c(x, 11, 100, '#313338', 4) + c(x, 11, u[a], baseC(a, o), 4) + c(x, 5.5, 100, '#313338', 2.5) + c(x, 5.5, u[a] - 18, subC(a, 1, o), 2.5); }).join('')}</g>${w.map((v, i) => `<rect x="12" y="${45 + i * 10}" width="104" height="5" rx="2.5" fill="#33353a"/><rect x="12" y="${45 + i * 10}" width="${v}" height="5" rx="2.5" fill="${detailC(0, i, o)}"/>`).join('')}</svg>`;
+}
 export function ringPlan(a: number, config: Config) {
   const o = shown(config);
   const ix = ({ both: [0, 1], fiveHour: [0], weekly: [1], all: [0, 1, 2] }[o.rings as string] || [0, 1]).filter(i => examples[a].used[i] !== undefined);

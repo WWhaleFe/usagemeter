@@ -174,6 +174,13 @@ impl AppState {
         Self::new(data_dir())
     }
 
+    /// 선 옆 정보 카드는 메뉴바 정보 카드와 한 값을 썼다. 이제 따로 고르므로 보이던 그대로 한 번만 옮긴다.
+    fn split_line_card(&mut self) {
+        if std::fs::read_to_string(self.dir.join("slime.json")).is_ok_and(|t| t.contains("\"lineView\"")) { return; }
+        self.slime.line_view = self.slime.card_view;
+        self.slime.line_info = um_core::slime::config::LINE_INFO.iter().zip(crate::panels::menu_info(&self.main)).filter(|x| x.1).map(|x| x.0.to_string()).collect();
+    }
+
     pub fn load() -> Self {
         let dir = data_dir();
         let _ = std::fs::create_dir_all(dir.join("displays"));
@@ -204,6 +211,7 @@ impl AppState {
         if !std::fs::read_to_string(dir.join("slime.json")).is_ok_and(|t| t.contains("\"detailView\"")) {
             st.slime.detail_view.limits_off = st.main.sub_item_menu_hidden.iter().cloned().collect();
         }
+        st.split_line_card();
         st.main.apply_platform_rules(cfg!(windows));
         for s in st.displays.values_mut() {
             s.apply_platform_rules(cfg!(windows));
@@ -584,6 +592,36 @@ mod tests {
         std::fs::write(dir.join("slime.json"), "{").unwrap();
         read_slime(&dir, false);
         assert_eq!(std::fs::read_to_string(dir.join("slime.json.bad")).unwrap(), "{");
+    }
+
+    #[test]
+    #[cfg(not(windows))]
+    fn 선_옆_카드는_함께_쓰던_값에서_시작해_따로_저장된다() {
+        use um_core::slime::config::CardView;
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("target").join("parity-tests").join(crate::menu::new_id());
+        std::fs::create_dir_all(dir.join("displays")).unwrap();
+        let read = || {
+            let mut st = AppState::new(dir.clone());
+            st.slime = read_slime(&dir, true);
+            st.read_files();
+            st.split_line_card();
+            st
+        };
+        let mut st = AppState::new(dir.clone());
+        st.main.menu_show_reset = false;
+        st.main.menu_show_pace = true;
+        st.save();
+        // 3.5.0이 남긴 파일에는 lineView가 없다.
+        std::fs::write(dir.join("slime.json"), r#"{"mode":"line","cardView":"text"}"#).unwrap();
+        let mut st = read();
+        assert_eq!(st.slime.line_view, CardView::Text);
+        assert_eq!(st.slime.line_info, ["fiveHour", "weekly", "models", "countdown", "pace"]);
+        st.slime.card_view = CardView::Detail;
+        st.main.menu_show_pace = false;
+        st.save();
+        let st = read();
+        assert_eq!((st.slime.card_view, st.slime.line_view), (CardView::Detail, CardView::Text));
+        assert!(st.slime.line_info.iter().any(|x| x == "pace"));
     }
 
     #[test]

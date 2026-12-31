@@ -1485,9 +1485,9 @@
     "ポップアップの形"
   ],
   "sl.shapeDesc": [
-    "화면 끝에 붙을지 떨어질지, 꼭짓점에서의 모양, 모서리와 움직임, 처음 화면을 정합니다",
-    "Attached or detached, the shape in screen corners, rounding, motion and the first view",
-    "画面端につけるか離すか、四隅での形、角と動き、最初の画面を決めます"
+    "화면 끝에 붙을지 떨어질지, 꼭짓점에서의 모양, 모서리와 움직임을 정합니다",
+    "Attached or detached, the shape in screen corners, rounding and motion",
+    "画面端につけるか離すか、四隅での形、角と動きを決めます"
   ],
   "sl.matDesc": [
     "상자의 바탕과 투명도, 빛 번짐을 정합니다",
@@ -2330,9 +2330,9 @@
     "メニューバー"
   ],
   "set.desc.menubar": [
-    "아이콘에 보일 내용과 정보 카드",
-    "What the icon shows and the information card",
-    "アイコンに表示する内容と情報カード"
+    "아이콘에 보일 AI와 %를 고릅니다",
+    "Which AI and percentages the icon shows",
+    "アイコンに表示するAIと%を選びます"
   ],
   "set.page.saved": [
     "저장한 설정",
@@ -3074,16 +3074,6 @@
     "Name",
     "名前"
   ],
-  "sl.159": [
-    "정보와 배치",
-    "Information and layout",
-    "情報と配置"
-  ],
-  "sl.160": [
-    "상자에 무엇을 보일지, 어디에 놓을지 고릅니다. 한눈에는 자리마다, 간단히와 자세히는 보기마다 따로 저장됩니다",
-    "Choose what to show and where. Overview is saved per location, Simple and Details per view",
-    "表示する情報と配置を選びます。一覧は場所ごと、シンプルと詳細は表示ごとに保存されます"
-  ],
   "sl.161": [
     "보일 정보",
     "Visible information",
@@ -3183,16 +3173,6 @@
     "정보를 빠짐없이",
     "All information included",
     "情報を漏れなく"
-  ],
-  "sl.182": [
-    "맑은 유리",
-    "Clear glass",
-    "明るいガラス"
-  ],
-  "sl.183": [
-    "밝은 유리에 검은 글자",
-    "Black text on light glass",
-    "明るいガラスに黒い文字"
   ],
   "sl.184": [
     "메뉴바처럼",
@@ -3309,16 +3289,6 @@
     "A lighter look",
     "軽やかに表示"
   ],
-  "sl.216": [
-    "굵은 한 줄",
-    "One thick ring",
-    "太い1本線"
-  ],
-  "sl.217": [
-    "5시간만",
-    "5-hour only",
-    "5時間のみ"
-  ],
   "sl.218": [
     "주간 먼저",
     "Weekly first",
@@ -3348,11 +3318,6 @@
     "모델별 한도까지",
     "Include per-model limits",
     "モデル別の上限まで"
-  ],
-  "sl.224": [
-    "세 겹 붙임",
-    "Three touching rings",
-    "接した三重リング"
   ],
   "sl.225": [
     "아래가 열린 모양",
@@ -4115,7 +4080,7 @@
     "はっきり"
   ],
   "sl.ai.vividNote": [
-    "넷이 가장 잘 구분됩니다",
+    "서로 가장 잘 구분됩니다",
     "Easiest to tell apart",
     "いちばん見分けやすい"
   ],
@@ -4253,16 +4218,6 @@
     "한도마다 다르게",
     "One per limit",
     "上限ごとに別の色"
-  ],
-  "sl.dt.soft": [
-    "부드럽게",
-    "Soft",
-    "やわらかく"
-  ],
-  "sl.dt.itemNote": [
-    "5시간, 주간, 모델별로 다른 색",
-    "Different for 5-hour, weekly and model limits",
-    "5時間、週間、モデル別に違う色"
   ],
   "sl.pick.title": [
     "직접 고르기",
@@ -5340,9 +5295,9 @@
     "選んだ項目をリングやバーなしの文字で表示します"
   ],
   "card.help": [
-    "아이콘을 누르거나 가리켰을 때, 그리고 선에 마우스를 댔을 때 뜨는 정보 카드가 모두 함께 바뀝니다",
-    "Applies to every info card: from the icon and beside the border line",
-    "アイコンから開くカードと線の横に出るカードがすべて一緒に変わります"
+    "아이콘에서 뜨는 카드에만 적용됩니다. 선 옆 정보 카드는 테두리 선에서 따로 정합니다",
+    "Applies only to the card from the icon. The card beside the line has its own settings under Border lines",
+    "アイコンから開くカードだけに適用されます。線の横のカードは画面の枠線で個別に決めます"
   ],
   "sl.hotTaken": [
     "다른 앱이 쓰고 있는 단축키라 동작하지 않습니다. 다른 단축키를 골라 주세요",
@@ -5650,7 +5605,7 @@
     "角と動き"
   ],
   "sl.viewButtons": [
-    "처음 화면과 버튼",
+    "처음 화면과 단추",
     "First view and buttons",
     "最初の画面とボタン"
   ],
@@ -5758,5 +5713,230 @@
     "%@ 갱신",
     "Updated %@",
     "%@ 更新"
+  ],
+  "card.lineHelp": [
+    "선 옆에 뜨는 카드에만 적용됩니다. 아이콘에서 뜨는 카드는 따로 정합니다",
+    "Applies only to the card beside the line. The card from the icon has its own settings",
+    "線の横に出るカードだけに適用されます。アイコンから開くカードは個別に決めます"
+  ],
+  "set.group.boxLook": [
+    "상자 모양",
+    "Box style",
+    "ボックスの見た目"
+  ],
+  "set.group.boxOpen": [
+    "상자 여닫기",
+    "Opening the box",
+    "ボックスの開閉"
+  ],
+  "set.desc.glance": [
+    "한눈에 보기에 무엇을 어디에 놓을지 고릅니다. 자리마다 따로 저장됩니다",
+    "What to show in Overview and where. Saved separately for each location",
+    "一覧に何をどこへ置くかを選びます。場所ごとに保存されます"
+  ],
+  "set.desc.simple": [
+    "간단히 보기에 나올 AI와 차례를 정합니다. 다른 보기는 바뀌지 않습니다",
+    "Which AIs appear in Simple and in what order. Other views stay the same",
+    "シンプルに出すAIと順番を決めます。他の表示は変わりません"
+  ],
+  "set.desc.detail": [
+    "자세히 보기에 나올 AI, 차례, 한도를 정합니다. 다른 보기는 바뀌지 않습니다",
+    "Which AIs and limits appear in Details and in what order. Other views stay the same",
+    "詳細に出すAI、順番、上限を決めます。他の表示は変わりません"
+  ],
+  "set.desc.chart": [
+    "그래프와 소진 예상이 어느 AI를 얼마 동안 보일지 정합니다",
+    "Which AI and time range the charts and estimate use",
+    "グラフと予測で使うAIと期間を決めます"
+  ],
+  "set.desc.buttons": [
+    "상자를 열면 먼저 나올 보기와 상자 안 단추를 정합니다",
+    "The view that opens first and the buttons inside the box",
+    "最初に開く表示とボックス内のボタンを決めます"
+  ],
+  "set.page.trayIcon": [
+    "아이콘",
+    "Icon",
+    "アイコン"
+  ],
+  "set.page.trayClick": [
+    "클릭 동작",
+    "Clicks",
+    "クリック動作"
+  ],
+  "set.desc.trayClick": [
+    "아이콘을 누르면 무엇이 열릴지 정합니다",
+    "What opens when you click the icon",
+    "アイコンを押すと何が開くかを決めます"
+  ],
+  "set.page.infoCard": [
+    "정보 카드",
+    "Info card",
+    "情報カード"
+  ],
+  "set.desc.infoCard": [
+    "아이콘에서 뜨는 정보 카드가 언제 나오고 무엇을 보일지 정합니다",
+    "When the card from the icon appears and what it shows",
+    "アイコンから開く情報カードの出し方と内容を決めます"
+  ],
+  "win.set.desc.menubar": [
+    "아이콘에 보일 AI를 고릅니다",
+    "Which AI the icon shows",
+    "アイコンに表示するAIを選びます"
+  ],
+  "lineCard.where": [
+    "뜨는 곳",
+    "Where it appears",
+    "出る場所"
+  ],
+  "lineCard.mark": [
+    "강조",
+    "Highlight",
+    "強調"
+  ],
+  "sl.quick.info": [
+    "바로 쓰는 정보",
+    "Ready-made contents",
+    "すぐ使える情報"
+  ],
+  "set.page.theme": [
+    "상자 테마",
+    "Box themes",
+    "ボックスのテーマ"
+  ],
+  "set.desc.theme": [
+    "상자의 AI별 색과 자세히 보기 색을 한 번에 맞춥니다. 테두리 선과 분석의 색은 그대로입니다",
+    "Matches the AI colors and Details colors of the box at once. Border lines and analytics stay the same",
+    "ボックスのAI別の色と詳細の色をまとめて合わせます。枠線と分析の色は変わりません"
+  ],
+  "sl.g.start": [
+    "기본",
+    "Basics",
+    "基本"
+  ],
+  "sl.g.mat": [
+    "재질",
+    "Material",
+    "素材"
+  ],
+  "sl.g.info": [
+    "보일 정보",
+    "Information",
+    "表示する情報"
+  ],
+  "sl.g.use": [
+    "모양과 쓰임",
+    "Shape and use",
+    "形と使い方"
+  ],
+  "sl.g.mouse": [
+    "마우스를 대서",
+    "By hovering",
+    "マウスを当てて"
+  ],
+  "sl.g.button": [
+    "버튼을 눌러서",
+    "By clicking a button",
+    "ボタンを押して"
+  ],
+  "sl.g.keys": [
+    "단축키로",
+    "By shortcut",
+    "ショートカットで"
+  ],
+  "sl.g.place": [
+    "고리를 놓는 방법",
+    "Ring placement",
+    "リングの置き方"
+  ],
+  "sl.g.line": [
+    "두께와 끝",
+    "Thickness and ends",
+    "太さと端"
+  ],
+  "sl.g.form": [
+    "형태",
+    "Form",
+    "形"
+  ],
+  "sl.g.one": [
+    "한 가지 색",
+    "One color",
+    "1色"
+  ],
+  "sl.g.two": [
+    "고리마다 다른 색",
+    "A color per ring",
+    "リングごとに違う色"
+  ],
+  "sl.g.follow": [
+    "다른 색을 따라가기",
+    "Follow other colors",
+    "他の色に合わせる"
+  ],
+  "sl.g.plain": [
+    "색",
+    "Color",
+    "色"
+  ],
+  "sl.f.thin": [
+    "얇은 막대",
+    "Thin bar",
+    "細いバー"
+  ],
+  "sl.f.thinNote": [
+    "화면을 거의 가리지 않는 선을 누릅니다",
+    "Click a line that barely covers the screen",
+    "画面をほとんど隠さない線を押します"
+  ],
+  "sl.r.bold": [
+    "굵은 고리",
+    "Thick rings",
+    "太いリング"
+  ],
+  "sl.r.boldNote": [
+    "멀리서도 잘 보입니다",
+    "Easy to see from a distance",
+    "離れていても見やすい"
+  ],
+  "sl.i.baseNote": [
+    "5시간과 주간을 함께",
+    "5-hour and weekly together",
+    "5時間と週間を一緒に"
+  ],
+  "sl.i.five": [
+    "5시간만",
+    "5-hour only",
+    "5時間のみ"
+  ],
+  "sl.i.bare": [
+    "글자 없이",
+    "No text",
+    "文字なし"
+  ],
+  "sl.i.bareNote": [
+    "고리만 보입니다",
+    "Rings only",
+    "リングだけを表示"
+  ],
+  "sl.b.round": [
+    "둥근 카드",
+    "Round card",
+    "丸いカード"
+  ],
+  "sl.b.roundNote": [
+    "크게 둥글고 멀리 떨어져 출렁",
+    "Very round, further away, bouncy",
+    "大きく丸く、離れて揺れる"
+  ],
+  "sl.b.near": [
+    "바짝 붙은 카드",
+    "Close card",
+    "端に近いカード"
+  ],
+  "sl.b.nearNote": [
+    "화면 끝에 가깝고 출렁임 없이",
+    "Near the edge, no bounce",
+    "画面端に近く、揺れなし"
   ]
 }

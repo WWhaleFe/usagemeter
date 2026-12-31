@@ -226,6 +226,8 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
         ("show", "menu.show", vec![
             ("card", "hover.view", true, vec![
                 ("glance", "slime.glance", c.card_view == CardView::Glance), ("simple", "slime.simple", c.card_view == CardView::Simple), ("detail", "slime.detail", c.card_view == CardView::Detail), ("text", "card.text", c.card_view == CardView::Text)]),
+            ("line", "hover.way.card", c.mode == Mode::Line, vec![
+                ("glance", "slime.glance", c.line_view == CardView::Glance), ("simple", "slime.simple", c.line_view == CardView::Simple), ("detail", "slime.detail", c.line_view == CardView::Detail), ("text", "card.text", c.line_view == CardView::Text)]),
             ("fill", "set.fill", true, vec![
                 ("remaining", "sl.106", st.main.bar_fill_mode == BarFillMode::Remaining), ("used", "sl.107", st.main.bar_fill_mode == BarFillMode::Used)]),
             ("hours", "menu.hours", true, vec![
@@ -244,7 +246,7 @@ fn quick_menus(app: &AppHandle, st: &AppState) -> R<Vec<Submenu<Wry>>> {
             sub.append(&item(app, &format!("h:{g}"), tr(&os_key(title), lang), false, None)?)?;
             for (v, key, on) in choices.into_iter().filter(|c| c.0 != "glass" || cfg!(target_os = "macos")) { sub.append(&check(app, &format!("slime:{g}:{v}"), tr(&os_key(key), lang), on)?)?; }
         }
-        let page = match id { "box" => Some(("open:layout", "menu.layoutSet")), "look" => Some(("open:presets", "menu.presetPick")), _ => None };
+        let page = match id { "box" => Some(("open:glance", "menu.layoutSet")), "look" => Some(("open:kit", "menu.presetPick")), _ => None };
         if id == "show" && c.card_view == CardView::Text {
             sub.append(&sep(app)?)?;
             sub.append(&info_menu(app, &st.main)?)?;
@@ -266,7 +268,7 @@ pub fn toggle_lines(app: &AppHandle) {
 
 /// "slime:<묶음>:<값>" 메뉴를 설정에 반영한다. 값 이름은 저장 형식과 같다.
 fn set_slime(c: &mut um_core::slime::config::SlimeConfig, group: &str, value: &str) {
-    let key = match group { "tray" => "trayLeft", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "view" => "openView", "form" => "boxForm", "close" => "closeDelay", "color" => "ringColor", "hours" => "chartH", _ => return };
+    let key = match group { "tray" => "trayLeft", "open" => "open", "size" => "ringSize", "mat" => "mat", "card" => "cardView", "line" => "lineView", "view" => "openView", "form" => "boxForm", "close" => "closeDelay", "color" => "ringColor", "hours" => "chartH", _ => return };
     if group == "tray" {
         use um_core::slime::config::TrayDo;
         // 메뉴가 아닌 쪽에서 고른 것(상자나 정보 카드)은 자리를 옮겨도 지킨다.
@@ -553,10 +555,10 @@ mod tests {
     #[test]
     fn 메뉴에서_고른_값이_상자_설정에_들어간다() {
         let mut c = SlimeConfig::default();
-        for (g, v) in [("view", "simple"), ("form", "float"), ("close", "5000"), ("open", "click"), ("hours", "168"), ("mat", "bar"), ("size", "xs"), ("card", "detail")] { set_slime(&mut c, g, v); }
+        for (g, v) in [("view", "simple"), ("form", "float"), ("close", "5000"), ("open", "click"), ("hours", "168"), ("mat", "bar"), ("size", "xs"), ("card", "detail"), ("line", "text")] { set_slime(&mut c, g, v); }
         assert_eq!((c.open_view, c.box_form, c.close_delay), (CardView::Simple, BoxForm::Float, 5000));
         assert_eq!((c.open, c.chart_h, c.mat, c.ring_size), (Open::Click, 168, Material::Bar, RingSize::Xs));
-        assert_eq!(c.card_view, CardView::Detail);
+        assert_eq!((c.card_view, c.line_view), (CardView::Detail, CardView::Text));
     }
 
     #[test]

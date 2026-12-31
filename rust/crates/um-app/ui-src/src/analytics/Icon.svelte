@@ -30,6 +30,9 @@
     person: 'M12 4a4 4 0 1 0 0 8a4 4 0 0 0 0-8z M4 20a8 6 0 0 1 16 0z',
     'menubar.rectangle': 'M3 5h18v14H3z M3 9h18',
     paintpalette: 'M12 3a9 9 0 1 0 0 18c1.5 0 2-1 1.5-2.2-.6-1.4.3-2.8 2-2.8H18a3 3 0 0 0 3-3c0-5.5-4-10-9-10z M7.5 12v.01 M9.5 7.5v.01 M14.5 7.5v.01',
+    paintbrush: 'M20 4 10.5 13.5 M12.5 15.5 21 5.5 M9 13a4 4 0 0 0-4 4c0 1.5-1 2.5-2 3 3 1.5 8 1 9-3a3.5 3.5 0 0 0-3-4z',
+    'cursorarrow.click': 'M10 10l10 4-4.5 1.5L14 20z M8 3v3 M3 8h3 M4.5 4.5l2 2',
+    'square.grid.2x2': 'M4 4h6v6H4z M14 4h6v6h-6z M4 14h6v6H4z M14 14h6v6h-6z',
     tray: 'M3 13l3-8h12l3 8v6H3z M3 13h5l1.5 3h5L16 13h5',
   };
   const MAC_NAMES: Record<string, string> = {

@@ -1,4 +1,5 @@
 <script lang="ts">
+  // 한눈에 보기의 배치. 자리마다 따로 저장된다.
   import { onDestroy } from 'svelte';
   import { ui, act, set, t, tf, type SlimeCell, type SlimeLayouts } from '../lib/api.svelte';
   import Section from '../components/Section.svelte';
@@ -11,7 +12,6 @@
   import Board from './Board.svelte';
   import Chip from './Chip.svelte';
   import Stepper from './Stepper.svelte';
-  import ViewBox from './ViewBox.svelte';
   import { limits } from './limits';
   import { isMulti, multi, nextAi, single } from './widgets';
   import { labels } from './labels';
@@ -48,7 +48,6 @@
     const provider = ui.s?.providers.find(p => p.id === id);
     return provider?.label || provider?.name || id;
   }
-  const hours = [6, 12, 24, 168];
   const count = (type: SlimeCell['t']) => grid?.w.filter(cell => cell.t === type).length ?? 0;
   /** 아직 이 위젯으로 보고 있지 않은 AI로 하나 더 넣는다. 첫 번째는 자동이다. */
   function more(type: SlimeCell['t']) {
@@ -142,7 +141,7 @@
   <Section title={t('sl.162')} fold bare>
     <Cards {items} dark onchange={(id) => act('slimeEdit', {cmd:'set', layouts:id === 'base' ? null : makeLayout(id as LayoutId,ui.s?.slimeAis || [])})} />
   </Section>
-  <Section title={t('sl.boardTitle')}>
+  <Section>
     <Row label={text('어느 자리의 상자')} note={t(rect ? 'sl.placeNoteRect' : 'sl.placeNote')}>
       <Segmented label={text('어느 자리의 상자')} value={kind} options={(['h', 'v', 'c'] as const).map(value => ({ value, disabled: without(value), label: value === 'h' && !ui.s!.slime!.vTurn ? t('sl.vAll') : text({ h: '위·아래', v: '왼쪽·오른쪽', c: '꼭짓점' }[value]) }))} onchange={chooseKind} />
     </Row>
@@ -193,16 +192,6 @@
         <button class="btn primary" disabled={!editing} onclick={() => { local = null; void act('slimeEdit', { cmd: 'done' }); }}>{text('완료')}</button>
       </div>
     {/if}
-  </Section>
-  <ViewBox view="simple" />
-  <ViewBox view="detail" />
-  <Section title={t('sl.chartTitle')}>
-    <Row label={t('sl.chartAi')} note={t('sl.chartAiNote')}>
-      <Select label={t('sl.chartAi')} value={ui.s.slimeAis.includes(ui.s.slime.chartAi) ? ui.s.slime.chartAi : ''} options={[{ value: '', label: t('sl.chartAuto') }, ...ui.s.slimeAis.map(id => ({ value: id, label: accountName(id) }))]} onchange={(chartAi) => set('slime', { chartAi })} />
-    </Row>
-    <Row label={t('sl.chartRange')}>
-      <Segmented label={t('sl.chartRange')} value={ui.s.slime.chartH} options={hours.map(value => ({ value, label: t('sl.chart' + value) }))} onchange={(chartH) => set('slime', { chartH })} />
-    </Row>
   </Section>
 {/if}
 <style>

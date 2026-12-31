@@ -6,6 +6,7 @@
   import Row from '../components/Row.svelte';
   import Segmented from '../components/Segmented.svelte';
   import Chip from './Chip.svelte';
+  import Live from './Live.svelte';
   let { view }: { view: 'simple' | 'detail' } = $props();
   const key = $derived(view === 'simple' ? 'simpleView' as const : 'detailView' as const);
   const cfg = $derived(ui.s!.slime![key]);
@@ -19,7 +20,11 @@
   let past = $state<ViewSet[]>([]);
   let message = $state('');
   let timer: ReturnType<typeof setTimeout> | undefined;
-  onDestroy(() => clearTimeout(timer));
+  onDestroy(() => {
+    clearTimeout(timer);
+    // 뜬 상자에서 꾹 눌러 고치던 것도 화면을 떠나면 마친다.
+    if (ui.s?.slimeEdit) void act('slimeEdit', { cmd: 'done' });
+  });
   async function write(next: ViewSet) {
     // 상자를 편집하는 중이면 한눈에가 떠 있으므로 먼저 마친다.
     if (ui.s?.slimeEdit) await act('slimeEdit', { cmd: 'done' });
@@ -88,7 +93,8 @@
     else if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); toggle(on[i]); }
   }
 </script>
-<Section title={t(view === 'simple' ? 'sl.simpleBoard' : 'sl.detailBoard')}>
+<Live place="t" />
+<Section>
   <div class="stage">
     <div class="board" bind:clientWidth={width}>
       <div class="cells" style:width={cols * (w + GAP) - GAP + 'px'} style:height={height + 'px'}>

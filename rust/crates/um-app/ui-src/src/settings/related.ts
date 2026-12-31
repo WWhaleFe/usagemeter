@@ -13,24 +13,29 @@ const cards: (SettingRow & { home: string; here?: () => boolean; on?: (s: Config
   { home: 'bars', type: 'sel', key: 'dockWay', label: 'sl.074', options: [['behind', 'sl.291'], ['above', 'sl.293'], ['cover', 'sl.295'], ['side', 'sl.061'], ['hide', 'sl.062']], here: () => device() !== 'win' || ui.s?.dockSide !== 'top', on: s => s.boxForm !== 'float' },
   { home: 'tap', type: 'sel', key: 'tapShape', label: 'sl.tap', options: [['long', 'sl.tapLong'], ['round', 'sl.tapRound'], ['thin', 'sl.tapThin'], ['arrow', 'sl.tapArrow']], on: s => s.mode !== 'line' && s.open === 'click' },
   { home: 'detailColor', type: 'sel', key: 'detailColor', label: 'set.page.detailColor', options: [['ring', 'sl.dt.ring'], ['ai', 'sl.dt.ai'], ['shade', 'sl.dt.shade'], ['sub', 'sl.dt.sub'], ['item', 'sl.dt.clear']], on: s => s.mainColor },
-  { home: 'layout', type: 'sw', key: 'vTurn', label: 'sl.vTurn', help: 'sl.vTurnNote' },
-  { home: 'menubar', type: 'seg', key: 'cardView', label: 'hover.view', help: 'card.help', options: [['glance', 'slime.glance'], ['simple', 'slime.simple'], ['detail', 'slime.detail'], ['text', 'card.text']] },
-  ...['Left', 'Right'].map(side => ({ home: 'menubar', type: 'seg', key: 'tray' + side, label: 'tray.' + side.toLowerCase(), help: 'tray.doNote', options: ['menu', 'card', 'box'].map(v => [v, 'tray.do.' + v]) })),
+  { home: 'glance', type: 'sw', key: 'vTurn', label: 'sl.vTurn', help: 'sl.vTurnNote' },
+  { home: 'infoCard', type: 'seg', key: 'cardView', label: 'hover.view', help: 'card.help', options: [['glance', 'slime.glance'], ['simple', 'slime.simple'], ['detail', 'slime.detail'], ['text', 'card.text']] },
+  ...['Left', 'Right'].map(side => ({ home: 'trayClick', type: 'seg', key: 'tray' + side, label: 'tray.' + side.toLowerCase(), help: 'tray.doNote', options: ['menu', 'card', 'box'].map(v => [v, 'tray.do.' + v]) })),
 ];
 
 /** 화면마다 함께 보일 설정. 줄 이름이면 그 자리에서 바꾸고, '>'로 시작하면 그 화면으로 가는 단추만 둔다. 값에 따라 넣고 빼지 않는다. */
 const related: Record<string, string[]> = {
   general: ['>open', '>line'],
   notify: ['warn'],
-  logs: ['>layout'],
+  logs: ['>glance'],
   items: ['detailColor', '>line'],
   aiColor: ['mainColor', 'ringColor', '>boxColor'],
-  layout: ['cshape', 'rings', 'openView', 'header', 'toolBtn', '>logs'],
+  glance: ['cshape', 'rings', 'toolBtn', '>chart', '>logs'],
+  simple: ['openView', 'rings'],
+  detail: ['openView', 'detailColor'],
+  chart: ['>glance', '>logs'],
+  buttons: ['>glance', '>simple', '>detail'],
   shape: ['mat', 'ringSize', 'vTurn', 'menuWay', 'dockWay'],
   look: ['boxForm', 'menuWay', 'dockWay'],
   ringShape: ['rings', 'barFillMode'],
   ringInfo: ['ringSize', 'barFillMode', 'warn', '>items'],
   ringColor: ['rings', 'detailColor', '>boxColor', '>aiColor'],
+  theme: ['mainColor', '>boxColor', '>detailColor', '>aiColor'],
   boxColor: ['mainColor', 'ringColor', 'hoverColor', 'warn', '>aiColor'],
   detailColor: ['mainColor', 'openView', '>items'],
   open: ['tapShape', 'tapAt', 'posMode', 'closeDelay', 'trayLeft', 'trayRight', '>lineCard'],
@@ -39,8 +44,10 @@ const related: Record<string, string[]> = {
   place: ['open', 'tapShape', 'glide', 'boxForm', 'cshape', 'vTurn', '>bars'],
   bars: ['boxForm', 'floatGap', 'mat', '>place'],
   line: ['open', 'barFillMode', '>aiColor'],
-  lineCard: ['open', 'cardView'],
-  menubar: ['openView', 'open', '>items'],
+  lineCard: ['open'],
+  menubar: ['barFillMode', '>items'],
+  trayClick: ['cardView', 'openView', 'open'],
+  infoCard: ['trayLeft', 'trayRight', '>glance', '>lineCard'],
 };
 
 export interface Related { page: string; row?: SettingRow; off?: boolean }
@@ -62,7 +69,7 @@ export interface Notice {
   /** 다른 화면을 연다. */ page?: string;
   /** 바로 바꾼다. */ fix?: { label: string; run: () => void };
 }
-const box = ['presets', 'layout', 'shape', 'look', 'ringShape', 'ringInfo', 'close', 'place', 'bars', 'boxColor', 'ringColor', 'detailColor', 'myColors'];
+const box = ['kit', 'glance', 'simple', 'detail', 'chart', 'buttons', 'shape', 'look', 'ringShape', 'ringInfo', 'close', 'place', 'bars', 'theme', 'boxColor', 'ringColor', 'detailColor', 'myColors'];
 const both = { label: 'sl.288', run: () => void set('slime', { mode: 'both' }) };
 const lineCard = () => ui.s?.slime?.mode === 'line' && ui.s.main.hoverInfoEnabled !== false;
 const notices: Notice[] = [
@@ -74,13 +81,13 @@ const notices: Notice[] = [
   { pages: ['tap'], on: s => s.open !== 'click', text: 'rel.noTap', row: 'sl.004' },
   { pages: ['bars'], on: s => s.boxForm === 'float', text: 'sl.floatBars', row: 'sl.shapePage' },
   { pages: ['ringShape', 'ringColor'], on: s => !['both', 'all'].includes(s.rings), text: 'rel.oneRing', row: 'sl.096' },
-  { pages: ['boxColor', 'aiColor', 'detailColor'], on: s => !s.mainColor, text: 'rel.noMain', row: 'sl.mainColor' },
-  { pages: ['boxColor', 'aiColor'], on: s => s.ringColor === 'one', text: 'rel.oneColor', row: 'sl.132' },
+  { pages: ['theme', 'boxColor', 'aiColor', 'detailColor'], on: s => !s.mainColor, text: 'rel.noMain', row: 'sl.mainColor' },
+  { pages: ['theme', 'boxColor', 'aiColor'], on: s => s.ringColor === 'one', text: 'rel.oneColor', row: 'sl.132' },
   { pages: ['aiColor'], on: () => Object.keys(ui.s?.slime?.aiColors ?? {}).length > 0, text: 'rel.ownColors', page: 'boxColor' },
   { pages: ['place'], on: s => s.open === 'off', text: 'rel.noMouse', row: 'sl.004' },
   { pages: ['place'], on: s => s.boxForm === 'float', text: 'rel.float', row: 'sl.shapePage' },
   { pages: ['open'], on: s => s.open === 'off' && !s.hotOn, text: 'rel.noWay', row: 'tray.left' },
   { pages: ['open'], on: s => s.open !== 'off' && s.glide && s.tapAt !== 'spot' && s.posMode === 'fixed', text: 'rel.fixed', row: 'sl.spot.open' },
-  { pages: ['menubar'], on: s => s.mode === 'line' && [s.trayLeft, s.trayRight].includes('box'), text: 'rel.trayLine', row: 'sl.004' },
+  { pages: ['trayClick'], on: s => s.mode === 'line' && [s.trayLeft, s.trayRight].includes('box'), text: 'rel.trayLine', row: 'sl.004' },
 ];
 export const noticeFor = (page: string, s: Config) => notices.find(n => n.pages.includes(page) && n.on(s));

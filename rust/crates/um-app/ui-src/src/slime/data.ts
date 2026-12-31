@@ -14,8 +14,10 @@ export const pageData: PageData[] = [
       {"type":"sw","key":"fitR","label":"sl.086","help":"sl.087"},
       {"type":"rng","key":"radius","label":"sl.088","help":"","options":[8,40,1,"pt"],"condition":18},
       {"type":"rng","key":"bounce","label":"sl.092","help":"sl.093","options":[0,100,5,"%"]}
-    ]},
-    {"title":"sl.viewButtons","rows":[
+    ]}
+  ]},
+  { "id":"buttons", "title":"sl.viewButtons", "desc":"set.desc.buttons", "sections":[
+    {"title":"","rows":[
       {"type":"seg","key":"openView","label":"sl.openView","help":"sl.openViewNote","options":[["glance","slime.glance"],["simple","slime.simple"],["detail","slime.detail"]]},
       {"type":"sw","key":"header","label":"sl.094","help":"sl.095"},
       {"type":"seg","key":"headBtn","label":"sl.headBtn","help":"sl.headBtnNote","options":[["icon","sl.btnIcon"],["text","sl.btnText"]],"condition":32},

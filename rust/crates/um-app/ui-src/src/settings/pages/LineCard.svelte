@@ -3,6 +3,7 @@
   import Section from '../../components/Section.svelte';
   import Toggle from '../../components/Toggle.svelte';
   import Slider from '../../components/Slider.svelte';
+  import CardView from '../CardView.svelte';
   import InfoTip from '../../components/InfoTip.svelte';
   const s = $derived(ui.s!);
   const m = $derived(s.main);
@@ -15,12 +16,8 @@
 </script>
 
 <!-- 선 옆 정보 카드. 쓰지 않는 동안에도 고칠 수 있고, 켜는 단추는 제목 아래 안내에 있다. -->
-<Section>
-  <Toggle label={t('hover.emphasis')} help={t('help.hoverEmphasis')} checked={m.hoverEmphasisEnabled ?? true} onchange={(v) => set('main', { hoverEmphasisEnabled: v })} />
-  <Toggle label={t('hover.textEmphasis')} help={t('help.hoverTextEmphasis')} checked={m.hoverTextEmphasis ?? true} onchange={(v) => set('main', { hoverTextEmphasis: v })} />
-  {#if s.platform === 'mac'}
-    <Toggle label={t('sl.hotAway')} note={t('sl.hotAwayNote')} checked={s.slime!.hotAway} onchange={(hotAway) => set('slime', { hotAway })} />
-  {/if}
+<CardView line />
+<Section title={t('lineCard.where')}>
   <!-- 배치 탭의 같은 옵션과 한 설정(main.hoverFollowLayout)을 함께 쓴다. -->
   <Toggle label={t('lay.hoverFollowLayout')} note={t('hoverArea.followingLayout')} help={t('help.hoverFollowLayout')} checked={follow} onchange={(v) => set('main', { hoverFollowLayout: v })} />
   <fieldset class="grp" disabled={follow}>
@@ -43,6 +40,13 @@
     <Slider label={t('hoverArea.cornerSize')} value={m.hoverCornerSize ?? 80} min={20} max={300} step={5} disabled={follow || corners.length === 0} onchange={(v) => set('main', { hoverCornerSize: v })} />
     <span class="caption">{t('hoverArea.desc')}</span>
   </fieldset>
+  {#if s.platform === 'mac'}
+    <Toggle label={t('sl.hotAway')} note={t('sl.hotAwayNote')} checked={s.slime!.hotAway} onchange={(hotAway) => set('slime', { hotAway })} />
+  {/if}
+</Section>
+<Section title={t('lineCard.mark')}>
+  <Toggle label={t('hover.emphasis')} help={t('help.hoverEmphasis')} checked={m.hoverEmphasisEnabled ?? true} onchange={(v) => set('main', { hoverEmphasisEnabled: v })} />
+  <Toggle label={t('hover.textEmphasis')} help={t('help.hoverTextEmphasis')} checked={m.hoverTextEmphasis ?? true} onchange={(v) => set('main', { hoverTextEmphasis: v })} />
 </Section>
 
 <style>

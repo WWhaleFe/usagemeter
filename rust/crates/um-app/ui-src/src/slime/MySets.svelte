@@ -7,8 +7,8 @@
   let { kind, art, apply }: { kind: 'colors' | 'presets'; art: (values: Config) => string; apply: (values: Config) => void } = $props();
   const MAX = 20;
   const COLOR_KEYS = ['mainColor', 'ringColor', 'color', 'aiColors', 'subMode', 'subAmt', 'sub1', 'sub2', 'warn', 'warnSub', 'w75', 'w90', 'detailColor', 'itemColors', 'bgOn', 'bg', 'tapOwn', 'tapColor'];
-  /** 프리셋에 담지 않는 것: 저장 목록, 자리와 화면, 단축키 글쇠, 메뉴바. */
-  const OWN_KEYS = ['myColors', 'myPresets', 'places', 'placeOff', 'screens', 'screenIds', 'hotkey', 'modKey', 'tapAt', 'tapPlace', 'tapPos', 'posMode', 'pos', 'boxPlace', 'boxPos', 'hotPlace', 'hotPos', 'trayLeft', 'trayRight', 'trayInfo', 'trayHover', 'cardView'];
+  /** 프리셋에 담지 않는 것: 저장 목록, 자리와 화면, 단축키 글쇠, 메뉴바와 정보 카드. */
+  const OWN_KEYS = ['myColors', 'myPresets', 'places', 'placeOff', 'screens', 'screenIds', 'hotkey', 'modKey', 'tapAt', 'tapPlace', 'tapPos', 'posMode', 'pos', 'boxPlace', 'boxPos', 'hotPlace', 'hotPos', 'trayLeft', 'trayRight', 'trayInfo', 'trayHover', 'cardView', 'lineView', 'lineInfo'];
   const color = $derived(kind === 'colors');
   const text = (key: string) => t((color ? 'sl.my.' : 'sl.mp.') + key);
   const cfg = $derived(ui.s!.slime! as Config);
