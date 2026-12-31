@@ -14,13 +14,18 @@
   const chartShown = $derived<string[]>(m.subItemChartShown ?? []);
   const analyticsHidden = $derived<string[]>(m.subItemAnalyticsHidden ?? []);
   const member = (list: string[], v: string, on: boolean) => (on ? (list.includes(v) ? list : [...list, v]) : list.filter((x) => x !== v));
+  // 화면의 값도 바로 바꿔, 저장이 돌아오기 전에 다른 색을 골라도 앞의 색이 남는다.
+  function save(next: Record<string, number[]>) {
+    m.subItemColors = next;
+    set('main', { subItemColors: $state.snapshot(next) });
+  }
   function setColor(key: string, hex: string) {
-    set('main', { subItemColors: { ...colors, [key]: fromHex(hex) } });
+    save({ ...colors, [key]: [...fromHex(hex).slice(0, 3), colors[key]?.[3] ?? 1] });
   }
   const share = (r: number) => `${Math.round(r * 100)}% · ${t('subItems.used')} ${100 - Math.round(r * 100)}%`;
   function resetColor(key: string) {
     const { [key]: _drop, ...rest } = colors;
-    set('main', { subItemColors: rest });
+    save(rest);
   }
 </script>
 
@@ -46,7 +51,7 @@
           <tr>
             <th scope="row"><span class="item">{it.name}<small title={share(it.ratio)}>{share(it.ratio)}</small>
               {#if !locked && it.key in colors}<button class="reset" title={t('subItems.resetColor')} onclick={() => resetColor(it.key)}>{t('subItems.reset')}</button>{/if}</span></th>
-            <td><ColorPicker value={it.color} disabled={!split || locked} title={locked ? t('subItems.followsAi') : split ? '' : t('subItems.colorOff')} label={it.name + ' ' + t('subItems.color')} onpick={(h) => setColor(it.key, h)} onnative={() => act('pickColor', { id: p.id, item: it.key })} /></td>
+            <td><ColorPicker value={it.color} alpha={colors[it.key]?.[3]} disabled={!split || locked} title={locked ? t('subItems.followsAi') : split ? '' : t('subItems.colorOff')} label={it.name + ' ' + t('subItems.color')} onpick={(h) => setColor(it.key, h)} onnative={() => act('pickColor', { id: p.id, item: it.key })} /></td>
             <td><input aria-label={it.name + ' ' + t('subItems.bar')} type="checkbox" checked={!barHidden.includes(it.key)} disabled={!split} title={split ? undefined : t('subItems.colorOff')} onchange={(e) => set('main', { subItemBarHidden: member(barHidden, it.key, !e.currentTarget.checked) })} /></td>
             <td><input aria-label={it.name + ' ' + t('subItems.menu')} type="checkbox" checked={!menuHidden.includes(it.key)} onchange={(e) => set('main', { subItemMenuHidden: member(menuHidden, it.key, !e.currentTarget.checked) })} /></td>
             <td><input aria-label={it.name + ' ' + t('subItems.chart')} type="checkbox" checked={chartShown.includes(it.key)} onchange={(e) => set('main', { subItemChartShown: member(chartShown, it.key, e.currentTarget.checked) })} /></td>

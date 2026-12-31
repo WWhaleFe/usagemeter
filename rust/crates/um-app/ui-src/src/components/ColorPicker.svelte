@@ -2,8 +2,8 @@
   // 색 고르기. 모든 설정 화면과 두 플랫폼이 함께 쓴다. 고르면 바로 적용되고, 창을 닫기 전에는 처음 색으로 되돌릴 수 있다.
   import { ui, t } from '../lib/api.svelte';
   import { hex, hsv, isHex, palette, sameHex, type Hsv } from '../lib/color';
-  let { value, disabled = false, label = '', title = '', onpick, onnative }: {
-    value: string; disabled?: boolean; label?: string; title?: string; onpick: (hex: string) => void;
+  let { value, alpha = 1, disabled = false, label = '', title = '', onpick, onnative }: {
+    value: string; /** 색 칸에만 비치는 투명도. 고른 색에는 부르는 쪽이 이어 붙인다. */ alpha?: number; disabled?: boolean; label?: string; title?: string; onpick: (hex: string) => void;
     /** 맥 색상 창을 직접 여는 화면(투명도까지 고르는 AI 대표색). 없으면 웹뷰의 색 입력으로 연다. */
     onnative?: () => void;
   } = $props();
@@ -87,7 +87,7 @@
 {#snippet swatch(c: string)}
   <button class="sw" class:on={sameHex(c, now)} style:--c={c} title={c.toUpperCase()} aria-label={c} aria-pressed={sameHex(c, now)} onclick={() => apply(c)}></button>
 {/snippet}
-<button bind:this={well} class="well" {disabled} title={title || t('cp.pick')} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onclick={show}><span style:background={on}></span></button>
+<button bind:this={well} class="well" {disabled} title={title || t('cp.pick')} aria-label={label} aria-haspopup="dialog" aria-expanded={open} onclick={show}><span style:background={on} style:opacity={alpha}></span></button>
 {#if open}
   <div bind:this={pop} class="pick" role="dialog" aria-label={label} style:left="{pos.left}px" style:top="{pos.top}px">
     <div class="tabs">

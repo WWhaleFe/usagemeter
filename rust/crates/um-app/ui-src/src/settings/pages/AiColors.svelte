@@ -7,8 +7,10 @@
   const s = $derived(ui.s!);
   const providers = $derived(settingsProviders(s));
   const colors = $derived((s.main.providerColors ?? {}) as Record<string, number[]>);
-  function setColor(id: string, hex: string) {
-    set('main', { providerColors: { ...colors, [id]: fromHex(hex) } });
+  // 화면의 값도 바로 바꿔, 저장이 돌아오기 전에 다른 색을 골라도 앞의 색이 남는다.
+  function setColor(id: string, hex: string, alpha = 1) {
+    s.main.providerColors = { ...colors, [id]: [...fromHex(hex).slice(0, 3), alpha] };
+    set('main', { providerColors: $state.snapshot(s.main.providerColors) });
   }
   // 같은 색으로 볼 범위: 채널마다 0.02 이내(Swift :500).
   const near = (a: string, b: string) => {
@@ -23,7 +25,7 @@
   {#each providers as p (p.id)}
     <div class="row" data-label={tf('color.lineColor', p.name)}>
       <span class="name">{p.name}</span>
-      <ColorPicker label={tf('color.lineColor', p.name)} value={p.color} onpick={(h) => setColor(p.id, h)} onnative={() => act('pickColor', { id: p.id })} />
+      <ColorPicker label={tf('color.lineColor', p.name)} value={p.color} alpha={colors[p.id]?.[3]} onpick={(h) => setColor(p.id, h, colors[p.id]?.[3])} onnative={() => act('pickColor', { id: p.id })} />
       <span class="swatches">
         {#each s.brandColors as c (c.name)}
           <button class="sw" class:on={near(p.color, c.hex)} style:background={c.hex} title={c.name} aria-label={c.name} onclick={() => setColor(p.id, c.hex)}></button>

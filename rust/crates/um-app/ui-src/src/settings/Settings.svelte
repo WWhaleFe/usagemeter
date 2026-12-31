@@ -27,7 +27,7 @@
   // 다른 화면의 설정으로 바로 갔을 때 돌아올 화면.
   let from = $state<{ page: Page; top: number }>();
   // 이 화면의 값이 쓰이지 않는 까닭. 제목 아래 정해진 자리에만 나와 아래 줄을 밀지 않는다.
-  const notice = $derived(s.slime ? noticeFor(current.id, s.slime) : undefined);
+  const notice = $derived(s.slime || current.id === 'items' ? noticeFor(current.id, s.slime ?? {}) : undefined);
   // 펼친 메뉴는 창을 닫아도 기억한다.
   const OPEN = 'settings.open';
   let open = $state<string[]>((localStorage.getItem(OPEN) ?? '').split(','));
