@@ -1525,9 +1525,9 @@
     "ポップアップの形"
   ],
   "sl.shapeDesc": [
-    "화면 끝에 붙을지 떨어질지, 처음에 보일 화면, 모서리와 움직임을 정합니다",
-    "Attached or detached, the first view, corners and motion",
-    "画面端につけるか離すか、最初の画面、角と動きを決めます"
+    "화면 끝에 붙을지 떨어질지, 꼭짓점에서의 모양, 모서리와 움직임, 처음 화면을 정합니다",
+    "Attached or detached, the shape in screen corners, rounding, motion and the first view",
+    "画面端につけるか離すか、四隅での形、角と動き、最初の画面を決めます"
   ],
   "sl.matDesc": [
     "상자의 바탕과 투명도, 빛 번짐을 정합니다",

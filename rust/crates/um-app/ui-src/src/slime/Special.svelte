@@ -48,7 +48,7 @@
 {#if kind === 'map'}
   <Screens {config} {change} />
 {:else if kind === 'cornerPs'}
-  <Cards disabled={off} items={cornerChoices} value={config.cshape} columns={2} onchange={(v) => { preview.place = 'tr'; change({ cshape: v }); }} />
+  <Cards disabled={off} items={cornerChoices} value={config.cshape} columns={2} onchange={(v) => change({ cshape: v })} />
 {:else if kind === 'formPs'}
   <Cards disabled={off} items={formItems} value={config.boxForm} columns={2} onchange={(v) => change({ boxForm: v })} />
 {:else if kind === 'tapPs'}
