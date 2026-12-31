@@ -308,6 +308,8 @@ pub struct Paint<'a> {
     pub view: View,
     pub hover: Option<HoverHit>,
     pub wide_tools: bool,
+    /// 머리줄 단추 크기를 정하는 폭(세 화면 가운데 가장 좁은 머리줄)과, 단추를 오른쪽 끝에 맞출지.
+    pub head: (f64, bool),
     /// 추이 그래프에 AI를 넘기는 화살표를 둘지(AI가 둘 이상).
     pub chart_nav: bool,
     pub edit: Option<EditPaint>,
@@ -1120,14 +1122,16 @@ fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
         View::Detail => Glance,
         View::Simple => Detail,
     };
-    let place = |left: &[(Action, f64)], right: &[(Action, f64)], label| {
+    let sum = |b: &[(Action, f64)]| b.iter().map(|b| b.1).sum::<f64>();
+    let place = |left: &[(Action, f64)], right: &[(Action, f64)], label, gap: f64| {
         let mut out = Vec::new();
-        let mut x = 0.0;
+        // 오른쪽에 붙은 상자는 왼쪽으로 자라므로 단추를 모두 오른쪽 끝에 맞춘다.
+        let mut x = if p.head.1 { (w - sum(right) - gap - sum(left) - 2.0 * (left.len() - 1) as f64).max(0.0) } else { 0.0 };
         for &(action, width) in left {
             out.push(Button { action, r: [x, 0.0, width, 28.0], label });
             x += width + 2.0;
         }
-        x = w - right.iter().map(|b| b.1).sum::<f64>();
+        x = w - sum(right);
         for &(action, width) in right {
             out.push(Button { action, r: [x, 0.0, width, 28.0], label });
             x += width;
@@ -1137,27 +1141,29 @@ fn header(w: f64, p: &Paint<'_>) -> Vec<Button> {
     if p.cfg.head_btn == BtnLook::Text {
         let text = |a| width(p.words.action(a), 13.0, 500);
         let all = [Glance, Simple, Detail, Settings, Close];
-        let pad = ((w - 12.0 - all.iter().map(|a| text(*a)).sum::<f64>()) / 10.0).min(8.0);
+        let fit = |w: f64| ((w - 12.0 - all.iter().map(|a| text(*a)).sum::<f64>()) / 10.0).min(8.0);
+        let pad = if fit(p.head.0) >= 4.0 { fit(w.min(p.head.0)) } else { fit(w) };
         if pad >= 4.0 {
             let b = all.map(|a| (a, text(a) + pad * 2.0));
-            return place(&b[..3], &b[3..], true);
+            return place(&b[..3], &b[3..], true, 8.0);
         }
         let three = [toggle, Settings, Close];
         let pad = ((w - three.iter().map(|a| text(*a)).sum::<f64>()) / 6.0).min(8.0);
         if pad >= 3.0 {
             let b = three.map(|a| (a, text(a) + pad * 2.0));
-            return place(&b[..1], &b[1..], true);
+            return place(&b[..1], &b[1..], true, 0.0);
         }
     }
     let right = [(Settings, 28.0), (Close, 28.0)];
     match w {
         // 세로 한눈에(122)에서도 탭 셋이 다 보이게 단추 폭만 조금 줄인다.
         w if w >= 120.0 => {
-            let b = ((w - 6.0) / 5.0).min(28.0);
-            place(&[(Glance, b), (Simple, b), (Detail, b)], &[(Settings, b), (Close, b)], false)
+            let m = if p.head.0 >= 120.0 { w.min(p.head.0) } else { w };
+            let b = ((m - 6.0) / 5.0).min(28.0);
+            place(&[(Glance, b), (Simple, b), (Detail, b)], &[(Settings, b), (Close, b)], false, (m - 5.0 * b - 4.0).min(12.0))
         }
-        w if w >= 84.0 => place(&[(toggle, 28.0)], &right, false),
-        _ => place(&[(Settings, 28.0)], &[(Close, 28.0)], false),
+        w if w >= 84.0 => place(&[(toggle, 28.0)], &right, false, 0.0),
+        _ => place(&[(Settings, 28.0)], &[(Close, 28.0)], false, 0.0),
     }
 }
 
@@ -1265,6 +1271,13 @@ pub fn icon_button(item: &Item, p: &Paint<'_>, action: Action) -> Option<[f64; 4
 }
 
 /// 항목 안 좌표(pt)에서 누를 수 있는 것.
+/// 이 동작을 하는 단추의 가운데(항목 안 좌표). 그 단추가 없으면 첫 단추.
+pub fn button_at(item: &Item, p: &Paint<'_>, action: Action) -> Option<(f64, f64)> {
+    let b = buttons(item, p);
+    let r = b.iter().find(|b| b.action == action).or(b.first())?.r;
+    Some((r[0] + r[2] / 2.0, r[1] + r[3] / 2.0))
+}
+
 pub fn hit(item: &Item, p: &Paint<'_>, x: f64, y: f64) -> Option<HoverHit> {
     if !x.is_finite() || !y.is_finite() || x < 0.0 || y < 0.0 || x >= item.w || y >= item.h {
         return None;

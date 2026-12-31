@@ -405,6 +405,33 @@ impl Ctx<'_> {
         let x = if r > 14. { r - 8. - (2. * r - 27.).sqrt() } else { 0. }.max(12.);
         Self::special(ItemKind::Header, x, 6., w - x * 2., 28.)
     }
+    /// 아래쪽에 붙은 상자는 머리줄을 아래에 둔다. 보기를 바꾸면 위로만 자라므로 단추가 제자리에 있다.
+    fn foot(p: Place, h: f64, mut items: Vec<Item>) -> Vec<Item> {
+        if p.bottom() && items.iter().any(|i| i.kind == ItemKind::Header) {
+            for i in &mut items {
+                i.y = if i.kind == ItemKind::Header { h - 6. - i.h } else { i.y - (HD + 4. - PT) };
+            }
+        }
+        items
+    }
+    /// 세 화면의 머리줄 가운데 가장 좁은 폭. 단추 크기를 여기에 맞춰 화면을 바꿔도 같게 한다.
+    pub fn head_min(&self, p: Place) -> f64 {
+        let k = self.cfg.board(p.kind());
+        let glance = if k == Kind::C { f64::INFINITY } else { self.grid(k, true).0 };
+        let w = glance.min(self.simple(true).0).min(self.detail_size(k).0);
+        self.header(w).w
+    }
+    /// 보기를 바꾼 상자에서 `at`이 가리키는 곳이 `from`에 그대로 오게 하는 자리. 꼭짓점은 늘 제자리라 없다.
+    pub fn pinned(&self, t: &Target, from: (f64, f64), at: impl Fn(&Layout) -> Option<(f64, f64)>) -> Option<Target> {
+        if t.p.is_corner() { return None; }
+        let l = self.solve(t, false).ok()?;
+        let to = at(&l)?;
+        let (dx, dy) = (from.0 - to.0, from.1 - to.1);
+        let x = (l.a[0] + l.a[2]) / 2. + dx;
+        let y = if t.p == Place::M { l.a[1] - 18. } else { (l.a[1] + l.a[3]) / 2. } + dy;
+        let n = Target { x, y, free: true, slide: true, ..*t };
+        self.solve(&n, false).is_ok().then_some(n)
+    }
     // 배치와 닫힌 자리를 시안 순서대로 만든다.
     #[allow(clippy::too_many_arguments)]
     fn pack(
@@ -610,6 +637,7 @@ impl Ctx<'_> {
         } else {
             self.grid(self.cfg.board(k), self.cfg.header)
         };
+        let items = Self::foot(p, ch, items);
         let s = 1f64.min((z[2] - z[0]) / cw).min((z[3] - z[1]) / ch);
         let (w, h) = (cw * s, ch * s);
         // 변을 따라가는 쪽은 마우스(또는 고정 위치)를 가운데로 둔다.
@@ -653,6 +681,7 @@ impl Ctx<'_> {
         } else {
             self.grid(self.cfg.board(k), head)
         };
+        let items = Self::foot(p, chh, items);
         let behind = self.cfg.dock_way == DockWay::Behind;
         if k == Kind::C {
             let mut pd = if p.top() { self.pad_t() } else { self.pad_b() };
@@ -1169,7 +1198,7 @@ impl Ctx<'_> {
         let (w, h) = (ww * s, hh * s);
         let x = clamp(tg.x - w / 2., z[0], z[2] - w);
         let mut y = tg.y + 18.;
-        if y + h > z[3] {
+        if y + h > z[3] && !(tg.slide && tg.free) {
             y = tg.y - 18. - h;
         }
         y = clamp(y, z[1], z[3] - h);

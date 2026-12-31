@@ -73,8 +73,16 @@ fn mock(i: &Item) -> Item {
     }
     Item { x: 12., y: 4., w: i.w + (i.x - 12.) * 2., ..i.clone() }
 }
+/// 아래쪽 상자의 머리줄은 붙은 변 쪽에 있다. 비교할 때는 시안처럼 위로 되돌린다.
+fn upright(l: &Layout) -> Vec<Item> {
+    let foot = l.p.bottom() && l.items.iter().any(|i| i.kind == ItemKind::Header);
+    l.items.iter().cloned().map(|mut i| {
+        if foot { i.y = if i.kind == ItemKind::Header { 6. } else { i.y + HD + 4. - PT }; }
+        i
+    }).collect()
+}
 fn value(l: &Layout) -> Value {
-    json!({"p":l.p,"k":l.k,"ell":l.ell,"a":l.a,"b":l.b,"ea":l.ea,"eb":l.eb,"fa":l.fa,"fb":l.fb,"s":l.s,"ox":l.ox,"oy":l.oy,"gap":l.gap,"isl":l.isl,"neck":l.neck,"wy":l.wy,"items":l.items.iter().map(|i|{let i=&mock(i);let index=if let ItemKind::Widget{index,..}=&i.kind{Some(*index)}else{None};json!([i.key(),i.cw,i.ch,i.x,i.y,i.w,i.h,index])}).collect::<Vec<_>>()})
+    json!({"p":l.p,"k":l.k,"ell":l.ell,"a":l.a,"b":l.b,"ea":l.ea,"eb":l.eb,"fa":l.fa,"fb":l.fb,"s":l.s,"ox":l.ox,"oy":l.oy,"gap":l.gap,"isl":l.isl,"neck":l.neck,"wy":l.wy,"items":upright(l).iter().map(|i|{let i=&mock(i);let index=if let ItemKind::Widget{index,..}=&i.kind{Some(*index)}else{None};json!([i.key(),i.cw,i.ch,i.x,i.y,i.w,i.h,index])}).collect::<Vec<_>>()})
 }
 fn compare(a: &Value, b: &Value, path: &str, eps: f64) {
     match (a, b) {
@@ -246,9 +254,9 @@ fn 사십_프레임의_용수철이_같다() {
                 .chain(m.b)
                 .chain([m.e, m.f, m.o, m.g])
                 .collect();
-        for item in &l.items {
+        for (item, up) in l.items.iter().zip(upright(&l)) {
             let (mut x, mut y) = *m.items.get(&item.key()).unwrap();
-            let old = mock(item);
+            let old = mock(&up);
             for (q, d) in [(&mut x, item.x - old.x), (&mut y, item.y - old.y)] {
                 q.x -= d * l.s;
                 q.t -= d * l.s;
@@ -558,7 +566,7 @@ fn 사각형_꼭짓점은_위쪽_상자와_같은_배치() {
         let look = |p| {
             let l = c.solve(&c.aim(p, false).unwrap(), false).unwrap();
             assert_eq!(l.p, p);
-            let at: Vec<_> = l.items.iter().map(|i| (i.key(), i.x, i.y, i.w, i.h)).collect();
+            let at: Vec<_> = upright(&l).iter().map(|i| (i.key(), i.x, i.y, i.w, i.h)).collect();
             (l.s, at)
         };
         let top = look(Place::T);
@@ -1113,7 +1121,7 @@ fn 간단히_보기는_모든_자리에서_작고_같은_모양이다() {
             let want = at(&c, Place::T).items;
             assert_eq!(want.len(), 1 + header as usize);
             for p in [Place::B, Place::L, Place::R, Place::Tl, Place::Br] {
-                assert_eq!(at(&c, p).items, want, "{p:?}");
+                assert_eq!(upright(&at(&c, p)), want, "{p:?}");
             }
             let small = at(&c, Place::T).a;
             c.view = View::Glance;
@@ -1158,5 +1166,33 @@ fn 배치가_다른_변으로_넘어갈_때_내용은_흩어지지_않고_상자
         }
         assert_eq!(m.content_alpha(&b, true), 1.);
         assert!(!m.turning());
+    }
+}
+
+#[test]
+fn 보기를_바꿔도_머리줄은_제자리에_있다() {
+    let layouts = layouts();
+    let env = Env { w: 1728., h: 1117., menu_h: 32., ..Env::default() };
+    let views = [View::Simple, View::Detail, View::Glance, View::Detail, View::Simple, View::Glance];
+    for form in [BoxForm::Slime, BoxForm::Float] {
+        for pos_mode in [PosMode::Cursor, PosMode::Fixed] {
+            for p in [Place::T, Place::B, Place::L, Place::R, Place::Tl, Place::Tr, Place::Bl, Place::Br, Place::M] {
+                let cfg = SlimeConfig { box_form: form, pos_mode, cshape: CornerShape::Rect, header: true, ..SlimeConfig::default() };
+                let mut c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2, 2] };
+                // 오른쪽 상자는 단추를 오른쪽 끝에 맞춘다.
+                let at = |l: &Layout| {
+                    let i = l.items.iter().find(|i| i.kind == ItemKind::Header)?;
+                    Some((l.ox + (i.x + if l.p.right() { i.w } else { 0. }) * l.s, l.oy + i.y * l.s))
+                };
+                let mut t = Target { p, x: 800., y: 420., free: false, slide: false, key: false };
+                let first = at(&c.solve(&t, false).unwrap()).unwrap();
+                for v in views {
+                    c.view = v;
+                    if let Some(n) = c.pinned(&t, first, at) { t = n; }
+                    let now = at(&c.solve(&t, false).unwrap()).unwrap();
+                    assert!((now.0 - first.0).abs() < 0.01 && (now.1 - first.1).abs() < 0.01, "{form:?} {pos_mode:?} {p:?} {v:?}: {first:?} -> {now:?}");
+                }
+            }
+        }
     }
 }

@@ -336,9 +336,9 @@ fn run(app: &AppHandle, p: Press) {
 
 fn act(app: &AppHandle, a: Action) {
     match a {
-        Action::Glance => { with(|s| s.set_view(View::Glance)); }
-        Action::Detail => { with(|s| s.set_view(View::Detail)); }
-        Action::Simple => { with(|s| s.set_view(View::Simple)); }
+        Action::Glance => { with(|s| s.set_view(View::Glance, a)); }
+        Action::Detail => { with(|s| s.set_view(View::Detail, a)); }
+        Action::Simple => { with(|s| s.set_view(View::Simple, a)); }
         Action::Close => close(),
         Action::Settings => { close(); crate::windows::open(app, "settings"); }
         Action::Analytics => { close(); crate::windows::open(app, "analytics"); }
@@ -856,6 +856,7 @@ impl Slime {
             }),
             chart_nav: self.data.as_ref().is_some_and(|d| d.ais.len() > 1),
             hover: self.hover.clone(), wide_tools: self.cfg.header && self.shown.1.as_ref().is_some_and(|l| l.items.iter().any(|i| i.kind == ItemKind::Header && i.w >= 84.0)),
+            head: self.shown.1.as_ref().map_or((f64::INFINITY, false), |l| self.head(l)),
         }
     }
 
@@ -880,7 +881,7 @@ impl Slime {
             let key = i.key();
             let hover = self.hover.as_ref().filter(|h| h.key == key);
             let dragging = self.drag.as_ref().is_some_and(|d| d.key == key);
-            let sig = format!("{:?}{}x{}{:?}{}{:?}{hover:?}{dragging}", i.kind, i.w, i.h, (i.cw, i.ch), l.s, self.tracker.view);
+            let sig = format!("{:?}{}x{}{:?}{}{:?}{hover:?}{dragging}{}", i.kind, i.w, i.h, (i.cw, i.ch), l.s, self.tracker.view, l.p.right());
             if self.painted.get(&key) == Some(&sig) && self.win.has_item(&key) { continue; }
             let Some(data) = &self.data else { return };
             let s = scale * l.s;
@@ -1175,9 +1176,27 @@ impl Slime {
         d.drop = at(w.x + (p.x - c.x) as f64 * sx, w.y + (p.y - c.y) as f64 * sy, p.w as f64 * sx - G, p.h as f64 * sy - G, p.ok);
     }
 
-    fn set_view(&mut self, v: View) {
+    fn set_view(&mut self, v: View, a: Action) {
+        // 머리줄 단추를 눌렀으면 그 단추가 마우스 밑에 그대로 있게 상자를 놓는다.
+        let from = self.shown.1.as_ref().filter(|_| self.hover.as_ref().is_some_and(|h| h.key == "hd")).and_then(|l| self.head_at(l, a));
         let (t, ctx) = self.split();
-        if t.set_view(&ctx, v) { self.revision += 1; self.moving = true; }
+        if !t.set_view(&ctx, v) { return; }
+        self.revision += 1;
+        self.moving = true;
+        let Some((from, t)) = from.zip(self.tracker.hover) else { return };
+        if let Some(n) = self.ctx().pinned(&t, from, |l| self.head_at(l, a)) {
+            self.tracker.hover = Some(n);
+            self.tracker.cur_tg = Some(n);
+        }
+    }
+
+    fn head(&self, l: &Layout) -> (f64, bool) { (self.ctx().head_min(l.p), l.p.right()) }
+
+    /// 머리줄에서 이 동작을 하는 단추의 가운데(화면 안 좌표).
+    fn head_at(&self, l: &Layout, a: Action) -> Option<(f64, f64)> {
+        let i = l.items.iter().find(|i| i.kind == ItemKind::Header)?;
+        let (x, y) = draw::button_at(i, &Paint { head: self.head(l), ..self.paint() }, a)?;
+        Some((l.ox + (i.x + x) * l.s, l.oy + (i.y + y) * l.s))
     }
 
     /// 등록하지 못하면 설정 창이 알린다.

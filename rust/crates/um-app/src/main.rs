@@ -10,6 +10,8 @@ mod data;
 mod direct;
 mod export;
 mod diagnostics;
+#[cfg(all(target_os = "macos", not(feature = "store")))]
+mod install;
 mod ipc;
 mod locallogs;
 mod menu;
@@ -586,6 +588,9 @@ fn apply_text_locale(lang: um_core::types::AppLanguage) {
 fn main() {
     let log_path = diagnostics::init();
     tracing::info!("UsageMeter {} 시작 (OS={}, 로그={})", update::current_version(), std::env::consts::OS, log_path.display());
+    // 단일 인스턴스 검사보다 먼저: 옛 앱이 켜져 있으면 새 앱이 넘기고 꺼지기 때문이다.
+    #[cfg(all(target_os = "macos", not(feature = "store")))]
+    if install::settle() { return; }
     // Windows: 자동 감지(WPAD)만 켜진 PC에서 WebView2가 프록시를 찾느라 20초 넘게 멈추지 않게 하고,
     // 숨은 조회 창의 백그라운드 제한을 끈다.
     // 웹뷰를 하나도 만들기 전에 정해야 하고, 사용자가 직접 정한 값은 건드리지 않는다.

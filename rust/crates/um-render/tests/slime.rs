@@ -129,6 +129,7 @@ fn paint(cfg: &SlimeConfig) -> Paint<'_> {
         view: View::Glance,
         hover: None,
         wide_tools: false,
+        head: (f64::INFINITY, false),
         chart_nav: false,
         edit: None,
     }
@@ -582,6 +583,7 @@ fn 요청하면_확정_시안_미리보기를_png로_저장한다() {
             let p = Paint {
                 look,
                 wide_tools: header,
+                head: (f64::INFINITY, false),
                 ..paint(&cfg)
             };
             let bg = if look == Look::Light {
@@ -1158,4 +1160,26 @@ fn 아이콘만_있는_단추에만_이름표_자리가_있다() {
         }
     }
     for a in [Action::Refresh, Action::Analytics, Action::Lines, Action::ChartPrev, Action::ChartNext] { assert!(!NO_WORDS.action(a).is_empty()); }
+}
+
+#[test]
+fn 세_보기의_머리줄_단추는_폭이_달라도_같은_자리다() {
+    use um_render::slime::{Action, button_at};
+    for look in [BtnLook::Icon, BtnLook::Text] {
+        let cfg = SlimeConfig { head_btn: look, ..SlimeConfig::default() };
+        for right in [false, true] {
+            for min in [122.0, 148.0, 200.0, 330.0] {
+                let mut p = paint(&cfg);
+                p.head = (min, right);
+                for a in [Action::Glance, Action::Simple, Action::Detail] {
+                    // 글자 단추 셋이 다 들어가지 않는 폭은 단추 하나로 차례로 넘긴다.
+                    let x = |w: f64| button_at(&item(ItemKind::Header, w, 28.0, 0, 0), &p, a).unwrap().0 - if right { w } else { 0.0 };
+                    if look == BtnLook::Text && min < 300.0 { continue; }
+                    for w in [min + 40.0, min + 250.0] {
+                        assert!((x(w) - x(min)).abs() < 0.01, "{look:?} {right} {min} {w} {a:?}: {} {}", x(min), x(w));
+                    }
+                }
+            }
+        }
+    }
 }

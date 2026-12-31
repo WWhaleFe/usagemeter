@@ -355,7 +355,7 @@ fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>
     for i in &items {
         let ring = matches!(&i.kind, ItemKind::Widget { ai, .. } if !ai.is_empty() && Some(ai.as_str()) == emphasis);
         let hover = (ring || i.kind == ItemKind::Detail && row.is_some()).then(|| HoverHit { key: i.key(), action: None, row });
-        let paint = Paint { cfg, words: &data.words, fill: st.main.bar_fill_mode, look, view, hover, wide_tools: false, chart_nav: false, edit: None };
+        let paint = Paint { cfg, words: &data.words, fill: st.main.bar_fill_mode, look, view, hover, wide_tools: false, head: (f64::INFINITY, false), chart_nav: false, edit: None };
         let img = render_item(i, &data, &paint, scale);
         let at = |v: f64| (v * scale as f64).round() as i32;
         pm.draw_pixmap(at(i.x), at(i.y), img.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
