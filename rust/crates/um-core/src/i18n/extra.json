@@ -1975,9 +1975,14 @@
     "少し離す"
   ],
   "sl.tapMark": [
-    "버튼 안 그림",
-    "Mark on the button",
-    "ボタン内の絵"
+    "버튼 안 화살표",
+    "Arrow on the button",
+    "ボタン内の矢印"
+  ],
+  "sl.tapMarkNote": [
+    "버튼 안에 화면 안쪽을 가리키는 화살표를 넣습니다. 점 셋으로 바꾸거나 비워 둘 수도 있습니다",
+    "Puts an arrow pointing into the screen on the button. You can also use three dots or leave it empty",
+    "ボタンの中に画面の内側を指す矢印を入れます。点3つにしたり、何も入れないこともできます"
   ],
   "sl.tapArrow": [
     "화살표",

@@ -683,6 +683,11 @@ fn width(s: &str, size: f64, weight: u16) -> f64 {
     )
     .width as f64
 }
+/// `max`에 다 들어가는 글자 크기. 4분의 1까지만 줄이고, 그래도 넘치면 줄임표에 맡긴다.
+fn fit(s: &str, max: f64, size: f64, weight: u16) -> f64 {
+    let w = width(s, size, weight);
+    if w <= max { size } else { size * (max / w * 0.99).max(0.75) }
+}
 
 /// 칸보다 긴 이름을 글자 단위로 줄인다.
 pub fn ellipsize(s: &str, max: f64, size: f64, weight: u16) -> String {
@@ -1974,6 +1979,7 @@ fn text_tile(c: &mut Canvas, item: &Item, tile: &TextTile, p: &Paint<'_>) {
             false => 0.0,
         };
         let max = item.w - nav - if small { 8.0 } else { 24.0 };
+        let fs = if weight == 600 { fit(&s, max, fs, weight) } else { fs };
         let s = ellipsize(&s, max, fs, weight);
         let x = if small {
             (item.w - width(&s, fs, weight)) / 2.0
@@ -2460,4 +2466,17 @@ pub fn render_drop(w: f64, h: f64, ok: bool, look: Look, scale: f32) -> Pixmap {
     };
     c.rect([0.0, 0.0, w, h], 12.0, color);
     c.pm
+}
+
+#[cfg(test)]
+mod fit_tests {
+    use super::*;
+    #[test]
+    fn slightly_wide_value_shrinks_instead_of_being_cut() {
+        for s in ["여유 있음", "Plenty left", "余裕あり", "517K"] {
+            let max = width(s, 18.0, 600) * 0.8;
+            assert_eq!(ellipsize(s, max, fit(s, max, 18.0, 600), 600), s);
+            assert_eq!(fit(s, max * 2.0, 18.0, 600), 18.0);
+        }
+    }
 }

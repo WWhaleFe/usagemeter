@@ -101,8 +101,8 @@ export const pageData: PageData[] = [
       {"special":"tapPs","condition":36}
     ]},
     {"title":"sl.tap","rows":[
+      {"type":"seg","key":"tapMark","label":"sl.tapMark","help":"sl.tapMarkNote","options":[["none","cap.none"],["arrow","sl.tapArrow"],["dots","sl.tapDots"]],"condition":37},
       {"type":"seg","key":"tapForm","label":"sl.tapForm","help":"sl.tapFormNote","options":[["slime","sl.tapSlime"],["float","sl.tapFloat"]],"condition":36},
-      {"type":"seg","key":"tapMark","label":"sl.tapMark","help":"","options":[["none","cap.none"],["arrow","sl.tapArrow"],["dots","sl.tapDots"]],"condition":37},
       {"type":"rng","key":"tapSize","label":"sl.tapSize","help":"","options":[60,180,5,"%"],"condition":36},
       {"type":"rng","key":"tapGap","label":"sl.floatGap","help":"","options":[2,24,1,"pt"],"condition":38},
       {"type":"sw","key":"tapOwn","label":"sl.tapOwn","help":"sl.tapOwnNote","condition":36},
