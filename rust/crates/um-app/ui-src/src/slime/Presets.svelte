@@ -9,7 +9,7 @@
   import { defaults } from './defaults';
   import { ring, aiArt, detailArt, mergedColors, type Config } from './art';
   import ColorPick from './ColorPick.svelte';
-  import MyColors from './MyColors.svelte';
+  import MySets from './MySets.svelte';
   // group = presets.ts의 묶음 이름, 'mine'은 저장한 색. title이 있으면 다른 화면 안에 접힌 채로 들어간다.
   let { group, title = '' }: { group: string; title?: string } = $props();
   import { makeLayout, type LayoutId } from './layouts';
@@ -50,7 +50,7 @@
     return `<svg width="128" height="80" viewBox="0 0 128 80">${o.mode === 'both' ? '<rect x="1" y="1" width="126" height="78" rx="6" fill="none" stroke="#d97857" stroke-width="2"/>' : ''}<path d="${box}" fill="${bg}" fill-opacity="${1-o.clear/100}"/><g transform="translate(18 ${y})">${ring(0,42,o,fill)}</g><g transform="translate(68 ${y})">${ring(2,42,o,fill)}</g></svg>`;
   }
   const items = $derived((presets[group] || []).filter(p => ui.s?.glass || p.s?.mat !== 'glass').map((p,i) => ({value:String(i),name:p.n,desc:p.d,art:art(p),active:same(p)})));
-  function remember() { const { myColors: _keep, ...rest } = JSON.parse(JSON.stringify(cfg)); previous = rest; }
+  function remember() { const { myColors: _colors, myPresets: _presets, ...rest } = JSON.parse(JSON.stringify(cfg)); previous = rest; }
   async function choose(value: string) {
     if (!cfg) return;
     const p = (presets[group] || []).filter(p => ui.s?.glass || p.s?.mat !== 'glass')[Number(value)];
@@ -69,9 +69,10 @@
 {#if cfg}
   {#if !title}<Live />{@render undoButton()}{/if}
   {#if group === 'mine'}
-    <MyColors {view} apply={(colors) => { remember(); void set('slime', lighten(colors)); }} />
+    <MySets kind="colors" art={(s) => aiArt(view(s)) + detailArt(view(s))} apply={(colors) => { remember(); void set('slime', lighten(colors)); }} />
   {:else}
-    <Section {title} fold={!!title} action={title ? undoButton : undefined} bare>
+    {#if group === 'kit'}<MySets kind="presets" art={(s) => art({ n: '', d: '', s })} apply={(s) => { remember(); void set('slime', JSON.parse(JSON.stringify(s))); }} />{/if}
+    <Section title={group === 'kit' ? t('sl.mp.ready') : title} fold={!!title} action={title ? undoButton : undefined} bare>
       <Cards {items} dark={['ai','detail','ring','color'].includes(group)} onchange={choose} />
     </Section>
     {#if group === 'ai' || group === 'detail'}<Section title={t('sl.pick.title')}><ColorPick kind={group} /></Section>{/if}

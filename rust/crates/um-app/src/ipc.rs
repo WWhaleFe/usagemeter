@@ -449,6 +449,8 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
                 with_state(&app, |st| {
                     st.main.remove_account(&id);
                     st.names.forget(&id);
+                    st.slime.detail_view.forget(&id);
+                    st.slime.simple_view.forget(&id);
                     for settings in st.displays.values_mut() { settings.remove_account(&id); }
                     st.providers.remove(&id);
                     st.seeds.remove(&id);
@@ -663,8 +665,9 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
             let place = arg.get("place").cloned().and_then(|v| serde_json::from_value(v).ok());
             let fixed = arg.get("fixed").and_then(Value::as_bool).unwrap_or(false);
             let tap = arg.get("tap").and_then(Value::as_bool).unwrap_or(false);
+            let view = arg.get("view").cloned().and_then(|v| serde_json::from_value::<um_core::slime::config::CardView>(v).ok()).map(Into::into);
             let h = app.clone();
-            let _ = app.run_on_main_thread(move || crate::slime::preview(&h, place, fixed, tap));
+            let _ = app.run_on_main_thread(move || crate::slime::preview(&h, place, fixed, tap, view));
         }
         "slimeEdit" => return crate::slime_edit::command(&app, arg),
         // 메뉴의 "테두리 숨기기"와 같은 값이다.

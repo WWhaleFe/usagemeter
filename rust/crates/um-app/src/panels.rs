@@ -14,18 +14,15 @@ static MENU_TRACKING: AtomicUsize = AtomicUsize::new(0);
 use chrono::{Local, Utc};
 use tauri::AppHandle;
 use um_core::slime::config::TrayDo;
-use um_core::menu_text::{self, ActiveAi, InfoSection};
+use um_core::menu_text;
 use um_core::settings::{AppAppearance, Settings};
 use um_platform::InfoPanel;
 use um_platform::display::{self, DisplayInfo};
 use um_platform::mouse::{MouseKind, MouseMonitor};
-use um_render::border::{provider_color, sub_item_color};
-use um_render::panel::{self, CardLine, CardSection, ChartSeries, ChartSpec, HoverLine, Theme};
+use um_render::panel::{self, Theme};
 
 use crate::state::AppState;
 
-/// 호버 패널 최대 폭(pt).
-const HOVER_MAX_W: f32 = 520.0;
 /// 호버 패널 모서리. 맥은 솟는 상자와 같은 그림을 담으므로 더 둥글다.
 const HOVER_CORNER: f64 = if cfg!(target_os = "macos") { 20.0 } else { 7.0 };
 /// 패널을 커서·아이콘에서 띄우는 거리(Swift HoverInfoController.swift:137-159).
@@ -61,11 +58,9 @@ struct Panels {
     hover_key: String,
     emphasis: Vec<(String, Option<String>)>,
     emphasis_timer: Option<EmphasisTimer>,
+    #[cfg(windows)]
     app: AppHandle,
     emphasis_line: bool,
-    /// 열린 정보 패널의 차트 높이(pt, 차트 없으면 0)와 마지막 차트 호버 위치(같으면 다시 그리지 않음).
-    chart_h: f32,
-    chart_hover: Option<i32>,
     displays: Vec<DisplayInfo>,
     _mouse: MouseMonitor,
     #[cfg(target_os = "macos")]
@@ -118,8 +113,8 @@ pub fn init(app: &AppHandle) {
         }
     });
     PANELS.with(|p| {
-        *p.borrow_mut() = Some(Panels { hover, card, card_open: false, tray: None, hover_key: String::new(), emphasis: vec![], emphasis_timer: None, emphasis_line: false, chart_h: 0.0, chart_hover: None, displays: display::displays(), _mouse: mouse,
-            app: app.clone(),
+        *p.borrow_mut() = Some(Panels { hover, card, card_open: false, tray: None, hover_key: String::new(), emphasis: vec![], emphasis_timer: None, emphasis_line: false, displays: display::displays(), _mouse: mouse,
+            #[cfg(windows)] app: app.clone(),
             #[cfg(windows)] tray_hover_rect: None,
             #[cfg(target_os = "macos")] _menu_observers: observers })
     });
@@ -142,127 +137,6 @@ fn theme(s: &Settings) -> Theme {
             AppAppearance::System => um_platform::system_dark(),
         },
     }
-}
-
-fn sections(st: &AppState) -> Vec<InfoSection> {
-    let names: Vec<(String, String)> =
-        st.snapshots.keys().map(|id| (id.clone(), st.main.account_name(id))).collect();
-    let active: Vec<ActiveAi> = names.iter().filter_map(|(id, name)| st.snapshots.get(id).map(|s| (id.as_str(), name.as_str(), s))).collect();
-    let now = Utc::now();
-    let ts = now.timestamp_millis() as f64 / 1000.0;
-    menu_text::info_sections(&st.main, &active, |id| st.history.as_ref().and_then(|db| db.pace(id, ts).ok().flatten()), now, &Local)
-}
-
-fn dot_color(st: &AppState, provider: &str, item: &Option<String>) -> Option<um_core::types::Rgba> {
-    let item = item.as_ref()?;
-    let items = st.snapshots.get(provider)?.sub_items();
-    Some(sub_item_color(&st.main, provider, item, &items))
-}
-
-/// 호버 글(Swift 호버 문자열과 같은 구성: AI 이름 줄, 정보 줄, AI 사이 빈 줄).
-fn hover_lines(st: &AppState, border: bool, emphasis: &[(String, Option<String>)]) -> Vec<HoverLine> {
-    let secs: Vec<_> = sections(st).into_iter().filter(|s| !border || !st.main.border_hidden_ids.contains(&s.id)).collect();
-    if secs.is_empty() {
-        return vec![HoverLine { emphasized: false, text: menu_text::no_ai_text(st.main.language), dot: None }];
-    }
-    let mut out = vec![];
-    for (i, s) in secs.iter().enumerate() {
-        if i > 0 {
-            out.push(HoverLine { emphasized: false, text: String::new(), dot: None });
-        }
-        out.push(HoverLine { emphasized: emphasis.contains(&(s.id.clone(), None)), text: s.name.clone(), dot: None });
-        for l in &s.lines {
-            let dot = dot_color(st, &s.id, &l.dot_item);
-            let text = if dot.is_some() { format!("● {}", l.text) } else { l.text.clone() };
-            out.push(HoverLine { text, dot, emphasized: emphasis.contains(&(s.id.clone(), l.dot_item.clone())) && l.dot_item.is_some() });
-        }
-    }
-    out
-}
-
-/// 정보 카드 한 장. 상자와 같은 그림이고, 글자로 보기로 했으면 글자와 (켜져 있으면) 미니 차트다.
-/// 반환 = (그림, 차트 높이 pt). `hover_x` = 차트 왼쪽 기준 커서 x. `bare`면 바탕을 깔지 않는다(메뉴 안).
-fn card_image(app: &AppHandle, st: &AppState, bare: bool, scale: f32, hover_x: Option<f32>) -> (panel::Rendered, f32) {
-    if let Some(r) = slime_card(app, st, scale, None, bare) { return (r, 0.0); }
-    let th = theme(&st.main);
-    let secs = sections(st);
-    let cards: Vec<CardSection> = secs
-        .iter()
-        .map(|s| CardSection {
-            name: s.name.clone(),
-            color: provider_color(&st.main, &s.id),
-            plan: s.plan.clone().filter(|p| !p.is_empty()),
-            lines: s.lines.iter().map(|l| CardLine { text: l.text.clone(), dot: dot_color(st, &s.id, &l.dot_item) }).collect(),
-        })
-        .collect();
-    let empty = um_core::i18n::tr("menu.noAI", st.main.language);
-    let card = panel::render_card(&cards, Some(&empty), th, scale);
-    if !st.main.menu_show_chart {
-        return (backdrop(card, th, scale, 10.0), 0.0);
-    }
-    let hours = st.main.chart_hours as f64;
-    let now = Utc::now().timestamp_millis() as f64 / 1000.0;
-    let since = now - hours * 3600.0;
-    let line = |name: String, color, pts: &[um_core::analytics::Point]| {
-        ChartSeries { name, color, points: pts.iter().map(|p| (p.t, p.r)).collect() }.displayed(st.main.bar_fill_mode)
-    };
-    let series: Vec<ChartSeries> = st.main.provider_order.iter()
-        .map(String::as_str)
-        .filter(|id| st.snapshots.contains_key(*id))
-        .flat_map(|id| {
-            let ai_name = st.main.account_name(id);
-            // AI 기본 선(AI 선 색)은 언제나 그린다.
-            let base = st.history.as_ref().and_then(|db| db.series(id, since).ok()).filter(|pts| pts.len() >= 2).unwrap_or_default();
-            let mut out: Vec<ChartSeries> = if base.is_empty() { vec![] } else { vec![line(ai_name.to_string(), provider_color(&st.main, id), &base)] };
-            // 세부 항목 탭에서 "미니차트"를 켠 항목을 더한다. 기본 선과 똑같은 선(대개 5시간)은 겹치므로 뺀다.
-            if st.main.sub_item_chart_shown.iter().any(|k| k.starts_with(&format!("{id}/"))) {
-                out.extend(
-                    crate::analytics_ui::item_series(st, id, since)
-                        .into_iter()
-                        .filter(|s| s.item.as_ref().is_some_and(|i| st.main.sub_item_chart_shown.contains(&format!("{id}/{i}"))))
-                        .filter(|s| s.series.points.len() >= 2 && !um_core::analytics::same_series(&s.series.points, &base))
-                        .map(|s| line(format!("{ai_name} {}", s.name), s.rgba, &s.series.points)),
-                );
-            }
-            out
-        })
-        .collect();
-    if series.is_empty() {
-        return (backdrop(card, th, scale, 10.0), 0.0);
-    }
-    // x 눈금 3개: 기간을 4등분한 지점의 정시(로컬 "HH").
-    let labels: Vec<(f64, String)> = (1..=3)
-        .filter_map(|k| {
-            let t = now - hours * 3600.0 * (4 - k) as f64 / 4.0;
-            let lt = chrono::DateTime::from_timestamp(t as i64, 0)?.with_timezone(&Local);
-            Some((t, lt.format("%H").to_string()))
-        })
-        .collect();
-    let title = um_core::i18n::tn(st.main.bar_fill_mode.text_key("chart.titleFmt"), st.main.language, st.main.chart_hours as i64);
-    let chart = panel::render_chart(
-        &ChartSpec { title: &title, series: &series, width: card.width, now, hours, x_labels: &labels, hover_x },
-        th,
-        scale,
-    );
-    let ch = chart.height;
-    (backdrop(stack(card, chart, scale, th), th, scale, 10.0), ch)
-}
-
-/// 두 그림을 위아래로 붙인다.
-fn stack(a: panel::Rendered, b: panel::Rendered, scale: f32, theme: Theme) -> panel::Rendered {
-    let w = a.pixmap.width().max(b.pixmap.width());
-    let h = a.pixmap.height() + b.pixmap.height();
-    let mut pm = tiny_skia::Pixmap::new(w, h).expect("panel size");
-    let paint = tiny_skia::PixmapPaint::default();
-    pm.draw_pixmap(0, 0, a.pixmap.as_ref(), &paint, tiny_skia::Transform::identity(), None);
-    pm.draw_pixmap(0, a.pixmap.height() as i32, b.pixmap.as_ref(), &paint, tiny_skia::Transform::identity(), None);
-    let c = theme.secondary();
-    let mut line = tiny_skia::Paint::default();
-    line.set_color(tiny_skia::Color::from_rgba(c[0] as f32, c[1] as f32, c[2] as f32, 0.25).unwrap());
-    if let Some(rect) = tiny_skia::Rect::from_xywh(10.0 * scale, a.pixmap.height() as f32, (w as f32 - 20.0 * scale).max(1.0), scale) {
-        pm.fill_rect(rect, &line, tiny_skia::Transform::identity(), None);
-    }
-    panel::Rendered { pixmap: pm, width: w as f32 / scale, height: h as f32 / scale }
 }
 
 fn screen_of(ds: &[DisplayInfo], x: f64, y: f64) -> Option<(&DisplayInfo, f64, f64)> {
@@ -327,75 +201,101 @@ pub fn theme_back(st: &AppState) -> (um_render::slime::Look, [u8; 4]) {
     (look, [r, g, b, (f64::from(a) * (1.0 - cfg.clear / 100.0)) as u8])
 }
 
-/// 솟는 상자와 같은 자료·그림으로 만든 정보 창 한 장. 글자로 보기로 했거나 보일 AI가 없으면 None.
-fn slime_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: Option<&str>, bare: bool) -> Option<panel::Rendered> {
+/// 정보 카드 한 장. 솟는 상자와 같은 자료, 바탕, 글자로 그린다. `border`면 선에서 숨긴 AI를 글자로 볼 때 뺀다. `bare`면 바탕을 깔지 않는다(메뉴 안).
+fn info_card(app: &AppHandle, st: &AppState, scale: f32, emphasis: &[(String, Option<String>)], border: bool, bare: bool) -> panel::Rendered {
     use um_core::slime::layout::{Ctx, Env, ItemKind, View};
-    use um_render::slime::{HoverHit, Paint, render_item};
+    use um_render::slime::{HoverHit, Look, Paint, render_item};
     let cfg = &st.slime;
-    if cfg.card_view == um_core::slime::config::CardView::Text { return None; }
     let data = crate::slime_data::build(app, st, &Default::default());
-    if data.ais.is_empty() { return None; }
-    let rows: Vec<usize> = data.ais.iter().map(|a| a.items.len()).collect();
+    let (look, [r, g, b, alpha]) = if bare { (if theme(&st.main).dark { Look::Glass } else { Look::Light }, [0; 4]) } else { slime_back(st) };
+    let back = [r, g, b, alpha].map(|v| f64::from(v) / 255.0);
+    let sheet = |w: f64, h: f64| {
+        let mut pm = tiny_skia::Pixmap::new((w * scale as f64).round() as u32, (h * scale as f64).round() as u32).expect("정보 카드 크기");
+        // 맥은 패널 창이 모서리를 깎고, Windows는 그림에서 깎는다.
+        panel::fill_rrect(&mut pm, scale, 0.0, 0.0, w as f32, h as f32, if cfg!(windows) { HOVER_CORNER as f32 } else { 0.0 }, back);
+        pm
+    };
+    let paint = |view, hover| Paint { cfg, words: &data.words, fill: st.main.bar_fill_mode, look, view, hover, wide_tools: false, head: (f64::INFINITY, false), chart_nav: false, edit: None };
+    if data.ais.is_empty() || cfg.card_view == um_core::slime::config::CardView::Text {
+        let (img, w, h) = text_image(st, &data, emphasis, border, bare, &paint(View::Glance, None), scale);
+        let mut pm = sheet(w, h);
+        pm.draw_pixmap(0, 0, img.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
+        return panel::Rendered { width: pm.width() as f32 / scale, height: pm.height() as f32 / scale, pixmap: pm };
+    }
+    let emphasis = emphasis.first().map(|e| e.0.as_str());
+    let rows: Vec<usize> = data.detail_ais().iter().map(|a| a.items.len()).collect();
     let layouts = crate::slime_edit::current(st);
     let mut view = View::from(cfg.card_view);
     let env = Env { w: 0.0, h: 0.0, menu_h: 0.0, task_h: 0.0, windows: false, dock: None, notch: None, island: false, hot: [false; 4], off: [false; 8] };
-    let ctx = Ctx { env: &env, cfg, layouts: &layouts, view, detail_rows: &rows };
+    let ctx = Ctx { env: &env, cfg, layouts: &layouts, view, detail_rows: &rows, simple: data.simple_ais().len() };
     let (mut w, mut h, mut items) = ctx.card();
     // 넓은 배치를 그대로 넣으면 메뉴 전체가 넓어진다.
     if bare && w > MENU_CARD_MAX {
         view = View::Simple;
         (w, h, items) = Ctx { view, ..ctx }.card();
     }
-    let (look, [r, g, b, alpha]) = if bare { (if theme(&st.main).dark { um_render::slime::Look::Glass } else { um_render::slime::Look::Light }, [0; 4]) } else { slime_back(st) };
-    let mut pm = tiny_skia::Pixmap::new((w * scale as f64).round() as u32, (h * scale as f64).round() as u32)?;
-    let back = [r, g, b, alpha].map(|v| f64::from(v) / 255.0);
-    // 맥은 패널 창이 모서리를 깎고, Windows는 그림에서 깎는다.
-    panel::fill_rrect(&mut pm, scale, 0.0, 0.0, w as f32, h as f32, if cfg!(windows) { HOVER_CORNER as f32 } else { 0.0 }, back);
-    let row = emphasis.and_then(|id| data.ais.iter().position(|a| a.id == id));
+    let mut pm = sheet(w, h);
+    let row = emphasis.and_then(|id| data.detail_ais().iter().position(|a| a.id == id));
     for i in &items {
         let ring = matches!(&i.kind, ItemKind::Widget { ai, .. } if !ai.is_empty() && Some(ai.as_str()) == emphasis);
         let hover = (ring || i.kind == ItemKind::Detail && row.is_some()).then(|| HoverHit { key: i.key(), action: None, row });
-        let paint = Paint { cfg, words: &data.words, fill: st.main.bar_fill_mode, look, view, hover, wide_tools: false, head: (f64::INFINITY, false), chart_nav: false, edit: None };
-        let img = render_item(i, &data, &paint, scale);
+        let img = render_item(i, &data, &paint(view, hover), scale);
         let at = |v: f64| (v * scale as f64).round() as i32;
         pm.draw_pixmap(at(i.x), at(i.y), img.as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
     }
-    Some(panel::Rendered { width: pm.width() as f32 / scale, height: pm.height() as f32 / scale, pixmap: pm })
+    panel::Rendered { width: pm.width() as f32 / scale, height: pm.height() as f32 / scale, pixmap: pm }
 }
 
-/// 상자와 같은 모습의 정보 창 띄우기. 띄울 것이 없으면 false.
-fn show_slime_card(p: &mut Panels, app: &AppHandle, st: &AppState, scale: f32, place: &impl Fn(f64, f64) -> (f64, f64)) -> bool {
-    let emphasis = p.emphasis.first().filter(|_| st.main.hover_text_emphasis).map(|e| e.0.clone());
-    // 마우스가 움직일 때마다 다시 만들지 않도록 내용이 달라질 때만 그린다(남은 시간 때문에 1분마다도).
-    let key = format!("{scale}:{}:{emphasis:?}:{}:{:?}:{:?}", theme(&st.main).dark, Utc::now().timestamp() / 60, st.slime, st.snapshots);
-    if key == p.hover_key && p.hover.is_visible() {
-        let (w, h) = p.hover.size();
-        let (x, y) = place(w, h);
-        p.hover.move_to(x, y);
-        return true;
+/// 글자로 보는 정보 카드의 내용. 세부 항목의 메뉴 칸에서 끈 한도는 뺀다.
+fn text_image(st: &AppState, data: &um_render::slime::SlimeData, emphasis: &[(String, Option<String>)], border: bool, bare: bool, p: &um_render::slime::Paint<'_>, scale: f32) -> (tiny_skia::Pixmap, f64, f64) {
+    use um_core::i18n::{tf, tr};
+    use um_render::slime::{TextAi, TextRow, text_card};
+    let (s, lang, now) = (&st.main, st.main.language, Utc::now());
+    let now_s = now.timestamp_millis() as f64 / 1000.0;
+    let clock = |t| menu_text::clock(t, now, &Local);
+    let mut ais: Vec<TextAi> = vec![];
+    for a in data.ais.iter().filter(|a| !border || !s.border_hidden_ids.contains(&a.id)) {
+        let snap = st.snapshots.get(&a.id);
+        // `items`는 메뉴 칸에서 끄지 않은 한도를 같은 차례로 담는다.
+        let ids: Vec<String> = snap.map(|x| x.sub_items()).unwrap_or_default().into_iter().map(|i| i.id)
+            .filter(|i| !s.sub_item_menu_hidden.contains(&um_core::model::UsageSubItem::settings_key(&a.id, i))).collect();
+        let lit = |item: Option<&String>| emphasis.iter().any(|e| e.0 == a.id && e.1.as_ref() == item);
+        let rows = a.items.iter().enumerate()
+            .filter(|(_, l)| match l.slot { 0 => s.menu_show_5h, 1 => s.menu_show_weekly, _ => s.menu_show_opus })
+            .map(|(i, l)| TextRow {
+                limit: l,
+                at: l.reset_at.filter(|_| s.menu_show_reset).and_then(|t| chrono::DateTime::from_timestamp(t, 0)).map(clock).unwrap_or_default(),
+                // 점은 선에 그린 색과 맞춰 볼 때만 뜻이 있다.
+                dot: st.slime.line_on() && s.sub_item_split_ids.contains(&a.id),
+                lit: ids.get(i).is_some_and(|id| lit(Some(id))),
+            }).collect();
+        let pace = st.history.as_ref().filter(|_| s.menu_show_pace).and_then(|db| db.pace(&a.id, now_s).ok().flatten()).map(|x| {
+            let soon = snap.and_then(|x| x.reset_at).map(|r| x.depletion < r.timestamp_millis() as f64 / 1000.0);
+            let text = tf("pace.depleteFmt", lang, &data.words.time_left(Some((x.depletion - now_s) / 3600.0)));
+            (match soon { Some(b) => format!("{text} · {}", tr(if b { "pace.warnReset" } else { "pace.okReset" }, lang)), None => text }, soon == Some(true))
+        });
+        let note = if a.failed { data.words.retrying.clone() } else { snap.filter(|_| s.menu_show_updated).map(|x| tf("card.updatedFmt", lang, &clock(x.last_updated))).unwrap_or_default() };
+        ais.push(TextAi { ai: a, rows, pace, note, lit: lit(None) });
     }
-    let Some(r) = slime_card(app, st, scale, emphasis.as_deref(), false) else { return false };
-    let (x, y) = place(extent(r.width as f64, scale as f64), extent(r.height as f64, scale as f64));
-    if p.hover.show(r.pixmap.data(), r.pixmap.width(), r.pixmap.height(), scale as f64, x, y).is_ok() { p.hover_key = key; }
-    true
+    text_card(&ais, s.menu_show_countdown, &tr(if bare { "menu.noAI" } else { "hover.noAI" }, lang), p, scale)
 }
 
 fn show_hover_at(p: &mut Panels, app: &AppHandle, st: &AppState, scale: f32, border: bool, place: impl Fn(f64, f64) -> (f64, f64)) {
     if !border { set_emphasis(p, None, false); }
-    if show_slime_card(p, app, st, scale, &place) { return; }
-    let lines = hover_lines(st, border, if border && st.main.hover_text_emphasis { &p.emphasis } else { &[] });
-    let key = format!("{scale}:{:?}:{:?}:{}", st.main.appearance, p.emphasis, lines.iter().map(|l| l.text.as_str()).collect::<Vec<_>>().join("\n"));
-    if key != p.hover_key || !p.hover.is_visible() {
-        let r = backdrop(panel::render_hover(&lines, HOVER_MAX_W, theme(&st.main), scale), theme(&st.main), scale, 7.0);
-        let (x, y) = place(extent(r.width as f64, scale as f64), extent(r.height as f64, scale as f64));
-        if p.hover.show(r.pixmap.data(), r.pixmap.width(), r.pixmap.height(), scale as f64, x, y).is_ok() {
-            p.hover_key = key;
-        }
-    } else {
+    let emphasis = if border && st.main.hover_text_emphasis { p.emphasis.clone() } else { vec![] };
+    // 마우스가 움직일 때마다 다시 만들지 않도록 내용이 달라질 때만 그린다(남은 시간 때문에 1분마다도).
+    let s = &st.main;
+    let text = (s.language, s.menu_show_5h, s.menu_show_weekly, s.menu_show_opus, s.menu_show_countdown, s.menu_show_reset, s.menu_show_pace, s.menu_show_updated);
+    let key = format!("{scale}:{border}:{}:{emphasis:?}:{}:{text:?}:{:?}:{:?}:{:?}", theme(s).dark, Utc::now().timestamp() / 60, s.sub_item_menu_hidden, st.slime, st.snapshots);
+    if key == p.hover_key && p.hover.is_visible() {
         let (w, h) = p.hover.size();
         let (x, y) = place(w, h);
         p.hover.move_to(x, y);
+        return;
     }
+    let r = info_card(app, st, scale, &emphasis, border, false);
+    let (x, y) = place(extent(r.width as f64, scale as f64), extent(r.height as f64, scale as f64));
+    if p.hover.show(r.pixmap.data(), r.pixmap.width(), r.pixmap.height(), scale as f64, x, y).is_ok() { p.hover_key = key; }
 }
 
 thread_local! {
@@ -504,7 +404,7 @@ pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) {
         if MENU_TRACKING.load(Ordering::Relaxed) > 0 {
             hide_hover(p);
             #[cfg(windows)]
-            if p.card_open { position_beside_menu(p); card_chart_hover(p, &st, x, y); }
+            if p.card_open { position_beside_menu(p); }
             return;
         }
         if kind != MouseKind::Move {
@@ -519,7 +419,6 @@ pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) {
         }
         if p.card_open {
             hide_hover(p);
-            card_chart_hover(p, &st, x, y);
             return;
         }
         // Windows: 아이콘이 숨김 메뉴(^) 안에 있으면 트레이 영역이 ^ 버튼으로 잡혀, 영역 추정으로 띄우면
@@ -562,25 +461,6 @@ pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) {
             hide_hover(p);
         }
     });
-}
-
-/// 열린 정보 패널의 차트 위에 커서가 있으면 그 위치의 값을 보여준다(Swift MiniChartView 호버, 설정으로 끔).
-fn card_chart_hover(p: &mut Panels, st: &AppState, x: f64, y: f64) {
-    if p.chart_h <= 0.0 || !st.main.chart_hover_enabled {
-        return;
-    }
-    let (fx, fy, fw, _) = p.card.frame();
-    // 차트는 패널 아래쪽(전역 좌표는 아래 원점이라 fy ~ fy + 차트 높이).
-    let inside = x >= fx && x <= fx + fw && y >= fy && y <= fy + extent(p.chart_h as f64, screen_of(&p.displays, x, y).map(|(d, _, _)| d.scale).unwrap_or(1.0));
-    let scale = screen_of(&p.displays, fx + fw / 2.0, fy + 1.0).map(|(d, _, _)| d.scale).unwrap_or(1.0);
-    let hx = inside.then_some(((x - fx) / extent(1.0, scale)) as i32);
-    if hx == p.chart_hover {
-        return;
-    }
-    p.chart_hover = hx;
-    let scale = screen_of(&p.displays, fx + fw / 2.0, fy + 1.0).map(|(d, _, _)| d.scale).unwrap_or(2.0) as f32;
-    let (r, _) = card_image(&p.app, st, false, scale, hx.map(|v| v as f32));
-    let _ = p.card.show(r.pixmap.data(), r.pixmap.width(), r.pixmap.height(), scale as f64, fx, fy);
 }
 
 /// 핫코너가 설정된 꼭짓점인가(상자와 같은 거리로 본다).
@@ -656,9 +536,7 @@ pub fn toggle_card(app: &AppHandle, rect: Rect) {
         }
         hide_hover(p);
         let scale = screen_of(&p.displays, rect.x + rect.w / 2.0, rect.y + rect.h / 2.0).map(|(d, _, _)| d.scale).unwrap_or(2.0) as f32;
-        let (r, ch) = card_image(app, &st, false, scale, None);
-        p.chart_h = ch;
-        p.chart_hover = None;
+        let r = info_card(app, &st, scale, &[], false, false);
         let (w, h) = (extent(r.width as f64, scale as f64), extent(r.height as f64, scale as f64));
         let cx = rect.x + rect.w / 2.0;
         let (mut x, mut y) = (cx - w / 2.0, rect.y - h - BAR_GAP);
@@ -681,7 +559,7 @@ thread_local! {
     static MENU_CARD: RefCell<Option<objc2::rc::Retained<objc2_app_kit::NSImageView>>> = const { RefCell::new(None) };
 }
 
-/// Swift의 NSMenuItem.view와 같이 카드·차트를 메뉴 안에 넣는다.
+/// Swift의 NSMenuItem.view와 같이 카드를 메뉴 안에 넣는다.
 #[cfg(target_os = "macos")]
 fn install_menu_card(app: &AppHandle, menu: &objc2_app_kit::NSMenu) {
     use objc2::{MainThreadMarker, MainThreadOnly};
@@ -704,7 +582,7 @@ fn paint_menu_card(app: &AppHandle, view: &objc2_app_kit::NSImageView, st: &AppS
     use objc2_app_kit::NSImage;
     use objc2_foundation::{NSData, NSPoint, NSRect, NSSize};
     let scale = view.window().map(|w| w.backingScaleFactor() as f32).unwrap_or(2.0);
-    let (r, _) = card_image(app, st, true, scale, None);
+    let r = info_card(app, st, scale, &[], false, true);
     let Ok(png) = r.pixmap.encode_png() else { return };
     let data = NSData::with_bytes(&png);
     let Some(image) = NSImage::initWithData(NSImage::alloc(), &data) else { return };
@@ -723,8 +601,7 @@ pub fn refresh_cards(app: &AppHandle, st: &AppState) {
         let cx = rect.x + rect.w / 2.0;
         let screen = screen_of(&p.displays, cx, rect.y + rect.h / 2.0);
         let scale = screen.map(|(d, _, _)| d.scale).unwrap_or(2.0) as f32;
-        let (r, ch) = card_image(app, st, false, scale, p.chart_hover.map(|x| x as f32));
-        p.chart_h = ch;
+        let r = info_card(app, st, scale, &[], false, false);
         let (w, h) = (extent(r.width as f64, scale as f64), extent(r.height as f64, scale as f64));
         let (mut x, mut y) = (cx - w / 2.0, rect.y - h - BAR_GAP);
         if let Some((d, _, _)) = screen { (x, y) = card_position(d, rect, w, h); }

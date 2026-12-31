@@ -54,10 +54,6 @@ impl BarFillMode {
         match key {
             "menu.line5h" => "menu.line5hUsed",
             "menu.lineWeekly" => "menu.lineWeeklyUsed",
-            "info.5h" => "info.5hUsed",
-            "info.weekly" => "info.weeklyUsed",
-            "info.opus" => "info.opusUsed",
-            "chart.titleFmt" => "chart.usedTitleFmt",
             "disp.iconDesc" => "disp.iconUsedDesc",
             "disp.percentDesc" => "disp.percentUsedDesc",
             "subItems.desc" => "subItems.usedDesc",

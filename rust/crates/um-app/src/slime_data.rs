@@ -26,6 +26,11 @@ fn hours_left(at: Option<DateTime<Utc>>, now: DateTime<Utc>) -> Option<f64> {
 }
 
 fn ai(st: &AppState, id: &str, s: &UsageSnapshot, now: DateTime<Utc>) -> AiData {
+    ai_without(st, id, s, now, |k| st.main.sub_item_menu_hidden.contains(k))
+}
+
+/// `hidden` = `items`에서 뺄 한도("claude/weekly").
+fn ai_without(st: &AppState, id: &str, s: &UsageSnapshot, now: DateTime<Utc>, hidden: impl Fn(&String) -> bool) -> AiData {
     let lang = st.main.language;
     let (account, subs) = (id, s.sub_items());
     let limit = |id: &str, slot, label: String, remaining: f64, at, five: bool| Limit {
@@ -42,7 +47,7 @@ fn ai(st: &AppState, id: &str, s: &UsageSnapshot, now: DateTime<Utc>) -> AiData 
             "weekly" => weekly = Some(l()),
             _ => extra.push(l()),
         }
-        if !st.main.sub_item_menu_hidden.contains(&um_core::model::UsageSubItem::settings_key(id, &i.id)) { items.push(l()); }
+        if !hidden(&um_core::model::UsageSubItem::settings_key(id, &i.id)) { items.push(l()); }
     }
     let failed = s.status != UsageStatus::Ok;
     AiData { id: id.into(), name: st.main.account_name(id), plan: s.plan.clone().filter(|p| !p.is_empty()), color: provider_color(&st.main, id),
@@ -193,9 +198,15 @@ fn gather(app: &AppHandle, st: &AppState, views: &HashMap<String, String>, all: 
     let (lang, now) = (st.main.language, Utc::now());
     let t = |k: &str| tr(k, lang);
     #[cfg(debug_assertions)]
-    let ais: Vec<AiData> = if sample::on() { sample::snapshots(now).iter().map(|s| ai(st, &s.id, s, now)).collect() } else { active_ids(st).iter().map(|id| ai(st, id, &st.snapshots[id], now)).collect() };
+    let snaps: Vec<UsageSnapshot> = if sample::on() { sample::snapshots(now) } else { vec![] };
     #[cfg(not(debug_assertions))]
-    let ais: Vec<AiData> = active_ids(st).iter().map(|id| ai(st, id, &st.snapshots[id], now)).collect();
+    let snaps: Vec<UsageSnapshot> = vec![];
+    let snap = |id: &String| snaps.iter().find(|s| s.id == *id).unwrap_or_else(|| &st.snapshots[id]);
+    let ids = active_ids(st);
+    let ais: Vec<AiData> = ids.iter().map(|id| ai(st, id, snap(id), now)).collect();
+    let (dv, sv) = (&st.slime.detail_view, &st.slime.simple_view);
+    let detail = dv.pick(&ids).iter().map(|id| ai_without(st, id, snap(id), now, |k| dv.limits_off.contains(k))).collect();
+    let simple = sv.pick(&ids).iter().filter_map(|id| ais.iter().find(|a| a.id == *id).cloned()).collect();
     let now_s = now.timestamp_millis() as f64 / 1000.0;
     let none = |label: (String, String)| TextTile { label, value: same("-".into()), note: same(t("slime.noData")) };
     let five_name = |a: &AiData| (format!("{} {}", a.name, t("slime.fiveHour")), a.name.clone());
@@ -251,7 +262,7 @@ fn gather(app: &AppHandle, st: &AppState, views: &HashMap<String, String>, all: 
     let main = main_ai(st, &ais).map(|a| a.id.clone()).unwrap_or_default();
 
     let Stats { days, heat, token_days, models } = stats(app, st, &ais, now_s, all);
-    SlimeData { days, heat, token_days, models, trends, main, views: views.clone(), reset, pace, tokens, toast: None, ais, words: Words {
+    SlimeData { days, heat, token_days, models, trends, main, views: views.clone(), reset, pace, tokens, toast: None, ais, detail: Some(detail), simple: Some(simple), words: Words {
         glance: t("slime.glance"), detail: t("slime.detail"), simple: t("slime.simple"), settings: t("slime.btnSettings"), close: t("sl.036"), done: t("slime.editDone"), refresh: t("slime.btnRefresh"), analytics: t("slime.btnAnalytics"), lines: t("slime.btnLines"), prev: t("slime.btnPrev"), next: t("slime.btnNext"),
         retrying: t("slime.retrying"), five: t("slime.fiveHour"), weekly: t("slime.weekly"),
         day: t("slime.day"), hour: t("cd.hour"), minute: t("cd.min"),

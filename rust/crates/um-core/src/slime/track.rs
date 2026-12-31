@@ -62,6 +62,7 @@ impl Tracker {
             layouts: ctx.layouts,
             view: self.view,
             detail_rows: ctx.detail_rows,
+            simple: ctx.simple,
         }
     }
     fn how(&self, ctx: &Ctx<'_>) -> Open {

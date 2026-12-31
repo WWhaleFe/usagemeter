@@ -8,7 +8,7 @@ pub enum View {
     #[default]
     Glance,
     Detail,
-    /// 모든 AI의 이름과 %만. 배치를 고치지 않는다.
+    /// 모든 AI의 이름과 %만.
     Simple,
 }
 
@@ -25,9 +25,51 @@ impl From<CardView> for View {
 /// 간단히 보기에서 AI 한 칸의 높이(아래 간격 포함)와 간격.
 pub const SIMPLE: (f64, f64) = (44., 8.);
 
+/// 자세히 보기의 열 수에 따른 폭(한 칸 184, 사이 20, 좌우 16. 한 열은 더 넓다).
+pub const DETAIL_W: [f64; 3] = [240., 400., 604.];
+
 /// 간단히 보기에서 이름이 들어가는 폭을 지키는 가장 적은 줄 수.
-pub fn simple_rows(n: usize, w: f64) -> usize {
+/// `cols`를 정했으면 그대로 따른다.
+pub fn simple_rows(n: usize, w: f64, cols: u8) -> usize {
+    if cols > 0 { return n.max(1).div_ceil(cols as usize); }
     (1..n).find(|r| w / n.div_ceil(*r) as f64 >= 46.).unwrap_or(n.max(1))
+}
+
+/// 자세히 보기에서 AI마다 차지하는 자리. `w`는 항목의 폭, `rows`는 AI마다의 한도 수.
+pub fn detail_cells(w: f64, rows: &[usize]) -> Vec<Rect> {
+    let columns = if w <= DETAIL_W[0] { 1 } else if w < DETAIL_W[2] { 2 } else { 3 };
+    let cw = (w - 32. - 20. * (columns - 1) as f64) / columns as f64;
+    let mut y = 44.;
+    let mut out = Vec::new();
+    for row in rows.chunks(columns) {
+        let h = |n: &usize| 24. + *n as f64 * 34.;
+        out.extend(row.iter().enumerate().map(|(col, n)| [16. + col as f64 * (cw + 20.), y, cw, h(n)]));
+        y += row.iter().map(h).fold(0., f64::max) + 12.;
+    }
+    out
+}
+
+/// 고칠 때 칸의 테두리가 내용 밖으로 나가는 거리(좌우, 위). 간단히는 칸이 붙어 있어 좌우를 줄인다.
+pub const PART_PAD: [(f64, f64); 2] = [(8., 4.), (-1., 3.)];
+
+/// 자세히·간단히 항목을 고칠 수 있게 AI 칸으로 나눈다. `ais`는 보이는 차례의 AI와 한도 수. 다른 항목이면 비어 있다.
+pub fn parts(item: &Item, ais: &[(String, usize)], cols: u8) -> Vec<Item> {
+    let (cells, (px, py)): (Vec<Rect>, _) = match item.kind {
+        ItemKind::Detail => (detail_cells(item.w, &ais.iter().map(|a| a.1).collect::<Vec<_>>()), PART_PAD[0]),
+        ItemKind::Simple => {
+            let n = ais.len().max(1);
+            let rows = simple_rows(n, item.w, cols);
+            let cols = if cols > 0 { n.min(cols as usize) } else { n.div_ceil(rows) };
+            let (w, step) = (item.w / cols as f64, (item.h + SIMPLE.1) / rows as f64);
+            ((0..n).map(|i| [(i % cols) as f64 * w, (i / cols) as f64 * step, w, step - SIMPLE.1]).collect(), PART_PAD[1])
+        }
+        _ => return vec![],
+    };
+    ais.iter().zip(cells).enumerate().map(|(index, ((ai, _), [x, y, w, h]))| Item {
+        kind: ItemKind::Part { ai: ai.clone(), index },
+        cw: 0, ch: 0,
+        x: item.x + x - px, y: item.y + y - py, w: w + px * 2., h: h + py + 3.,
+    }).collect()
 }
 
 /// 화면 상태. 앱이 `DisplayInfo`에서 만들어 넘긴다.
@@ -90,6 +132,8 @@ pub enum ItemKind {
     Header,
     Detail,
     Simple,
+    /// 자세히·간단히를 고치는 동안 떼어 놓은 AI 한 칸(보이는 차례로 `index`번째).
+    Part { ai: String, index: usize },
     Toast,
 }
 
@@ -136,6 +180,7 @@ impl Item {
             ItemKind::Header => "hd".into(),
             ItemKind::Detail => "dt".into(),
             ItemKind::Simple => "sm".into(),
+            ItemKind::Part { ai, .. } => format!("part:{ai}"),
             ItemKind::Toast => "ts".into(),
         }
     }
@@ -250,6 +295,8 @@ pub struct Ctx<'a> {
     pub layouts: &'a Layouts,
     pub view: View,
     pub detail_rows: &'a [usize],
+    /// 간단히 보기에 나오는 AI 수.
+    pub simple: usize,
 }
 impl Ctx<'_> {
     pub fn radius(&self) -> f64 {
@@ -324,16 +371,23 @@ impl Ctx<'_> {
     }
     pub fn detail_size(&self, k: Kind) -> (f64, f64) {
         let hh = |n: usize| 28. + n as f64 * 34.;
-        if k == Kind::V {
+        // 보일 AI가 없으면 안내 한 줄이 들어갈 자리를 둔다.
+        let list = if self.detail_rows.is_empty() { &[1][..] } else { self.detail_rows };
+        let cols = match self.cfg.detail_view.cols {
+            0 if k == Kind::V => 1,
+            0 => 2,
+            c => (c as usize).min(list.len()),
+        };
+        if cols == 1 {
             (
                 240.,
-                HD + 8. + self.detail_rows.iter().map(|&n| hh(n) + 8.).sum::<f64>() + 8.,
+                HD + 8. + list.iter().map(|&n| hh(n) + 8.).sum::<f64>() + 8.,
             )
         } else {
-            let rows = self.detail_rows.chunks(2);
+            let rows = list.chunks(cols);
             let n = rows.len();
             (
-                400.,
+                DETAIL_W[cols - 1],
                 HD + 8.
                     + rows
                         .map(|a| a.iter().map(|&n| hh(n)).fold(0., f64::max))
@@ -352,15 +406,16 @@ impl Ctx<'_> {
     }
     /// 간단히 보기는 어느 자리에서나 같은 모양이다. 윗줄 단추가 다 들어가는 폭까지만 줄인다.
     fn simple(&self, head: bool) -> (f64, f64, Vec<Item>) {
-        let n = self.detail_rows.len();
-        let mut w = PX * 2. + n.clamp(1, 6) as f64 * 56.;
+        let (n, cols) = (self.simple, self.cfg.simple_view.cols);
+        let wide = if cols > 0 { n.min(cols as usize).max(1) } else { n.clamp(1, 6) };
+        let mut w = PX * 2. + wide as f64 * 56.;
         if head {
             let bar = if self.cfg.head_btn == BtnLook::Text { 268. } else { 148. };
             w = w.max(bar + self.header(0.).x * 2.);
         }
         let top = if head { HD + 4. } else { PT };
         let inner = w - PX * 2.;
-        let h = simple_rows(n, inner) as f64 * SIMPLE.0 - SIMPLE.1;
+        let h = simple_rows(n, inner, cols) as f64 * SIMPLE.0 - SIMPLE.1;
         let mut items = vec![Self::special(ItemKind::Simple, PX, top, inner, h)];
         if head {
             items.push(self.header(w));

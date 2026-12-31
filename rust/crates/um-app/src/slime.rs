@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use tauri::{AppHandle, Manager};
 use um_core::slime::config::{DockWay, Hotkey, Kind, Layouts, Material, MenuWay, Open, Place, PosMode, SlimeConfig, TapAt, TapMark, TapShape, Tone, pale};
 use um_core::slime::edit::{self, Op};
-use um_core::slime::layout::{Ctx, Env, G, ItemKind, Layout, Target, View, cell_size};
+use um_core::slime::layout::{Ctx, Env, G, Item, ItemKind, Layout, Target, View, cell_size};
 use um_core::slime::motion::{self, Motion, Phase, Spring};
 use um_core::slime::track::{Mods, Tracker};
 use um_platform::display::{self, DisplayInfo, TaskbarSide};
@@ -61,13 +61,13 @@ struct Drag {
     from: (f64, f64),
     at: (f64, f64),
     /// 놓으면 할 일.
-    op: Option<Op>,
+    op: Option<Act>,
     /// 놓을 자리(x, y, w, h, 놓을 수 있는지). x, y는 화면 안, w, h는 배율 전 pt.
     drop: Option<(f64, f64, f64, f64, bool)>,
 }
 
-/// 설정 창이 보여 달라고 한 자리. `tap`이면 상자 대신 여는 버튼을 보인다. `avoid`가 있으면 그 창(주 화면 왼쪽 위 원점)을 가장 덜 가리는 자리로 옮긴다.
-struct Preview { place: Place, avoid: Option<[f64; 4]>, tap: bool }
+/// 설정 창이 보여 달라고 한 자리와 보기(없으면 처음 보일 내용). `tap`이면 상자 대신 여는 버튼을 보인다. `avoid`가 있으면 그 창(주 화면 왼쪽 위 원점)을 가장 덜 가리는 자리로 옮긴다.
+struct Preview { place: Place, avoid: Option<[f64; 4]>, tap: bool, view: Option<View> }
 
 struct Slime {
     app: AppHandle,
@@ -85,6 +85,7 @@ struct Slime {
     cfg: SlimeConfig,
     layouts: Layouts,
     detail_rows: Vec<usize>,
+    simple: usize,
     data: Option<SlimeData>,
     fill: um_core::settings::BarFillMode,
     /// 자료·설정이 바뀔 때마다 늘어 항목 그림을 다시 그리게 한다.
@@ -108,8 +109,8 @@ struct Slime {
     close_keys: bool,
     /// 설정 창이 열어 두라고 한 자리. 클릭과 닫는 키는 받지 않는다.
     preview: Option<Preview>,
-    /// 배치 편집 중이면 (종류, 고른 항목).
-    edit: Option<(Kind, Option<usize>)>,
+    /// 배치 편집 중이면 (종류, 보기, 고른 항목).
+    edit: Option<(Kind, View, Option<usize>)>,
     /// 편집에서 마지막으로 무언가 바꾼 시각.
     held_at: f64,
     /// 배치 편집 중 마지막으로 본 마우스 자리.
@@ -153,7 +154,7 @@ pub fn init(app: &AppHandle) {
     SLIME.with(|s| {
         *s.borrow_mut() = Some(Slime {
             app: app.clone(), win, tracker: Tracker::default(), motion: Motion::default(), want_under: (false, false), under: (false, false), ticker: None, displays: display::displays(), display: None,
-            env: Env::default(), cfg: SlimeConfig::default(), layouts: Layouts { h: none.clone(), v: none.clone(), c: none }, detail_rows: vec![],
+            env: Env::default(), cfg: SlimeConfig::default(), layouts: Layouts { h: none.clone(), v: none.clone(), c: none }, detail_rows: vec![], simple: 0,
             data: None, fill: Default::default(), revision: 0, shown: (Phase::Closed, None), painted: HashMap::new(), hover: None, hover_at: 0.0, tip: None,
             scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, tap_look: false, strip: None,
         })
@@ -172,12 +173,13 @@ pub fn refresh_displays() {
 pub fn refresh(st: &AppState) {
     with(|s| {
         s.dirty |= s.cfg != st.slime;
-        let edit = st.slime_edit.as_ref().map(|e| (e.kind, e.sel));
-        if edit.map(|e| e.0) != s.edit.map(|e| e.0) {
+        let edit = st.slime_edit.as_ref().map(|e| (e.kind, e.view, e.sel));
+        let on = |e: (Kind, View, _)| (e.0, e.1);
+        if edit.map(on) != s.edit.map(on) {
             // 열려 있던 상자는 접고 편집할 상자만 남긴다.
             let (t, ctx) = s.split();
             t.close_now(&ctx);
-            t.view = View::Glance;
+            t.view = edit.map_or(View::Glance, |e| e.1);
             s.drag = None;
             s.dirty = true;
             if edit.is_none() { (s.home, s.grab) = (None, None); }
@@ -195,7 +197,7 @@ pub fn refresh(st: &AppState) {
 }
 
 /// 설정 창에서 바꾼 모습을 잠깐 보여 준다. None이면 가라앉는다. `fixed`면 설정 창을 가려도 그 자리에 띄우고, `tap`이면 여는 버튼을 보인다.
-pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool, tap: bool) {
+pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool, tap: bool, view: Option<View>) {
     let avoid = app.get_webview_window("settings").filter(|_| !fixed).and_then(|w| {
         let (p, s) = (w.outer_position().ok()?, w.outer_size().ok()?);
         let k = if cfg!(windows) { 1.0 } else { w.scale_factor().ok()? };
@@ -205,9 +207,10 @@ pub fn preview(app: &AppHandle, place: Option<Place>, fixed: bool, tap: bool) {
     let st = crate::shared(app);
     let Ok(st) = st.lock() else { return };
     with(|s| {
-        s.preview = place.map(|place| Preview { place, avoid, tap });
+        s.preview = place.map(|place| Preview { place, avoid, tap, view });
         if place.is_some() { s.held_at = now(); }
         if place.is_some() && s.ticker.is_none() { s.wake_preview(&st); }
+        if place.is_some() { s.rest_view(); (s.dirty, s.moving) = (true, true); }
     });
 }
 
@@ -291,8 +294,8 @@ pub fn on_mouse(app: &AppHandle, x: f64, y: f64, kind: MouseKind) -> bool {
 enum Press {
     Act(Action),
     Edit(Act),
-    /// 뜬 상자에서 고치기 시작(종류, 누른 항목).
-    Begin(Kind, usize),
+    /// 뜬 상자에서 고치기 시작(종류, 보기, 누른 항목).
+    Begin(Kind, View, usize),
     /// 편집 닫기 단추. 고치기만 끝내고 상자는 남긴다.
     Done,
     /// 뜬 상자에서 고치기 끝. 상자 안을 눌러 끝냈으면 true.
@@ -307,17 +310,17 @@ fn run(app: &AppHandle, p: Press) {
     match p {
         Press::Act(a) => act(app, a),
         Press::Edit(a) => crate::slime_edit::run(app, a),
-        Press::Begin(kind, i) => crate::slime_edit::begin(app, kind, i),
+        Press::Begin(kind, view, i) => crate::slime_edit::begin(app, kind, view, i),
         Press::Finish(_) => crate::slime_edit::end(app),
         Press::Done => {
-            let home = with(|s| s.home).flatten();
+            let Some((home, view)) = with(|s| (s.home, s.tracker.view)) else { return };
             crate::slime_edit::end(app);
             with(|s| {
                 let now = now();
                 // 커서가 상자 밖의 단추 위에 있으므로 단축키로 연 상자처럼 잠시 둔다.
                 s.tracker.hover = home.map(|t| Target { key: true, ..t });
                 s.tracker.t_out = Some(now + DONE_HOLD);
-                s.tracker.view = View::Glance;
+                s.tracker.view = view;
                 s.tracker.touch(now);
                 (s.dirty, s.moving) = (true, true);
             });
@@ -402,7 +405,7 @@ pub mod script {
                 std::thread::sleep(Duration::from_secs(2));
                 if k == "preview" {
                     let g = h.clone();
-                    let _ = h.run_on_main_thread(move || super::preview(&g, Some(super::Place::T), true, false));
+                    let _ = h.run_on_main_thread(move || super::preview(&g, Some(super::Place::T), true, false, None));
                     return;
                 }
                 let _ = crate::slime_edit::command(&h, serde_json::json!({ "cmd": "start", "kind": k }));
@@ -519,13 +522,13 @@ pub fn joined(ds: &[DisplayInfo], d: &DisplayInfo, corner: f64) -> Vec<Place> {
 
 impl Slime {
     fn split(&mut self) -> (&mut Tracker, Ctx<'_>) {
-        let Slime { tracker, env, cfg, layouts, detail_rows, .. } = self;
+        let Slime { tracker, env, cfg, layouts, detail_rows, simple, .. } = self;
         let view = tracker.view;
-        (tracker, Ctx { env, cfg, layouts, view, detail_rows })
+        (tracker, Ctx { env, cfg, layouts, view, detail_rows, simple: *simple })
     }
 
     fn ctx(&self) -> Ctx<'_> {
-        Ctx { env: &self.env, cfg: &self.cfg, layouts: &self.layouts, view: self.tracker.view, detail_rows: &self.detail_rows }
+        Ctx { env: &self.env, cfg: &self.cfg, layouts: &self.layouts, view: self.tracker.view, detail_rows: &self.detail_rows, simple: self.simple }
     }
 
     fn screen_of(&self, x: f64, y: f64) -> Option<(&DisplayInfo, f64, f64)> {
@@ -556,14 +559,20 @@ impl Slime {
         self.cfg = st.slime.clone();
         self.fill = st.main.bar_fill_mode;
         let data = crate::slime_data::build(&self.app, st, &self.views);
-        self.detail_rows = data.ais.iter().map(|a| a.items.len()).collect();
+        self.detail_rows = data.detail_ais().iter().map(|a| a.items.len()).collect();
+        self.simple = data.simple_ais().len();
         self.layouts = edit::snug(crate::slime_edit::current(st));
         if let Some(d) = &self.display { self.env = Env { off: self.off_at(d), ..env_of(d, &self.cfg, hot_corners(st)) }; }
         self.data = Some(data);
         self.tracker.base = self.cfg.open_view.into();
         // 닫혀 있을 때만 바꾼다. 열린 상자의 화면과 편집 중인 배치는 그대로 둔다.
-        if self.tracker.hover.is_none() && self.edit.is_none() { self.tracker.view = self.tracker.base; }
+        self.rest_view();
         self.revision += 1;
+    }
+
+    /// 마우스로 연 상자가 아니면 처음 보일 내용이나 미리 볼 보기로 둔다.
+    fn rest_view(&mut self) {
+        if self.tracker.hover.is_none() && self.edit.is_none() { self.tracker.view = self.preview.as_ref().filter(|_| self.held()).and_then(|p| p.view).unwrap_or(self.tracker.base); }
     }
 
     /// 커서가 있는 화면에서 깨어난다. 열 수 없는 상황이면 false.
@@ -613,7 +622,7 @@ impl Slime {
         let places = &self.cfg.places;
         let order: Vec<Place> = match self.edit {
             // 편집할 종류의 자리. 켜 둔 자리를 먼저 쓰고, 다 꺼져 있어도 편집은 된다.
-            Some((k, _)) => {
+            Some((k, ..)) => {
                 let of = |on: bool| [Place::T, Place::B, Place::L, Place::R, Place::Tl, Place::Tr, Place::Bl, Place::Br].into_iter()
                     .filter(move |p| p.kind() == k && places.contains(p) == on);
                 of(true).chain(of(false)).collect()
@@ -640,6 +649,24 @@ impl Slime {
             side(r[0] * k, r[2] * k, w[0] - g[0], w[2] - g[0]) * side(r[1] * k, r[3] * k, w[1] - g[1], w[3] - g[1])
         }).sum::<f64>();
         spots.min_by(|a, b| hidden(a).total_cmp(&hidden(b)))
+    }
+
+    /// 이 보기의 AI 칸들. 한눈에 보기에는 없다.
+    fn parts(&self, l: &Layout) -> Vec<Item> {
+        let Some(d) = &self.data else { return vec![] };
+        let (ais, cols) = if self.tracker.view == View::Simple { (d.simple_ais(), self.cfg.simple_view.cols) } else { (d.detail_ais(), self.cfg.detail_view.cols) };
+        let ais: Vec<_> = ais.iter().map(|a| (a.id.clone(), a.items.len())).collect();
+        l.items.iter().flat_map(|i| um_core::slime::layout::parts(i, &ais, cols)).collect()
+    }
+
+    /// 간단히·자세히를 고치는 동안에는 한 덩어리를 AI 칸으로 바꿔 놓는다.
+    fn apart(&self, mut l: Layout) -> Layout {
+        let parts = if self.edit.is_some() { self.parts(&l) } else { vec![] };
+        if !parts.is_empty() {
+            l.items.retain(|i| !matches!(i.kind, ItemKind::Detail | ItemKind::Simple));
+            l.items.extend(parts);
+        }
+        l
     }
 
     /// 여는 버튼 미리보기. 한 곳에서만 나오면 그 자리, 아니면 켜 둔 첫 자리.
@@ -696,6 +723,7 @@ impl Slime {
             self.moving = self.motion.step(dt, visible, k == Some(Kind::V), k == Some(Kind::C), self.cfg.bounce, self.reduce.0);
             if let Some(l) = &l { self.present(l, phase, visible); }
         }
+        if phase == Phase::Closed && !self.moving { self.rest_view(); }
         // 다 가라앉았고 기다리는 것도 없으면 잠든다. 키를 기다리는 중이면 가장자리에 있는 동안 깨어 있는다.
         let waiting = self.held() && self.cfg.box_on() || self.tracker.hover.is_some() || self.tracker.peek.is_some() || self.tracker.next_deadline().is_some();
         if phase == Phase::Closed && !self.moving && !waiting && !(near && (self.cfg.open == Open::Mod || self.tracker.mute)) { self.sleep(); }
@@ -710,11 +738,13 @@ impl Slime {
         let on = cursor.is_some_and(|(x, y)| tracker.interactive_at(x, y) || (ctx.cfg.open == Open::Click && tracker.near_bump(&ctx, x, y)));
         let mut peek = tracker.peek;
         if self.edit.is_none() { self.win.set_interactive(on); }
+        // 마우스로 연 상자가 막 닫혔으면 미리 볼 보기로 바꾼 뒤 크기를 잰다.
+        if phase == Phase::Closed && self.held() { self.rest_view(); }
         if phase == Phase::Closed && let Some((t, l)) = self.preview_tap() {
             self.tracker.last = Some((Phase::Closed, l.clone()));
             self.win.set_interactive(false);
             (phase, layout, peek) = (Phase::Peek, Some(l), Some(t));
-        } else if phase == Phase::Closed && let Some(l) = self.preview_layout() {
+        } else if phase == Phase::Closed && let Some(l) = self.preview_layout().map(|l| self.apart(l)) {
             // Closed로 적어 두면 클릭은 뒤로 흐르고, 가라앉을 때 쓸 모양은 남는다.
             self.tracker.last = Some((Phase::Closed, l.clone()));
             if self.edit.is_some() {
@@ -732,7 +762,7 @@ impl Slime {
         }
         let changed = (phase, &layout) != (self.shown.0, &self.shown.1) || std::mem::take(&mut self.dirty);
         if changed || phase == Phase::Peek {
-            let ctx = Ctx { env: &self.env, cfg: &self.cfg, layouts: &self.layouts, view: self.tracker.view, detail_rows: &self.detail_rows };
+            let ctx = Ctx { env: &self.env, cfg: &self.cfg, layouts: &self.layouts, view: self.tracker.view, detail_rows: &self.detail_rows, simple: self.simple };
             self.motion.retarget(&ctx, phase, layout.as_ref(), peek.as_ref());
             self.moving = true;
         }
@@ -850,7 +880,7 @@ impl Slime {
     fn paint(&self) -> Paint<'_> {
         Paint {
             cfg: &self.cfg, words: self.data.as_ref().map_or(&draw::NO_WORDS, |d| &d.words), fill: self.fill, look: self.look(), view: self.tracker.view,
-            edit: self.edit.map(|(_, sel)| EditPaint {
+            edit: self.edit.map(|(_, _, sel)| EditPaint {
                 selected: sel.and_then(|i| self.shown.1.as_ref()?.items.iter().find(|w| index(w) == Some(i)).map(|w| w.key())),
                 dragging: self.drag.as_ref().map(|d| d.key.clone()),
             }),
@@ -1063,7 +1093,7 @@ impl Slime {
             return Press::Pass;
         };
         if right && self.shown.1.as_ref().is_some_and(|l| on_box(l, lx, ly)) { return Press::Close; }
-        if let Some((kind, _)) = self.edit { return self.edit_press(kind, lx, ly); }
+        if let Some((kind, ..)) = self.edit { return self.edit_press(kind, lx, ly); }
         // 설정 창이 보여 주는 상자는 누르면 닫힌다.
         if self.previewing() && self.shown.1.as_ref().is_some_and(|l| on_box(l, lx, ly)) {
             self.held_at = f64::NEG_INFINITY;
@@ -1092,7 +1122,7 @@ impl Slime {
     fn item_at(&self, x: f64, y: f64) -> Option<usize> {
         let l = self.shown.1.as_ref().filter(|_| self.shown.0 == Phase::Open)?;
         let (x, y) = ((x - l.ox) / l.s, (y - l.oy) / l.s);
-        l.items.iter().find(|w| x >= w.x && y >= w.y && x < w.x + w.w && y < w.y + w.h).and_then(index)
+        l.items.iter().chain(&self.parts(l)).find(|w| index(w).is_some() && x >= w.x && y >= w.y && x < w.x + w.w && y < w.y + w.h).and_then(index)
     }
 
     /// 누르고 있는 항목을 살핀다. 떼면 원래 할 일, 오래 누르면 그 자리에서 고치기 시작.
@@ -1106,7 +1136,7 @@ impl Slime {
         } else if let (Some(t), Some(l)) = (self.tracker.hover, &self.shown.1) {
             let kind = self.cfg.board(l.k);
             (self.home, self.grab) = (Some(t), Some((h.i, h.x, h.y)));
-            self.commit = Some(Press::Begin(kind, h.i));
+            self.commit = Some(Press::Begin(kind, self.tracker.view, h.i));
         }
     }
 
@@ -1126,10 +1156,11 @@ impl Slime {
         if self.shown.1.as_ref().is_some_and(|l| self.on_done(l, x, y)) { return Press::Done; }
         let Some(l) = self.shown.1.as_ref().filter(|l| on_box(l, x, y)) else { return if own { Press::Finish(false) } else { Press::Pass } };
         if own && self.hit(x, y).and_then(|h| h.action) == Some(Action::Close) { return Press::Finish(true); }
-        let hit = l.items.iter().rev().find_map(|w| Some((index(w)?, w.key(), draw::edit_hit(w, (x - l.ox) / l.s - w.x, (y - l.oy) / l.s - w.y)?)));
-        let Some((i, key, hit)) = hit else { return Press::Handled };
+        let hit = l.items.iter().rev().find_map(|w| Some((w, draw::edit_hit(w, (x - l.ox) / l.s - w.x, (y - l.oy) / l.s - w.y)?)));
+        let Some((w, hit)) = hit else { return Press::Handled };
+        let (Some(i), key) = (index(w), w.key()) else { return Press::Handled };
         match hit {
-            EditHit::Remove => return Press::Edit(Act::Op(Op::Remove { i })),
+            EditHit::Remove => return Press::Edit(match &w.kind { ItemKind::Part { ai, .. } => Act::Hide(ai.clone()), _ => Act::Op(Op::Remove { i }) }),
             EditHit::Resize if kind == Kind::C => return Press::Edit(Act::Op(Op::Cycle { i })),
             _ => {}
         }
@@ -1149,20 +1180,24 @@ impl Slime {
         if self.drag.is_none() { return; }
         self.moving = true;
         if !mouse_down() {
-            self.commit = self.drag.take().and_then(|d| d.op).map(|op| Press::Edit(Act::Op(op)));
+            self.commit = self.drag.take().and_then(|d| d.op).map(Press::Edit);
             self.dirty = true;
             return;
         }
-        let (Some((x, y)), Some(l), Some((kind, _)), Some(d)) = (cursor, &self.shown.1, self.edit, &mut self.drag) else { return };
+        let (Some((x, y)), Some(l), Some((kind, view, _)), Some(d)) = (cursor, &self.shown.1, self.edit, &mut self.drag) else { return };
         let (dx, dy) = (x - d.from.0, y - d.from.1);
         if !d.resize && let Some(q) = self.motion.items.get_mut(&d.key) { *q = (Spring::new(d.at.0 + dx), Spring::new(d.at.1 + dy)); }
         // 살짝 누른 것은 고르기만 한다.
         if d.drop.is_none() && dx.hypot(dy) < 4.0 { return; }
         let at = |ix: f64, iy: f64, w, h, ok| Some((l.ox + ix * l.s, l.oy + iy * l.s, w, h, ok));
-        if kind == Kind::C {
+        if kind == Kind::C || view != View::Glance {
             let far = |w: &um_core::slime::layout::Item| (l.ox + (w.x + w.w / 2.0) * l.s - x).hypot(l.oy + (w.y + w.h / 2.0) * l.s - y);
             let Some((to, w)) = l.items.iter().filter_map(|w| Some((index(w)?, w))).min_by(|a, b| far(a.1).total_cmp(&far(b.1))) else { return };
-            d.op = (to != d.i).then_some(Op::Order { i: d.i, to });
+            let id = |i| l.items.iter().find_map(|w| match &w.kind { ItemKind::Part { ai, index } if *index == i => Some(ai.clone()), _ => None });
+            d.op = (to != d.i).then(|| match (id(d.i), id(to)) {
+                (Some(ai), Some(at)) => Act::Shift { ai, to: at, sel: to },
+                _ => Act::Op(Op::Order { i: d.i, to }),
+            });
             d.drop = at(w.x, w.y, w.w, w.h, true);
             return;
         }
@@ -1172,7 +1207,7 @@ impl Slime {
         let sz = cell_size(self.cfg.ring_size);
         let (sx, sy) = (sz.cw + G, sz.ch + G);
         let p = edit::plan(kind, g, d.i, (dx / l.s / sx).round() as i32, (dy / l.s / sy).round() as i32, d.resize);
-        d.op = (p.ok && (p.x, p.y, p.w, p.h) != (c.x, c.y, c.w, c.h)).then_some(if d.resize { Op::Resize { i: d.i, dw: p.w - c.w, dh: p.h - c.h } } else { Op::Place { i: d.i, x: p.x, y: p.y, w: p.w, h: p.h } });
+        d.op = (p.ok && (p.x, p.y, p.w, p.h) != (c.x, c.y, c.w, c.h)).then_some(Act::Op(if d.resize { Op::Resize { i: d.i, dw: p.w - c.w, dh: p.h - c.h } } else { Op::Place { i: d.i, x: p.x, y: p.y, w: p.w, h: p.h } }));
         d.drop = at(w.x + (p.x - c.x) as f64 * sx, w.y + (p.y - c.y) as f64 * sy, p.w as f64 * sx - G, p.h as f64 * sy - G, p.ok);
     }
 
@@ -1256,7 +1291,7 @@ fn close_if_open(s: &mut Slime) {
 
 /// 배치에서 몇 번째 항목인지. 머리줄 같은 것은 None.
 fn index(i: &um_core::slime::layout::Item) -> Option<usize> {
-    if let ItemKind::Widget { index, .. } = i.kind { Some(index) } else { None }
+    if let ItemKind::Widget { index, .. } | ItemKind::Part { index, .. } = i.kind { Some(index) } else { None }
 }
 
 /// 양 끝이 둥근 단추의 윤곽.

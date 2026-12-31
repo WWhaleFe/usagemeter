@@ -79,12 +79,12 @@ mod tests {
     use AppLanguage::*;
 
     /// `strings.json`의 키 수. 키를 더하거나 빼면 함께 고친다.
-    const SWIFT_KEYS: usize = 267;
+    const SWIFT_KEYS: usize = 255;
 
     #[test]
     fn 사용량_표시_모드의_문구와_보조_값() {
         use crate::settings::BarFillMode::{Remaining, Used};
-        for key in ["menu.line5h", "menu.lineWeekly", "info.5h", "info.weekly", "info.opus", "chart.titleFmt",
+        for key in ["menu.line5h", "menu.lineWeekly",
             "disp.iconDesc", "disp.percentDesc", "subItems.desc", "subItems.used"] {
             assert_eq!(Remaining.text_key(key), key);
             assert!(has(Used.text_key(key)), "{key}");

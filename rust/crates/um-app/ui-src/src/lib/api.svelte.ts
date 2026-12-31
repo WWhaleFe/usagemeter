@@ -16,7 +16,10 @@ export type TrayDo = 'menu' | 'card' | 'box';
 export interface SlimeCell { t: 'ring' | 'chart' | 'percent' | 'trend' | 'trends' | 'bars' | 'reset' | 'pace' | 'tokens' | 'tools' | 'limits' | 'week' | 'days' | 'heat' | 'resets' | 'tokenDays' | 'models' | 'detail' | 'simple'; ai?: string; x?: number; y?: number; w: number; h?: number }
 export interface SlimeGrid { c: number; r: number; w: SlimeCell[] }
 export interface SlimeLayouts { h: SlimeGrid; v: SlimeGrid; c: SlimeGrid }
+/** 간단히·자세히 보기에서 AI를 놓는 차례와 보이지 않을 것. cols 0 = 자리에 맞춤. */
+export interface ViewSet { cols: number; order: string[]; off: string[]; limitsOff: string[] }
 export interface SlimeCfg {
+  simpleView: ViewSet; detailView: ViewSet;
   mode: 'box' | 'line' | 'both';
   places: SlimePlace[];
   open: 'hover' | 'click' | 'mod' | 'off';
@@ -85,6 +88,7 @@ export interface SlimeCfg {
   trayLeft: TrayDo; trayRight: TrayDo; trayInfo: boolean; vSame: boolean; vTurn: boolean; headBtn: 'icon' | 'text'; toolBtn: 'icon' | 'text'; trayHover: boolean;
   mainColor: boolean;
   myColors: { name: string; colors: Record<string, any> }[];
+  myPresets: { name: string; values: Record<string, any> }[];
   color: string;
   subMode: 'dark' | 'light' | 'same' | 'custom';
   subAmt: number;

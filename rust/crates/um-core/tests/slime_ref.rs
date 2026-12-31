@@ -131,7 +131,7 @@ fn 시안과_모든_자리_계산이_같다() {
             } else {
                 View::Glance
             },
-            detail_rows: &[3, 3, 2, 2],
+            detail_rows: &[3, 3, 2, 2], simple: 4,
         };
         // 사각형 꼭짓점은 시안과 달리 위·아래 배치를 그대로 쓴다.
         let tg = target(c);
@@ -189,7 +189,7 @@ fn 정지한_윤곽과_빛나는_테두리가_같다() {
             cfg: &cfg,
             layouts: &layouts,
             view: View::Glance,
-            detail_rows: &[3, 3, 2, 2],
+            detail_rows: &[3, 3, 2, 2], simple: 4,
         };
         let l = ctx
             .solve(&target(c), c["toast"].as_bool().unwrap_or(false))
@@ -234,7 +234,7 @@ fn 사십_프레임의_용수철이_같다() {
             cfg: &cfg,
             layouts: &layouts,
             view: View::Glance,
-            detail_rows: &[3, 3, 2, 2],
+            detail_rows: &[3, 3, 2, 2], simple: 4,
         };
         let l = ctx.solve(&target(c), false).unwrap();
         let mut m = Motion::default();
@@ -289,7 +289,7 @@ fn with_ctx(f: impl FnOnce(&Ctx<'_>)) {
         cfg: &cfg,
         layouts: &layouts,
         view: View::Glance,
-        detail_rows: &[3, 3, 2, 2],
+        detail_rows: &[3, 3, 2, 2], simple: 4,
     };
     f(&ctx);
 }
@@ -532,7 +532,7 @@ fn 비하인드_독에서_모든_항목이_겹치지_않음() {
                             cfg: &cfg,
                             layouts: &layouts,
                             view,
-                            detail_rows: &detail_rows,
+                            detail_rows: &detail_rows, simple: count,
                         };
                         let t = c.aim(p, false).unwrap();
                         let l = c.solve(&t, false).unwrap();
@@ -716,7 +716,7 @@ fn 예고와_이동과_닫힘을_반복해도_시안과_같다() {
                 cfg: &cfg,
                 layouts: &layouts,
                 view: View::Glance,
-                detail_rows: &[3, 3, 2, 2],
+                detail_rows: &[3, 3, 2, 2], simple: 4,
             };
             let l = ctx.solve(&target(c), false).unwrap();
             let phase = match step["phase"].as_str().unwrap() {
@@ -769,9 +769,12 @@ fn 예고와_이동과_닫힘을_반복해도_시안과_같다() {
 #[test]
 fn 자세히_화면은_계정_수를_따른다() {
     with_ctx(|c| {
-        for rows in [&[][..], &[2][..], &[2, 3, 1][..], &[2, 3, 1, 4, 2][..]] {
+        // 보일 AI가 없으면 안내 한 줄의 자리(한도 하나인 AI와 같은 높이)를 둔다.
+        let none = Ctx { detail_rows: &[], simple: 0, ..*c };
+        assert_eq!(none.detail_size(Kind::H).1, Ctx { detail_rows: &[1], ..none }.detail_size(Kind::H).1);
+        for rows in [&[2][..], &[2, 3, 1][..], &[2, 3, 1, 4, 2][..]] {
             let c = Ctx {
-                detail_rows: rows,
+                detail_rows: rows, simple: rows.len(),
                 ..*c
             };
             let (w, h) = c.detail_size(Kind::H);
@@ -845,7 +848,7 @@ fn 끈_자리와_끈_꼭짓점에서는_열지_않는다() {
     let layouts = Layouts::base(&["claude".to_string()]);
     let at = |cfg: &SlimeConfig, off, x, y| {
         let env = Env { off, ..screen() };
-        let c = Ctx { env: &env, cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2] };
+        let c = Ctx { env: &env, cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2], simple: 1 };
         c.zone_at(x, y, false).map(|t| t.p)
     };
     let (w, h) = (screen().w, screen().h);
@@ -871,7 +874,7 @@ fn 버튼과_상자의_자리를_따로_정한다() {
     let (bx, by) = (env.w / 4., env.h - 1.);
     for (pos_mode, place, away) in [(PosMode::Cursor, Place::B, false), (PosMode::Fixed, Place::B, true), (PosMode::Spot, Place::Tr, true)] {
         let cfg = SlimeConfig { pos_mode, pos: 80., box_place: Place::Tr, ..base.clone() };
-        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2] };
+        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2], simple: 1 };
         // 정한 곳 둘레가 아니면 나오지 않는다.
         for (x, y) in [(env.w / 2., by), (bx, 1.), (1., env.h / 2.), (bx, env.h - 40.)] {
             assert!(c.zone_at(x, y, false).is_none(), "{pos_mode:?} {x},{y}");
@@ -913,7 +916,7 @@ fn 어느_자리에_정해도_버튼을_눌러_연다() {
                 for (open, tap_shape) in [(Open::Hover, TapShape::Long), (Open::Click, TapShape::Long), (Open::Click, TapShape::Round), (Open::Click, TapShape::Thin), (Open::Click, TapShape::Arrow)] {
                     for box_place in [Place::T, Place::L, Place::Br] {
                         let cfg = SlimeConfig { open, tap_shape, tap_at: TapAt::Spot, tap_place, tap_pos, pos_mode: PosMode::Spot, box_place, box_pos: tap_pos, ..Default::default() };
-                        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2, 2] };
+                        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2, 2], simple: 2 };
                         let what = format!("{notch:?} {tap_place:?} {tap_pos} {open:?} {tap_shape:?} {box_place:?}");
                         let b = c.button().unwrap();
                         let (x, y) = (b.x.clamp(1., env.w - 1.), b.y.clamp(1., env.h - 1.));
@@ -941,7 +944,7 @@ fn 핫코너가_있는_꼭짓점에서는_열지_않는다() {
     let layouts = Layouts::base(&["claude".to_string()]);
     let at = |hot, x, y| {
         let env = Env { hot, ..screen() };
-        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2] };
+        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[2], simple: 1 };
         c.zone_at(x, y, false).map(|t| t.p)
     };
     let (w, h) = (screen().w, screen().h);
@@ -964,7 +967,7 @@ fn windows_작업_표시줄이_어느_변에_있어도_상자를_연다() {
         let env = Env { dock: Some((p, r)), ..base.clone() };
         for (way, opens) in [(DockWay::Behind, true), (DockWay::Cover, true), (DockWay::Above, true), (DockWay::Side, false), (DockWay::Hide, false)] {
             let cfg = SlimeConfig { dock_way: way, ..Default::default() };
-            let ctx = Ctx { env: &env, cfg: &cfg, layouts: &lay, view: View::Glance, detail_rows: &[2, 2, 2, 2] };
+            let ctx = Ctx { env: &env, cfg: &cfg, layouts: &lay, view: View::Glance, detail_rows: &[2, 2, 2, 2], simple: 4 };
             let mut t = Tracker::default();
             assert_eq!(t.open_under(&ctx, p, 700., 400., 1.), opens, "{p:?} {way:?}");
             if way == DockWay::Behind {
@@ -980,7 +983,7 @@ fn windows_작업_표시줄이_어느_변에_있어도_상자를_연다() {
     }
     // 작업 표시줄과 같은 색이면 바로 위에서 자란다. 위쪽에 두면 메뉴바처럼 그 아래에서 솟을 수 있다.
     let at = |env: &Env, cfg: &SlimeConfig, p| {
-        let ctx = Ctx { env, cfg, layouts: &lay, view: View::Glance, detail_rows: &[] };
+        let ctx = Ctx { env, cfg, layouts: &lay, view: View::Glance, detail_rows: &[], simple: 0 };
         ctx.aim(p, false).and_then(|t| ctx.solve(&t, false).ok()).unwrap().a
     };
     let same = SlimeConfig { mat: Material::Bar, ..Default::default() };
@@ -995,7 +998,7 @@ fn 떨어진_상자는_모든_자리에서_메뉴바와_독_안쪽에_뜬다() {
             let env = Env { dock: Some((ds, r)), ..screen() };
             let cfg = SlimeConfig { box_form: BoxForm::Float, float_gap: 20., ..Default::default() };
             let layouts = Layouts::base(&["a".into(), "b".into(), "c".into()]);
-            let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &[3, 3, 2] };
+            let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &[3, 3, 2], simple: 3 };
             let l = c.solve(&c.aim(p, false).unwrap(), false).unwrap();
             let z = [
                 if ds == Place::L { 92. } else { 20. },
@@ -1064,7 +1067,7 @@ fn 여는_버튼은_상자_모양과_상관없이_마우스가_닿은_화면_끝
         for dock_way in [DockWay::Behind, DockWay::Above, DockWay::Cover] {
             for (tap_form, tap_shape) in [TapForm::Slime, TapForm::Float].into_iter().flat_map(|f| [TapShape::Long, TapShape::Round, TapShape::Thin, TapShape::Arrow].map(|s| (f, s))) {
                 let cfg = SlimeConfig { box_form, dock_way, tap_form, tap_shape, open: Open::Click, ..Default::default() };
-                let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2] };
+                let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2], simple: 3 };
                 for (x, y) in [(500., 981.), (1., 500.), (1511., 500.), (300., 1.), (756., 1.), (1., 1.), (150., 1.), (1., 150.), (1511., 981.)] {
                     let mut t = Tracker::default();
                     t.pointer(&c, x, y, false, Mods::default(), 0.);
@@ -1098,7 +1101,7 @@ fn 세로로_바꾸지_않으면_옆면에도_가로_배치가_나온다() {
     for box_form in [BoxForm::Slime, BoxForm::Float] {
         let cfg = SlimeConfig { box_form, v_turn: false, ..Default::default() };
         for view in [View::Glance, View::Detail] {
-            let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &[3, 3, 2] };
+            let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &[3, 3, 2], simple: 3 };
             let at = |p: Place| {
                 let l = c.solve(&c.aim(p, false).unwrap(), false).unwrap();
                 assert!(l.a[0] >= 0. && l.a[2] <= env.w && l.a[1] >= 0. && l.a[3] <= env.h, "{p:?} {:?}", l.a);
@@ -1116,7 +1119,7 @@ fn 간단히_보기는_모든_자리에서_작고_같은_모양이다() {
     for box_form in [BoxForm::Slime, BoxForm::Float] {
         for header in [true, false] {
             let cfg = SlimeConfig { box_form, header, ..Default::default() };
-            let mut c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Simple, detail_rows: &[3, 3, 2, 1] };
+            let mut c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Simple, detail_rows: &[3, 3, 2, 1], simple: 4 };
             let at = |c: &Ctx<'_>, p: Place| c.solve(&c.aim(p, false).unwrap(), false).unwrap();
             let want = at(&c, Place::T).items;
             assert_eq!(want.len(), 1 + header as usize);
@@ -1135,7 +1138,7 @@ fn 배치가_다른_변으로_넘어갈_때_내용은_흩어지지_않고_상자
     let env = screen();
     let cfg = SlimeConfig::default();
     let layouts = Layouts::base(&["a".into(), "b".into(), "c".into()]);
-    let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2] };
+    let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2], simple: 3 };
     let at = |p: Place| c.solve(&c.aim(p, false).unwrap(), false).unwrap();
     for (from, to) in [(Place::B, Place::R), (Place::R, Place::B), (Place::T, Place::L)] {
         let mut m = Motion::default();
@@ -1178,7 +1181,7 @@ fn 보기를_바꿔도_머리줄은_제자리에_있다() {
         for pos_mode in [PosMode::Cursor, PosMode::Fixed] {
             for p in [Place::T, Place::B, Place::L, Place::R, Place::Tl, Place::Tr, Place::Bl, Place::Br, Place::M] {
                 let cfg = SlimeConfig { box_form: form, pos_mode, cshape: CornerShape::Rect, header: true, ..SlimeConfig::default() };
-                let mut c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2, 2] };
+                let mut c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view: View::Glance, detail_rows: &[3, 3, 2, 2], simple: 4 };
                 // 오른쪽 상자는 단추를 오른쪽 끝에 맞춘다.
                 let at = |l: &Layout| {
                     let i = l.items.iter().find(|i| i.kind == ItemKind::Header)?;
@@ -1195,4 +1198,76 @@ fn 보기를_바꿔도_머리줄은_제자리에_있다() {
             }
         }
     }
+}
+
+#[test]
+fn 자세히와_간단히는_고른_것만_고른_차례로_고른_열에_놓는다() {
+    use um_core::slime::config::ViewSet;
+    let ids: Vec<String> = ["claude", "gemini", "codex"].map(String::from).to_vec();
+    let mut v = ViewSet { order: vec!["codex".into()], off: vec!["gemini".into()], limits_off: vec!["codex/weekly".into()], ..Default::default() };
+    assert_eq!(ViewSet::default().pick(&ids), ids);
+    assert_eq!(v.pick(&ids), ["codex", "claude"]);
+    // 고른 AI가 모두 로그아웃돼 있어도 숨긴 AI는 나오지 않는다.
+    assert!(v.pick(&["gemini".into()]).is_empty());
+    v.forget("codex");
+    assert_eq!(v, ViewSet { off: vec!["gemini".into()], ..Default::default() });
+
+    let (env, layouts) = (screen(), Layouts::base(&ids));
+    let size = |d: u8, s: u8, view, k| {
+        let mut cfg = SlimeConfig::default();
+        (cfg.detail_view.cols, cfg.simple_view.cols) = (d, s);
+        let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &[3, 3, 2], simple: 3 };
+        if view == View::Detail { c.detail_size(k) } else { let (w, h, _) = c.card(); (w, h) }
+    };
+    // 자동은 예전 크기와 같다.
+    assert_eq!(size(0, 0, View::Detail, Kind::V), size(1, 0, View::Detail, Kind::H));
+    assert_eq!(size(0, 0, View::Detail, Kind::H), size(2, 0, View::Detail, Kind::V));
+    assert_eq!(size(3, 0, View::Detail, Kind::H).0, 604.);
+    assert_eq!(size(0, 0, View::Simple, Kind::H), size(0, 3, View::Simple, Kind::H));
+    // 한 열이면 세 줄이 되고, AI보다 많은 열은 AI 수만큼만 넓다.
+    let (one, six) = (size(0, 1, View::Simple, Kind::H), size(0, 6, View::Simple, Kind::H));
+    assert!(one.0 < six.0 && one.1 - six.1 == 88., "{one:?} {six:?}");
+    assert_eq!(six, size(0, 3, View::Simple, Kind::H));
+}
+#[test]
+fn 간단히와_자세히를_고칠_때_ai_칸은_서로_겹치지_않고_옮기고_뺄_수_있다() {
+    use um_core::slime::config::ViewSet;
+    use um_core::slime::layout::parts;
+    let env = screen();
+    let ids: Vec<String> = ["a", "b", "c", "d", "e"].map(String::from).into();
+    let rows = [3, 1, 2, 2, 1];
+    let layouts = Layouts::base(&ids);
+    for n in 1..=5 {
+        let ais: Vec<_> = ids.iter().cloned().zip(rows).take(n).collect();
+        for cols in 0..=6 {
+            for view in [View::Simple, View::Detail] {
+                let set = ViewSet { cols: if view == View::Detail { cols.min(3) } else { cols }, ..Default::default() };
+                let cfg = SlimeConfig { simple_view: set.clone(), detail_view: set.clone(), ..Default::default() };
+                let c = Ctx { env: &env, cfg: &cfg, layouts: &layouts, view, detail_rows: &rows[..n], simple: n };
+                for p in [Place::T, Place::L] {
+                    let l = c.solve(&c.aim(p, false).unwrap(), false).unwrap();
+                    let cells: Vec<_> = l.items.iter().flat_map(|i| parts(i, &ais, set.cols)).collect();
+                    assert_eq!(cells.len(), n);
+                    let (w, h) = ((l.a[2] - l.a[0]) / l.s, (l.a[3] - l.a[1]) / l.s);
+                    for (i, a) in cells.iter().enumerate() {
+                        assert!(a.x >= 0. && a.y >= 0. && a.x + a.w <= w && a.y + a.h <= h, "{view:?} {n} {cols} {a:?} {w}x{h}");
+                        assert!(a.w >= 46. && a.h >= 40., "{a:?}");
+                        for b in &cells[i + 1..] {
+                            assert!(a.x + a.w <= b.x || b.x + b.w <= a.x || a.y + a.h <= b.y || b.y + b.h <= a.y, "{view:?} {n} {cols}");
+                        }
+                    }
+                }
+            }
+        }
+    }
+    let show = |v: &ViewSet| v.pick(&ids).concat();
+    let mut v = ViewSet { off: vec!["c".into()], order: vec!["gone".into()], ..Default::default() };
+    v.shift(&ids, "a", "d");
+    assert_eq!((show(&v).as_str(), v.order.concat().as_str()), ("bdae", "bcdaegone"));
+    v.shift(&ids, "e", "b");
+    assert_eq!(show(&v), "ebda");
+    for id in ["e", "b", "d", "a", "a"] { v.hide(&ids, id); }
+    assert_eq!(show(&v), "a", "마지막 하나는 남는다");
+    v.off.retain(|o| o != "b");
+    assert_eq!(show(&v), "ba", "다시 넣으면 있던 차례로 온다");
 }

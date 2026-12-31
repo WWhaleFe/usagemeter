@@ -11,6 +11,7 @@
   import Board from './Board.svelte';
   import Chip from './Chip.svelte';
   import Stepper from './Stepper.svelte';
+  import ViewBox from './ViewBox.svelte';
   import { limits } from './limits';
   import { isMulti, multi, nextAi, single } from './widgets';
   import { labels } from './labels';
@@ -193,6 +194,8 @@
       </div>
     {/if}
   </Section>
+  <ViewBox view="simple" />
+  <ViewBox view="detail" />
   <Section title={t('sl.chartTitle')}>
     <Row label={t('sl.chartAi')} note={t('sl.chartAiNote')}>
       <Select label={t('sl.chartAi')} value={ui.s.slimeAis.includes(ui.s.slime.chartAi) ? ui.s.slime.chartAi : ''} options={[{ value: '', label: t('sl.chartAuto') }, ...ui.s.slimeAis.map(id => ({ value: id, label: accountName(id) }))]} onchange={(chartAi) => set('slime', { chartAi })} />

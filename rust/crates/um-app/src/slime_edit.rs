@@ -2,8 +2,9 @@
 
 use serde_json::{Value, json};
 use tauri::AppHandle;
-use um_core::slime::config::{Kind, Layouts};
+use um_core::slime::config::{Kind, Layouts, ViewSet};
 use um_core::slime::edit::{self, Deny, Op};
+use um_core::slime::layout::View;
 
 use crate::state::AppState;
 
@@ -13,6 +14,8 @@ const KEEP: usize = 40;
 /// 편집 중인 상태. `hist`는 저장돼 있던 배치(None = 처음 배치)와 `v_same`.
 pub struct SlimeEdit {
     pub kind: Kind,
+    /// 고치는 보기. 간단히·자세히는 상자 위에서만 고치고, 설정 창에는 편집 중으로 알리지 않는다.
+    pub view: View,
     pub sel: Option<usize>,
     hist: Vec<(Option<Layouts>, bool)>,
 }
@@ -37,7 +40,7 @@ fn stored(st: &AppState) -> Layouts {
 }
 
 pub fn state(st: &AppState) -> Value {
-    st.slime_edit.as_ref().map_or(Value::Null, |e| json!({ "kind": e.kind, "sel": e.sel, "undo": !e.hist.is_empty() }))
+    st.slime_edit.as_ref().filter(|e| e.view == View::Glance).map_or(Value::Null, |e| json!({ "kind": e.kind, "sel": e.sel, "undo": !e.hist.is_empty() }))
 }
 
 /// 배치를 바꾸고 되돌리기에 남긴다. 처음 배치와 같아지면 None으로 저장해 계정이 늘 때 따라가게 한다.
@@ -68,7 +71,15 @@ fn apply(st: &mut AppState, kind: Kind, op: &Op, on_box: bool) -> Result<(), Den
 }
 
 /// 상자 위에서 한 일. 메인 스레드에서 상자를 빌리지 않은 채로 부른다.
-pub enum Act { Select(usize), Op(Op) }
+#[derive(Clone)]
+pub enum Act {
+    Select(usize),
+    Op(Op),
+    /// 간단히·자세히에서 AI를 `to`가 있던 자리(`sel`번째)로 옮긴다.
+    Shift { ai: String, to: String, sel: usize },
+    /// 간단히·자세히에서 AI를 뺀다.
+    Hide(String),
+}
 
 /// 고치기를 시작하거나 끝낼 때 저장된 배치의 빈 줄을 접는다.
 fn tidy(st: &mut AppState) {
@@ -79,14 +90,18 @@ fn tidy(st: &mut AppState) {
 }
 
 /// 뜬 상자를 꾹 눌러 고치기 시작.
-pub fn begin(app: &AppHandle, kind: Kind, sel: usize) {
+pub fn begin(app: &AppHandle, kind: Kind, view: View, sel: usize) {
     {
         let st = crate::shared(app);
         let mut st = st.lock().unwrap();
         tidy(&mut st);
-        st.slime_edit = Some(SlimeEdit { kind, sel: Some(sel), hist: vec![] });
+        st.slime_edit = Some(SlimeEdit { kind, view, sel: Some(sel), hist: vec![] });
     }
     crate::ipc::changed(app);
+}
+
+fn view_set(st: &mut AppState, view: View) -> &mut ViewSet {
+    if view == View::Simple { &mut st.slime.simple_view } else { &mut st.slime.detail_view }
 }
 
 pub fn run(app: &AppHandle, a: Act) {
@@ -94,10 +109,22 @@ pub fn run(app: &AppHandle, a: Act) {
         let st = crate::shared(app);
         let mut st = st.lock().unwrap();
         let Some(e) = &mut st.slime_edit else { return };
-        let kind = e.kind;
+        let (kind, view) = (e.kind, e.view);
         match a {
             Act::Select(i) => e.sel = Some(i),
             Act::Op(op) => { let _ = apply(&mut st, kind, &op, true); }
+            Act::Shift { ai, to, sel } => {
+                e.sel = Some(sel);
+                let ids = crate::slime_data::active_ids(&st);
+                view_set(&mut st, view).shift(&ids, &ai, &to);
+                st.save();
+            }
+            Act::Hide(ai) => {
+                e.sel = None;
+                let ids = crate::slime_data::active_ids(&st);
+                view_set(&mut st, view).hide(&ids, &ai);
+                st.save();
+            }
         }
     }
     crate::ipc::changed(app);
@@ -122,7 +149,7 @@ pub fn command(app: &AppHandle, arg: Value) -> Result<Value, String> {
         let cfg = st.slime.clone();
         let kind = || serde_json::from_value::<Kind>(arg["kind"].clone()).map(|k| cfg.board(k)).map_err(|e| e.to_string());
         match arg["cmd"].as_str().unwrap_or_default() {
-            "start" => { tidy(&mut st); st.slime_edit = Some(SlimeEdit { kind: kind()?, sel: Some(0), hist: vec![] }); }
+            "start" => { tidy(&mut st); st.slime_edit = Some(SlimeEdit { kind: kind()?, view: View::Glance, sel: Some(0), hist: vec![] }); }
             "kind" => { let k = kind()?; if let Some(e) = &mut st.slime_edit { (e.kind, e.sel) = (k, Some(0)); } }
             "select" => {
                 let i = arg["i"].as_u64().map(|i| i as usize);

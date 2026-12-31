@@ -13,7 +13,7 @@ use um_core::{
     slime::{
         config::*,
         edit::limits,
-        layout::{Item, ItemKind, SIMPLE, View, simple_rows},
+        layout::{self, Item, ItemKind, PART_PAD, SIMPLE, View, simple_rows},
     },
     types::Rgba,
 };
@@ -229,6 +229,9 @@ impl Words {
 #[derive(Clone, Debug, Default)]
 pub struct SlimeData {
     pub ais: Vec<AiData>,
+    /// 자세히·간단히 보기에 고른 것만 고른 차례로. 없으면 `ais`.
+    pub detail: Option<Vec<AiData>>,
+    pub simple: Option<Vec<AiData>>,
     /// AI마다 하나씩.
     pub trends: Vec<ChartData>,
     /// AI를 정하지 않은 항목이 보일 AI.
@@ -250,6 +253,8 @@ pub struct SlimeData {
 }
 
 impl SlimeData {
+    pub fn detail_ais(&self) -> &[AiData] { self.detail.as_deref().unwrap_or(&self.ais) }
+    pub fn simple_ais(&self) -> &[AiData] { self.simple.as_deref().unwrap_or(&self.ais) }
     /// `Widget::turns` 항목이 지금 보이는 AI: 넘겨 본 AI, 정해 둔 AI, 자동 순서.
     pub fn seen(&self, item: &Item) -> Option<&AiData> {
         let ItemKind::Widget { ai, .. } = &item.kind else { return None };
@@ -656,6 +661,14 @@ impl Canvas {
                 None,
             );
         }
+    }
+
+    /// 여러 글을 한 줄에 놓을 때. 글자 모양이 아니라 숫자의 가운데를 `cy`에 두어 y, / 같은 글자가 있어도 밑줄이 맞는다.
+    fn row(&mut self, s: &str, x: f64, cy: f64, size: f64, weight: u16, c: Rgba) {
+        let Some([_, top, _, bottom]) = text_image("0", size, weight, c, self.scale).1 else { return };
+        let (image, _) = text_image(s, size, weight, c, self.scale);
+        let (x, y) = ((x * self.scale as f64).round() as i32, (cy * self.scale as f64 - (top + bottom) as f64 / 2.0).round() as i32);
+        self.pm.draw_pixmap(x, y, image.as_ref(), &tiny_skia::PixmapPaint::default(), Transform::identity(), None);
     }
 
     fn centered(&mut self, s: &str, cx: f64, cy: f64, size: f64, c: Rgba) {
@@ -1520,7 +1533,7 @@ fn all_chart(c: &mut Canvas, item: &Item, data: &SlimeData, [pad, top]: [f64; 2]
     const GAP: f64 = 10.0;
     const LINE: f64 = 16.0;
     let pal = Palette::new(p.look);
-    let marks = marks(data, p);
+    let marks = marks(&data.ais, p);
     let small = item.cw <= 1;
     let room = item.w - pad * 2.0;
     let num = |a: &AiData| main_used(a).filter(|_| !a.failed).map_or("-".into(), |u| format!("{:.0}%", value(u, p.fill)));
@@ -1589,10 +1602,10 @@ fn all_chart(c: &mut Canvas, item: &Item, data: &SlimeData, [pad, top]: [f64; 2]
 }
 
 /// 여러 AI를 한 그림에 그릴 때 AI마다 쓰는 색.
-fn marks<'a>(data: &'a SlimeData, p: &Paint<'_>) -> Vec<(&'a AiData, Rgba)> {
+fn marks<'a>(ais: &'a [AiData], p: &Paint<'_>) -> Vec<(&'a AiData, Rgba)> {
     let pal = Palette::new(p.look);
     let mut seen: Vec<Rgba> = Vec::new();
-    data.ais.iter().map(|a| {
+    ais.iter().map(|a| {
         // 같은 서비스의 여러 계정은 색이 같으므로 차례로 밝혀 가른다.
         let base = ai_color(a, p.cfg);
         let same = seen.iter().filter(|c| **c == base).count();
@@ -1618,7 +1631,7 @@ fn bars(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
     let room = if small { right - px - num_w - 4.0 } else { (right - px - num_w) * 0.65 };
     let dots = small && name_w > room;
     let name_w = name_w.min(room);
-    for (i, (a, col)) in marks(data, p).into_iter().take(n).enumerate() {
+    for (i, (a, col)) in marks(&data.ais, p).into_iter().take(n).enumerate() {
         let y = py + step * (i as f64 + 0.5);
         let used = main_used(a).filter(|_| !a.failed);
         let num = used.map_or("-".into(), |u| format!("{:.0}%", value(u, p.fill)));
@@ -1646,11 +1659,12 @@ fn bars(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
 }
 
 /// 간단히 보기: AI마다 이름, %, 가는 막대만. 자리가 모자라면 막대를 빼고, 더 좁으면 한 줄씩 적는다.
-fn simple(c: &mut Canvas, [x, y, w, h]: [f64; 4], data: &SlimeData, p: &Paint<'_>) {
+/// `cols`는 고른 열 수(0이면 자리에 맞춤).
+fn simple(c: &mut Canvas, [x, y, w, h]: [f64; 4], ais: &[(&AiData, Rgba)], cols: u8, p: &Paint<'_>) {
     let pal = Palette::new(p.look);
-    let n = data.ais.len().max(1);
-    let rows = simple_rows(n, w);
-    let (cols, step) = (n.div_ceil(rows), (h + SIMPLE.1) / rows as f64);
+    let n = ais.len().max(1);
+    let rows = simple_rows(n, w, cols);
+    let (cols, step) = (if cols > 0 { n.min(cols as usize) } else { n.div_ceil(rows) }, (h + SIMPLE.1) / rows as f64);
     let stacked = w / cols as f64 >= 46.0 && step >= 36.0;
     // 한 줄씩 적을 때는 높이에 들어가는 만큼 세로로 쌓고 남으면 옆 칸으로 넘긴다.
     let lines = if stacked { rows } else { n.min((h / 16.0) as usize).max(1) };
@@ -1658,8 +1672,8 @@ fn simple(c: &mut Canvas, [x, y, w, h]: [f64; 4], data: &SlimeData, p: &Paint<'_
     let step = if stacked { step } else { h / lines as f64 };
     let cell = w / cols as f64;
     let num_w = width("100%", 12.0, 600);
-    let name_w = data.ais.iter().map(|a| width(&a.name, 12.0, 500)).fold(0.0, f64::max);
-    for (i, (a, col)) in marks(data, p).into_iter().enumerate() {
+    let name_w = ais.iter().map(|(a, _)| width(&a.name, 12.0, 500)).fold(0.0, f64::max);
+    for (i, &(a, col)) in ais.iter().enumerate() {
         let used = main_used(a).filter(|_| !a.failed);
         let num = used.map_or("-".into(), |u| format!("{:.0}%", value(u, p.fill)));
         let warn = used.is_some_and(|u| p.cfg.warn && u >= 75.0);
@@ -1800,7 +1814,7 @@ fn limits_tile(c: &mut Canvas, item: &Item, ai: &AiData, data: &SlimeData, p: &P
 fn resets_tile(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
     let small = item.cw <= 1;
     let top = title(c, item, &data.words.resets, &data.words.resets, p);
-    let mut all: Vec<(f64, Row)> = marks(data, p).into_iter().filter(|(a, _)| !a.failed).flat_map(|(a, col)| {
+    let mut all: Vec<(f64, Row)> = marks(&data.ais, p).into_iter().filter(|(a, _)| !a.failed).flat_map(|(a, col)| {
         all_limits(a).into_iter().filter_map(move |l| Some((l.hours_left?, Row {
             dot: Some(col),
             name: if small { a.name.clone() } else { format!("{} {}", a.name, l.label) },
@@ -2005,16 +2019,7 @@ fn text_tile(c: &mut Canvas, item: &Item, tile: &TextTile, p: &Paint<'_>) {
 
 /// 자세히 보기에서 AI마다 차지하는 자리 [x, y, 폭, 높이].
 fn detail_cells(item: &Item, ais: &[AiData]) -> Vec<[f64; 4]> {
-    let columns = if item.w <= 240.0 { 1 } else { 2 };
-    let w = (item.w - 32.0 - 20.0 * (columns - 1) as f64) / columns as f64;
-    let mut y = 44.0;
-    let mut out = Vec::new();
-    for row in ais.chunks(columns) {
-        let h = |a: &AiData| 24.0 + a.items.len() as f64 * 34.0;
-        out.extend(row.iter().enumerate().map(|(col, a)| [16.0 + col as f64 * (w + 20.0), y, w, h(a)]));
-        y += row.iter().map(h).fold(0.0, f64::max) + 12.0;
-    }
-    out
+    layout::detail_cells(item.w, &ais.iter().map(|a| a.items.len()).collect::<Vec<_>>())
 }
 
 /// 자세히 보기에서 가리킨 AI. 색을 하나로 맞췄을 때만 알려 준다(다시 그릴 일이 있을 때).
@@ -2022,19 +2027,46 @@ pub fn detail_hit(item: &Item, data: &SlimeData, cfg: &SlimeConfig, x: f64, y: f
     if item.kind != ItemKind::Detail {
         return None;
     }
-    let row = detail_cells(item, &data.ais)
+    let ais = data.detail_ais();
+    let row = detail_cells(item, ais)
         .iter()
         .position(|r| x >= r[0] && y >= r[1] && x < r[0] + r[2] && y < r[1] + r[3])?;
-    lit(&data.ais[row], cfg)?;
+    lit(&ais[row], cfg)?;
     Some(HoverHit { key: item.key(), action: None, row: Some(row) })
 }
 
 fn detail(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
-    for (n, (ai, [x, y, w, _])) in data.ais.iter().zip(detail_cells(item, &data.ais)).enumerate() {
+    if data.detail_ais().is_empty() { return message(c, item, 40.0, &data.words.no_data, p); }
+    for (n, (ai, [x, y, w, _])) in data.detail_ais().iter().zip(detail_cells(item, data.detail_ais())).enumerate() {
         let on = p.hover.as_ref().is_some_and(|h| h.key == item.key() && h.row == Some(n));
         let lit = if on { lit(ai, p.cfg) } else { None };
         let limits: Vec<_> = ai.items.iter().collect();
         ai_block(c, ai, &limits, [x, y, w, w], 34.0, lit.as_ref().unwrap_or(p.cfg), data, p);
+    }
+}
+
+/// 자세히·간단히를 고치는 동안 떼어 놓은 AI 한 칸.
+fn part(c: &mut Canvas, item: &Item, id: &str, data: &SlimeData, p: &Paint<'_>) {
+    if let Some(bg) = edit_background(item, p) { c.rect([0.0, 0.0, item.w, item.h], 12.0, bg); }
+    if p.view == View::Simple {
+        let (x, y) = PART_PAD[1];
+        let all = marks(data.simple_ais(), p);
+        if let Some(a) = all.iter().find(|a| a.0.id == id) {
+            // 좁은 칸에서는 이름이 빼기 단추에 가리므로 %를 단추 옆에, 이름을 그 아래에 둔다.
+            if item.w < width(&a.0.name, 12.0, 500) + EDIT_HANDLE * 2.0 {
+                let pal = Palette::new(p.look);
+                let num = main_used(a.0).filter(|_| !a.0.failed).map_or("-".into(), |u| format!("{:.0}%", value(u, p.fill)));
+                c.text(&num, 6.0, 12.0, 12.0, 600, pal.fg);
+                c.text(&ellipsize(&a.0.name, item.w - 10.0, 12.0, 500), 6.0, 30.0, 12.0, 500, pal.secondary);
+                return;
+            }
+            simple(c, [x, y, item.w - x * 2.0, SIMPLE.0 - SIMPLE.1], &[*a], 1, p);
+        }
+    } else if let Some(a) = data.detail_ais().iter().find(|a| a.id == id) {
+        let ((x, y), limits) = (PART_PAD[0], a.items.iter().collect::<Vec<_>>());
+        let w = item.w - x * 2.0;
+        // 이름과 요금제가 빼기 단추에 가리지 않게 한다.
+        ai_block(c, a, &limits, [x, y, w, w - EDIT_HANDLE + x], 34.0, p.cfg, data, p);
     }
 }
 
@@ -2094,6 +2126,72 @@ fn ai_block(c: &mut Canvas, ai: &AiData, limits: &[&Limit], [x, y, col_w, name_w
         let color = if ai.failed { hex("777777") } else { tone(ai, l.used, cfg, Some(detail_color(ai, l, cfg))) };
         c.rect([x, yy + 20.0, col_w * value(l.used, p.fill) / 100.0, 4.0], 2.0, color);
     }
+}
+
+/// 글자로 보는 정보 카드의 한 줄. `dot`은 선의 색과 맞춰 보는 점.
+pub struct TextRow<'a> { pub limit: &'a Limit, pub at: String, pub dot: bool, pub lit: bool }
+
+/// 글자로 보는 정보 카드의 AI 하나. `pace`의 참은 초기화 전에 다 쓴다는 뜻이다.
+pub struct TextAi<'a> { pub ai: &'a AiData, pub rows: Vec<TextRow<'a>>, pub pace: Option<(String, bool)>, pub note: String, pub lit: bool }
+
+/// 고리와 막대 없이 글자만 둔 정보 카드. 이름, %, 남은 시간, 초기화 시각의 열을 모든 AI에서 맞춘다. 반환 = (그림, 폭, 높이).
+pub fn text_card(ais: &[TextAi<'_>], left: bool, empty: &str, p: &Paint<'_>, scale: f32) -> (Pixmap, f64, f64) {
+    const PAD: f64 = 16.0;
+    const HEAD: f64 = 24.0;
+    const ROW: f64 = 20.0;
+    const GAP: f64 = 12.0;
+    const COL: f64 = 16.0;
+    let cfg = &*shown(p.cfg);
+    let pal = Palette::new(p.look);
+    let rows = || ais.iter().flat_map(|a| &a.rows);
+    let wide = |f: &dyn Fn(&TextRow) -> f64| rows().map(f).fold(0.0, f64::max);
+    let num = |l: &Limit| format!("{:.0}%", value(l.used, p.fill));
+    let time = |l: &Limit| if left && l.hours_left.is_some() { p.words.time_left(l.hours_left) } else { String::new() };
+    let col = |w: f64| if w > 0.0 { w + COL } else { 0.0 };
+    let dots = if rows().any(|r| r.dot) { 12.0 } else { 0.0 };
+    let name_w = wide(&|r| width(&r.limit.label, 13.0, 500));
+    let num_w = wide(&|r| width(&num(r.limit), 13.0, 600));
+    let time_w = wide(&|r| width(&time(r.limit), 13.0, 500));
+    let at_w = wide(&|r| width(&r.at, 13.0, 500));
+    let head_w = |a: &TextAi| 13.0 + width(&a.ai.name, 14.0, 600) + a.ai.plan.as_ref().map_or(0.0, |s| 6.0 + width(s, 12.0, 500)) + col(width(&a.note, 12.0, 500));
+    let heads = ais.iter().map(|a| head_w(a).max(a.pace.as_ref().map_or(0.0, |s| width(&s.0, 13.0, 500)))).fold(0.0, f64::max);
+    let inner = if ais.is_empty() { width(empty, 13.0, 500) } else { (dots + name_w + col(num_w) + col(time_w) + col(at_w)).max(heads).max(168.0) }.ceil();
+    let lines = |a: &TextAi| HEAD + (a.rows.len() + a.pace.is_some() as usize) as f64 * ROW;
+    let h = if ais.is_empty() { ROW } else { ais.iter().map(lines).sum::<f64>() + GAP * (ais.len() - 1) as f64 } + 24.0;
+    let w = inner + PAD * 2.0;
+    let mut c = Canvas { pm: Pixmap::new((w * scale as f64).round() as u32, (h * scale as f64).round() as u32).expect("정보 카드 크기"), scale };
+    if ais.is_empty() { c.row(empty, PAD, h / 2.0, 13.0, 500, pal.secondary); }
+    let (right, mut y) = (PAD + inner, 12.0);
+    let lit = |c: &mut Canvas, y: f64, h: f64| c.rect([PAD - 8.0, y, inner + 16.0, h], 6.0, filtered(pal.track, p.look));
+    for a in ais {
+        if a.lit { lit(&mut c, y, HEAD - 2.0); }
+        let cy = y + 11.0;
+        c.rect([PAD, cy - 3.5, 7.0, 7.0], 3.5, filtered(ai_color(a.ai, cfg), p.look));
+        let x = PAD + 13.0;
+        c.row(&a.ai.name, x, cy, 14.0, 600, pal.fg);
+        if let Some(plan) = &a.ai.plan { c.row(plan, x + width(&a.ai.name, 14.0, 600) + 6.0, cy, 12.0, 500, pal.muted); }
+        c.row(&a.note, right - width(&a.note, 12.0, 500), cy, 12.0, 500, pal.muted);
+        y += HEAD;
+        for r in &a.rows {
+            if r.lit { lit(&mut c, y, ROW); }
+            let (l, cy) = (r.limit, y + ROW / 2.0);
+            if r.dot { c.rect([PAD + 0.5, cy - 3.0, 6.0, 6.0], 3.0, filtered(l.color, p.look)); }
+            let mut x = PAD + dots;
+            c.row(&l.label, x, cy, 13.0, 500, pal.secondary);
+            x += name_w + col(num_w);
+            let n = num(l);
+            c.row(&n, x - width(&n, 13.0, 600), cy, 13.0, 600, if cfg.warn && l.used >= 75.0 { filtered(tone(a.ai, l.used, cfg, None), p.look) } else { pal.fg });
+            c.row(&time(l), x + COL, cy, 13.0, 500, pal.secondary);
+            c.row(&r.at, right - width(&r.at, 13.0, 500), cy, 13.0, 500, pal.muted);
+            y += ROW;
+        }
+        if let Some((s, soon)) = &a.pace {
+            c.row(s, PAD, y + ROW / 2.0, 13.0, 500, if *soon && cfg.warn { filtered(hex(&cfg.w75), p.look) } else { pal.muted });
+            y += ROW;
+        }
+        y += GAP;
+    }
+    (c.pm, w, h)
 }
 
 fn toast(c: &mut Canvas, item: &Item, data: &SlimeData, p: &Paint<'_>) {
@@ -2162,7 +2260,9 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
     match &item.kind {
         ItemKind::Header => tools(&mut c, item, p),
         ItemKind::Detail => detail(&mut c, item, data, p),
-        ItemKind::Simple => simple(&mut c, [0.0, 0.0, item.w, item.h], data, p),
+        ItemKind::Simple if data.simple_ais().is_empty() => message(&mut c, item, 4.0, &data.words.no_data, p),
+        ItemKind::Simple => simple(&mut c, [0.0, 0.0, item.w, item.h], &marks(data.simple_ais(), p), p.cfg.simple_view.cols, p),
+        ItemKind::Part { ai, .. } => part(&mut c, item, ai, data, p),
         ItemKind::Toast => toast(&mut c, item, data, p),
         ItemKind::Widget { t, ai, .. } => match t {
             Widget::Ring => {
@@ -2199,9 +2299,9 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
                 let (x, y) = inset(item, p);
                 // 큰 칸에서는 늘리지 않고 가운데에 모아 둔다.
                 let w = item.w - x * 2.0;
-                let full = simple_rows(data.ais.len(), w) as f64 * SIMPLE.0 - SIMPLE.1;
+                let full = simple_rows(data.ais.len(), w, 0) as f64 * SIMPLE.0 - SIMPLE.1;
                 let h = (item.h - y * 2.0).min(full);
-                simple(&mut c, [x, (item.h - h) / 2.0, w, h], data, p);
+                simple(&mut c, [x, (item.h - h) / 2.0, w, h], &marks(&data.ais, p), 0, p);
             }
             Widget::Reset | Widget::Pace => {
                 let tiles = if *t == Widget::Reset { &data.reset } else { &data.pace };
@@ -2243,7 +2343,7 @@ pub fn render_item(item: &Item, data: &SlimeData, p: &Paint<'_>, scale: f32) -> 
             }
         },
     }
-    if p.edit.is_some() && matches!(item.kind, ItemKind::Widget { .. }) {
+    if p.edit.is_some() && matches!(item.kind, ItemKind::Widget { .. } | ItemKind::Part { .. }) {
         edit_frame(&mut c, item, p);
     }
     c.pm
@@ -2277,7 +2377,7 @@ fn edit_area(item: &Item, bottom: bool) -> [f64; 4] {
 
 /// 항목 안 좌표(pt)의 편집 동작. 그림과 같은 손잡이 영역을 쓴다.
 pub fn edit_hit(item: &Item, x: f64, y: f64) -> Option<EditHit> {
-    if !matches!(item.kind, ItemKind::Widget { .. })
+    if !matches!(item.kind, ItemKind::Widget { .. } | ItemKind::Part { .. })
         || !x.is_finite()
         || !y.is_finite()
         || x < 0.0

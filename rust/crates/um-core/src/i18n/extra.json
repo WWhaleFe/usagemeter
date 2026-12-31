@@ -254,26 +254,6 @@
     "Weekly used",
     "週間使用"
   ],
-  "info.5hUsed": [
-    "5시간 사용",
-    "5-hour used",
-    "5時間の使用量"
-  ],
-  "info.weeklyUsed": [
-    "주간 사용",
-    "Weekly used",
-    "週間の使用量"
-  ],
-  "info.opusUsed": [
-    "모델별 주간 사용",
-    "Per-model weekly used",
-    "モデル別の週間使用量"
-  ],
-  "chart.usedTitleFmt": [
-    "최근 %d시간 사용률(%)",
-    "Used % (last %dh)",
-    "使用率%（直近%d時間）"
-  ],
   "disp.iconUsedDesc": [
     "메뉴바 링 아이콘이 이 AI의 사용률·색으로 표시됩니다 (로그인 안 됐으면 자동).",
     "The menu bar ring shows this AI's used ratio and color (auto if not logged in).",
@@ -769,20 +749,15 @@
     "Minute",
     "分"
   ],
-  "subItems.chart": [
-    "미니차트",
-    "Mini chart",
-    "ミニチャート"
-  ],
   "subItems.analytics": [
     "분석",
     "Analytics",
     "分析"
   ],
   "subItems.viewDesc": [
-    "5시간 항목 색은 선 모양의 AI 선 색과 항상 같습니다. 미니차트: AI 기본 선은 늘 그리고, 켠 항목 선을 더합니다(기본 선과 똑같은 선은 겹치지 않게 뺍니다). 분석: 끈 항목은 분석 창에서 숨깁니다(내보내기 파일에는 그대로 담깁니다).",
-    "The 5-hour item always matches the AI line color from Line style. Mini chart: the AI's main line is always drawn and checked items are added (a line identical to the main line is skipped). Analytics: unchecked items are hidden in the analytics window (exports still include them).",
-    "5時間の項目の色は線のスタイルのAI線の色と常に同じです。ミニチャート: AIの基本線は常に描き、オンにした項目の線を加えます(基本線と同じ線は重ならないよう除きます)。分析: オフにした項目は分析ウィンドウで非表示になります(エクスポートには含まれます)。"
+    "5시간 항목 색은 선 모양의 AI 선 색과 항상 같습니다. 분석에서 끈 항목은 분석 창에서 숨깁니다(내보내기 파일에는 그대로 담깁니다).",
+    "The 5-hour item always matches the AI line color from Line style. Items unchecked under Analytics are hidden in the analytics window (exports still include them).",
+    "5時間の項目の色は線のスタイルのAI線の色と常に同じです。分析でオフにした項目は分析ウィンドウで非表示になります(エクスポートには含まれます)。"
   ],
   "tokens.modelTotal": [
     "모델별 토큰 합계",
@@ -1184,16 +1159,6 @@
     "Select which items to display in the info card and menu opened by clicking the icon.",
     "アイコンをクリックして開く情報カードやメニューに表示する項目を選択します。"
   ],
-  "help.chartRange": [
-    "미니 차트에 최근 몇 시간의 사용량을 그릴지 정합니다.",
-    "Set how many hours of recent usage to display in the mini chart.",
-    "ミニチャートに直近何時間分の使用量を描画するかを設定します。"
-  ],
-  "help.chartHover": [
-    "미니 차트 위에 마우스를 올리면 그 시각의 사용량 값을 보여 줍니다.",
-    "Hovering over the mini chart displays the usage value at that point in time.",
-    "ミニチャートの上にマウスを合わせると、その時刻の使用量の値を表示します。"
-  ],
   "help.interval": [
     "각 AI의 사용량을 얼마나 자주 새로 읽어 올지 정합니다. 짧을수록 최신 값이지만 요청이 잦아집니다.",
     "Set how often to refresh each AI's usage. Shorter intervals keep values up to date, but increase request frequency.",
@@ -1255,9 +1220,9 @@
     "オフにすると、このAIの線を枠に描画しません。メニューの使用量情報はそのまま表示されます。"
   ],
   "help.subItemOpts": [
-    "색: 항목의 색 · 테두리 선: 선에 그리기 · 메뉴: 정보 카드와 메뉴에 보이기 · 미니차트: 미니 차트에 선 더하기 · 분석: 분석 창에 보이기. 색과 테두리 선은 '항목별 색으로 겹쳐 그리기'를 켜야 쓰입니다.",
-    "Color: item color · Line: draw on the border line · Menu: show in the info card and menu · Mini chart: add a line · Analytics: show in Analytics. Color and Line apply only when \"Overlay items by color\" is on.",
-    "色: 項目の色 ・ 枠線: 線に描く ・ メニュー: 情報カードとメニューに表示 ・ ミニチャート: 線を追加 ・ 分析: 分析ウィンドウに表示。色と枠線は「項目別の色で重ねる」をオンにしたときに使われます。"
+    "색: 항목의 색 · 테두리 선: 선에 그리기 · 메뉴: 글자로 보는 정보 카드에 보이기 · 분석: 분석 창에 보이기. 색과 테두리 선은 '항목별 색으로 겹쳐 그리기'를 켜야 쓰입니다.",
+    "Color: item color · Line: draw on the border line · Menu: show in the text info card · Analytics: show in Analytics. Color and Line apply only when \"Overlay items by color\" is on.",
+    "色: 項目の色 ・ 枠線: 線に描く ・ メニュー: 文字の情報カードに表示 ・ 分析: 分析ウィンドウに表示。色と枠線は「項目別の色で重ねる」をオンにしたときに使われます。"
   ],
   "help.partition": [
     "화면 안쪽에 가로 경계선을 두어 화면을 구역으로 나눕니다. 나눈 구역은 아래 배치에서 AI마다 감쌀 곳으로 고를 수 있습니다.",
@@ -1565,9 +1530,9 @@
     "最初に表示する画面"
   ],
   "sl.openViewNote": [
-    "상자를 열 때마다 이 화면부터 나옵니다. 윗줄 단추로 언제든 바꿔 볼 수 있습니다. 간단히는 이름과 %만 모은 고정 화면입니다",
-    "The box always opens with this view. Switch anytime with the header buttons. Simple is a fixed view with only names and %",
-    "ボックスを開くたびにこの画面から始まります。上部のボタンでいつでも切り替えられます。シンプルは名前と%だけの固定画面です"
+    "상자를 열 때마다 이 화면부터 나옵니다. 윗줄 단추로 언제든 바꿔 볼 수 있습니다",
+    "The box always opens with this view. Switch anytime with the header buttons",
+    "ボックスを開くたびにこの画面から始まります。上部のボタンでいつでも切り替えられます"
   ],
   "sl.quick.mat": [
     "바로 쓰는 재질",
@@ -3115,9 +3080,9 @@
     "情報と配置"
   ],
   "sl.160": [
-    "상자에 무엇을 보일지, 어디에 놓을지 고릅니다. 자리마다 따로 저장됩니다",
-    "Choose what to show and where. Saved separately for each location",
-    "表示する情報と配置を選びます。場所ごとに保存されます"
+    "상자에 무엇을 보일지, 어디에 놓을지 고릅니다. 한눈에는 자리마다, 간단히와 자세히는 보기마다 따로 저장됩니다",
+    "Choose what to show and where. Overview is saved per location, Simple and Details per view",
+    "表示する情報と配置を選びます。一覧は場所ごと、シンプルと詳細は表示ごとに保存されます"
   ],
   "sl.161": [
     "보일 정보",
@@ -4020,9 +3985,9 @@
     "%@日"
   ],
   "sl.boardTitle": [
-    "상자 배치",
-    "Box layout",
-    "ボックスの配置"
+    "한눈에 배치",
+    "Overview layout",
+    "一覧の配置"
   ],
   "sl.placeNote": [
     "자리마다 배치를 따로 저장합니다",
@@ -4403,6 +4368,46 @@
     "되돌리기",
     "Undo",
     "元に戻す"
+  ],
+  "sl.mp.title": [
+    "내 프리셋",
+    "My presets",
+    "マイプリセット"
+  ],
+  "sl.mp.save": [
+    "지금 설정 저장",
+    "Save current setup",
+    "今の設定を保存"
+  ],
+  "sl.mp.note": [
+    "모양, 재질, 색, 배치, 여는 방법을 한 벌로 저장합니다. 솟는 자리와 화면, 단축키, 메뉴바 설정은 저장하지 않아 적용해도 그대로입니다",
+    "Saves shape, material, colors, layout and how it opens as one set. Position, displays, shortcut keys and menu bar settings are not saved and stay as they are",
+    "形、素材、色、配置、開き方をまとめて保存します。出る位置と画面、ショートカット、メニューバーの設定は保存せず、適用しても変わりません"
+  ],
+  "sl.mp.replace": [
+    "지금 설정으로 덮어쓰기",
+    "Replace with current",
+    "今の設定で上書き"
+  ],
+  "sl.mp.replaceNote": [
+    "이름은 그대로 두고 설정만 바꿉니다",
+    "Keeps the name and changes only the settings",
+    "名前はそのままで設定だけ変えます"
+  ],
+  "sl.mp.empty": [
+    "저장한 프리셋이 없습니다. 마음에 드는 설정을 여기에서 저장하세요",
+    "No saved presets yet. Save a setup you like here",
+    "保存したプリセットはまだありません。気に入った設定をここで保存してください"
+  ],
+  "sl.mp.removed": [
+    "프리셋을 지웠습니다",
+    "Preset deleted",
+    "プリセットを削除しました"
+  ],
+  "sl.mp.ready": [
+    "준비된 프리셋",
+    "Ready-made presets",
+    "用意されたプリセット"
   ],
   "sl.hoverColor": [
     "마우스를 대면 AI 색으로",
@@ -5330,9 +5335,9 @@
     "文字"
   ],
   "card.textNote": [
-    "아래에서 고른 항목만 글자로 보입니다",
-    "Shows only the items chosen below, as text",
-    "下で選んだ項目だけを文字で表示します"
+    "고른 항목을 고리와 막대 없이 글자로 보여 줍니다",
+    "Shows the chosen items as text, without rings or bars",
+    "選んだ項目をリングやバーなしの文字で表示します"
   ],
   "card.help": [
     "아이콘을 누르거나 가리켰을 때, 그리고 선에 마우스를 댔을 때 뜨는 정보 카드가 모두 함께 바뀝니다",
@@ -5698,5 +5703,60 @@
     "agy가 설치돼 있지만 사용량을 읽지 못했습니다. 터미널에서 agy를 실행해 로그인돼 있는지 확인하세요.",
     "agy is installed but usage couldn't be read. Run agy in a terminal and make sure you're signed in.",
     "agy はインストール済みですが使用量を読み取れませんでした。ターミナルで agy を実行し、ログイン状態を確認してください。"
+  ],
+  "sl.simpleBoard": [
+    "간단히 배치",
+    "Simple layout",
+    "シンプルの配置"
+  ],
+  "sl.detailBoard": [
+    "자세히 배치",
+    "Details layout",
+    "詳細の配置"
+  ],
+  "sl.viewCols": [
+    "한 줄에 놓을 AI",
+    "AIs per row",
+    "1行に並べるAI"
+  ],
+  "sl.viewAuto": [
+    "자동",
+    "Auto",
+    "自動"
+  ],
+  "sl.viewHint": [
+    "AI를 끌면 차례가 바뀌고, X를 누르면 보이지 않습니다. 뜬 상자의 AI를 꾹 눌러도 고칠 수 있습니다",
+    "Drag an AI to reorder it, or click X to hide it. You can also press and hold an AI in the open box",
+    "AIをドラッグすると順番が変わり、Xを押すと非表示になります。開いたボックスのAIを長押ししても編集できます"
+  ],
+  "sl.viewAis": [
+    "보일 AI",
+    "AIs to show",
+    "表示するAI"
+  ],
+  "sl.viewAisNote": [
+    "끈 AI는 이 보기에 나오지 않습니다",
+    "Unchecked AIs stay out of this view",
+    "オフにしたAIはこの表示に出ません"
+  ],
+  "sl.viewLimits": [
+    "보일 한도",
+    "Limits to show",
+    "表示する上限"
+  ],
+  "sl.viewLimitsNote": [
+    "끈 한도는 이 보기에 나오지 않습니다",
+    "Unchecked limits stay out of this view",
+    "オフにした上限はこの表示に出ません"
+  ],
+  "sl.detailColsNote": [
+    "자동은 옆쪽 상자에서 한 줄에 하나, 나머지는 둘입니다",
+    "Auto puts one per row on side edges and two elsewhere",
+    "自動は左右のボックスで1つ、それ以外は2つです"
+  ],
+  "card.updatedFmt": [
+    "%@ 갱신",
+    "Updated %@",
+    "%@ 更新"
   ]
 }

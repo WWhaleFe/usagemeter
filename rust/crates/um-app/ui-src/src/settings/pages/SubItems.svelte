@@ -11,7 +11,6 @@
   const colors = $derived((m.subItemColors ?? {}) as Record<string, number[]>);
   const barHidden = $derived<string[]>(m.subItemBarHidden ?? []);
   const menuHidden = $derived<string[]>(m.subItemMenuHidden ?? []);
-  const chartShown = $derived<string[]>(m.subItemChartShown ?? []);
   const analyticsHidden = $derived<string[]>(m.subItemAnalyticsHidden ?? []);
   const member = (list: string[], v: string, on: boolean) => (on ? (list.includes(v) ? list : [...list, v]) : list.filter((x) => x !== v));
   // 화면의 값도 바로 바꿔, 저장이 돌아오기 전에 다른 색을 골라도 앞의 색이 남는다.
@@ -31,10 +30,10 @@
 
 <Section>
   <table class="tbl">
-    <colgroup><col />{#each { length: 5 }}<col class="opt" />{/each}</colgroup>
+    <colgroup><col />{#each { length: 4 }}<col class="opt" />{/each}</colgroup>
     <thead><tr>
       <th scope="col">{t('set.item')}<InfoTip text={t('help.subItemOpts') + ' ' + t('subItems.viewDesc')} /></th>
-      {#each ['color', 'bar', 'menu', 'chart', 'analytics'] as key}<th scope="col" data-label={t('subItems.' + key)}>{t('subItems.' + key)}</th>{/each}
+      {#each ['color', 'bar', 'menu', 'analytics'] as key}<th scope="col" data-label={t('subItems.' + key)}>{t('subItems.' + key)}</th>{/each}
     </tr></thead>
     {#each providers as p (p.id)}
       {@const split = splitIDs.includes(p.id)}
@@ -43,9 +42,9 @@
           <th scope="rowgroup">{p.name}</th>
           <!-- 체크 칸은 색 열에, 설명은 그 오른쪽에 맞춘다. 켜야 아래 색과 선 칸이 쓰인다. -->
           <td><input id="split-{p.id}" type="checkbox" checked={split} onchange={(e) => set('main', { subItemSplitIDs: member(splitIDs, p.id, e.currentTarget.checked) })} /></td>
-          <td colspan="4" class="split"><label for="split-{p.id}" data-label={t('subItems.split')}>{t('subItems.split')}</label><InfoTip text={t('subItems.desc')} /></td>
+          <td colspan="3" class="split"><label for="split-{p.id}" data-label={t('subItems.split')}>{t('subItems.split')}</label><InfoTip text={t('subItems.desc')} /></td>
         </tr>
-        {#if !p.items.length}<tr><td colspan="6" class="none">{t('subItems.noData')}</td></tr>{/if}
+        {#if !p.items.length}<tr><td colspan="5" class="none">{t('subItems.noData')}</td></tr>{/if}
         {#each p.items as it (it.key)}
           {@const locked = it.key.endsWith('/5h')}
           <tr>
@@ -54,7 +53,6 @@
             <td><ColorPicker value={it.color} alpha={colors[it.key]?.[3]} disabled={!split || locked} title={locked ? t('subItems.followsAi') : split ? '' : t('subItems.colorOff')} label={it.name + ' ' + t('subItems.color')} onpick={(h) => setColor(it.key, h)} onnative={() => act('pickColor', { id: p.id, item: it.key })} /></td>
             <td><input aria-label={it.name + ' ' + t('subItems.bar')} type="checkbox" checked={!barHidden.includes(it.key)} disabled={!split} title={split ? undefined : t('subItems.colorOff')} onchange={(e) => set('main', { subItemBarHidden: member(barHidden, it.key, !e.currentTarget.checked) })} /></td>
             <td><input aria-label={it.name + ' ' + t('subItems.menu')} type="checkbox" checked={!menuHidden.includes(it.key)} onchange={(e) => set('main', { subItemMenuHidden: member(menuHidden, it.key, !e.currentTarget.checked) })} /></td>
-            <td><input aria-label={it.name + ' ' + t('subItems.chart')} type="checkbox" checked={chartShown.includes(it.key)} onchange={(e) => set('main', { subItemChartShown: member(chartShown, it.key, e.currentTarget.checked) })} /></td>
             <td><input aria-label={it.name + ' ' + t('subItems.analytics')} type="checkbox" checked={!analyticsHidden.includes(it.key)} onchange={(e) => set('main', { subItemAnalyticsHidden: member(analyticsHidden, it.key, !e.currentTarget.checked) })} /></td>
           </tr>
         {/each}

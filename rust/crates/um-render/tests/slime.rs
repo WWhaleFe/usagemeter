@@ -76,6 +76,8 @@ fn data() -> SlimeData {
         ais,
         main: "claude".into(),
         views: Default::default(),
+        detail: None,
+        simple: None,
         trends: vec![ChartData {
             ai: "claude".into(),
             name: "Claude".into(),
@@ -1181,5 +1183,102 @@ fn 세_보기의_머리줄_단추는_폭이_달라도_같은_자리다() {
                 }
             }
         }
+    }
+}
+
+#[test]
+fn 자세히와_간단히는_고른_것만_고른_차례로_그리고_한눈에_항목은_그대로다() {
+    let full = data();
+    let pick = vec![full.ais[2].clone(), full.ais[0].clone()];
+    let only = SlimeData { ais: pick.clone(), ..data() };
+    let chosen = SlimeData { detail: Some(pick.clone()), simple: Some(pick), ..data() };
+    for cols in 0..=3 {
+        let mut cfg = SlimeConfig::default();
+        (cfg.detail_view.cols, cfg.simple_view.cols) = (cols, cols);
+        for it in [item(ItemKind::Detail, 400.0, 340.0, 0, 0), item(ItemKind::Detail, 604.0, 340.0, 0, 0), item(ItemKind::Simple, 224.0, 80.0, 0, 0)] {
+            let got = render_item(&it, &chosen, &paint(&cfg), 1.0);
+            assert_eq!(got, render_item(&it, &only, &paint(&cfg), 1.0), "{:?} {cols}", it.kind);
+            assert_ne!(got, render_item(&it, &full, &paint(&cfg), 1.0), "{:?} {cols}", it.kind);
+        }
+        let it = widget(Widget::Simple, 244.0, 80.0, 3, 1);
+        assert_eq!(render_item(&it, &chosen, &paint(&cfg), 1.0), render_item(&it, &full, &paint(&SlimeConfig::default()), 1.0));
+    }
+}
+
+#[test]
+fn 고른_것이_모두_로그아웃돼_있으면_안내를_보인다() {
+    let mut d = data();
+    (d.detail, d.simple, d.words.no_data) = (Some(vec![]), Some(vec![]), "기록 없음".into());
+    let cfg = SlimeConfig::default();
+    for it in [item(ItemKind::Detail, 400.0, 118.0, 0, 0), item(ItemKind::Simple, 172.0, 36.0, 0, 0)] {
+        assert!(render_item(&it, &d, &paint(&cfg), 1.0).pixels().iter().any(|p| p.alpha() > 0), "{:?}", it.kind);
+    }
+}
+
+fn text_ais<'a>(a: &'a AiData, lit: bool) -> Vec<TextAi<'a>> {
+    let rows = a.items.iter().map(|limit| TextRow { limit, at: "1/5 12:00".into(), dot: false, lit }).collect();
+    vec![TextAi { ai: a, rows, pace: None, note: String::new(), lit: false }]
+}
+
+#[test]
+fn 글자_카드는_줄_수대로_자라고_안쪽_여백을_지킨다() {
+    let cfg = SlimeConfig::default();
+    let (p, a) = (paint(&cfg), ai());
+    let (one, w, h) = text_card(&text_ais(&a, false), true, "", &p, 2.0);
+    // 이름 24 + 한도 세 줄 60 + 위아래 여백 24.
+    assert_eq!(h, 108.0);
+    assert_eq!((one.width(), one.height()), ((w * 2.0).round() as u32, 216));
+    for (i, px) in one.pixels().iter().enumerate() {
+        let x = i as u32 % one.width();
+        if !(30..one.width() - 30).contains(&x) { assert_eq!(px.alpha(), 0, "여백에 글자가 있음 x={x}"); }
+    }
+    let mut two = text_ais(&a, false);
+    two.extend(text_ais(&a, false));
+    two[1].pace = Some(("2시간 뒤".into(), true));
+    assert_eq!(text_card(&two, true, "", &p, 1.0).2, 108.0 + 12.0 + 84.0 + 20.0);
+}
+
+#[test]
+fn 글자_카드에서_끈_열은_자리도_없앤다() {
+    let cfg = SlimeConfig::default();
+    let (p, mut a) = (paint(&cfg), ai());
+    a.name = "Claude".into();
+    a.items[2].label = "아주 길어서 카드 너비를 정하는 한도 이름입니다".into();
+    let full = text_card(&text_ais(&a, false), true, "", &p, 1.0).1;
+    let no_time = text_card(&text_ais(&a, false), false, "", &p, 1.0).1;
+    assert!(no_time < full, "{no_time} {full}");
+    let mut bare = text_ais(&a, false);
+    for r in &mut bare[0].rows { r.at.clear(); }
+    assert!(text_card(&bare, false, "", &p, 1.0).1 < no_time);
+}
+
+#[test]
+fn 글자_카드의_강조는_크기를_바꾸지_않는다() {
+    let cfg = SlimeConfig::default();
+    let (p, a) = (paint(&cfg), ai());
+    let (off, w0, h0) = text_card(&text_ais(&a, false), true, "", &p, 1.0);
+    let (on, w1, h1) = text_card(&text_ais(&a, true), true, "", &p, 1.0);
+    assert_eq!((w0, h0), (w1, h1));
+    assert_ne!(off, on);
+    let (empty, _, h) = text_card(&[], true, "로그인된 AI 없음", &p, 1.0);
+    assert_eq!(h, 44.0);
+    assert!(empty.pixels().iter().any(|p| p.alpha() > 0));
+}
+
+#[test]
+fn 간단히와_자세히의_떼어_놓은_칸은_내용과_빼기_단추를_함께_그린다() {
+    let cfg = SlimeConfig::default();
+    let d = data();
+    for (view, w, h) in [(View::Simple, 54.0, 42.0), (View::Detail, 200.0, 133.0)] {
+        let it = item(ItemKind::Part { ai: d.ais[0].id.clone(), index: 0 }, w, h, 0, 0);
+        let mut p = Paint { view, edit: Some(EditPaint { selected: None, dragging: None }), ..paint(&cfg) };
+        let plain = render_item(&it, &d, &p, 2.0);
+        let other = item(ItemKind::Part { ai: "없음".into(), index: 0 }, w, h, 0, 0);
+        assert_ne!(plain, render_item(&other, &d, &p, 2.0), "{view:?}");
+        p.edit.as_mut().unwrap().selected = Some(it.key());
+        assert_ne!(plain, render_item(&it, &d, &p, 2.0), "{view:?}");
+        assert_eq!(edit_hit(&it, w - 5.0, 5.0), Some(EditHit::Remove));
+        assert_eq!(edit_hit(&it, w - 5.0, h - 5.0), Some(EditHit::Body));
+        if let Ok(dir) = std::env::var("UM_PART_PNG") { plain.save_png(format!("{dir}/part-{view:?}.png")).unwrap(); }
     }
 }

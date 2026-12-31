@@ -18,7 +18,7 @@ const extra: Record<string,string[]> = {
 };
 const layoutFind = [
   '어느 자리의 상자',
-  ].map(s => labels[s]).concat(['sl.boardTitle', 'sl.vTurn', 'sl.include', 'sl.multi', 'sl.itemAi', ...[...multi, ...single].flatMap(o => [o.label, o.note]), 'sl.itemSize', 'sl.boxCells', 'sl.wholeSize', 'sl.chartTitle', 'sl.chartAi', 'sl.chartRange', 'sl.162']);
+  ].map(s => labels[s]).concat(['sl.boardTitle', 'sl.vTurn', 'sl.include', 'sl.multi', 'sl.itemAi', ...[...multi, ...single].flatMap(o => [o.label, o.note]), 'sl.itemSize', 'sl.boxCells', 'sl.wholeSize', 'sl.chartTitle', 'sl.chartAi', 'sl.chartRange', 'sl.162', 'sl.simpleBoard', 'sl.detailBoard', 'sl.viewCols', 'sl.viewAis', 'sl.viewLimits']);
 const names = (group: string) => presets[group].map(p => p.n);
 function view(id: string, group: Page['group'], cards = '', cardsTitle = ''): Page {
   const p = pageData.find(p => p.id === id)!;
@@ -28,7 +28,7 @@ function view(id: string, group: Page['group'], cards = '', cardsTitle = ''): Pa
   };
 }
 export const slimePages: Page[] = [
-  { id:'presets', group:'slime', title:'menu.presets', desc:'sl.001', component:Presets, props:{ group:'kit' }, find:names('kit') },
+  { id:'presets', group:'slime', title:'menu.presets', desc:'sl.001', component:Presets, props:{ group:'kit' }, find:['sl.mp.title', 'sl.mp.save', ...names('kit')] },
   { id:'layout', group:'slime', title:'sl.159', desc:'sl.160', component:Layout, find:layoutFind },
   { id:'desk', group:'slime', title:'desk.page', desc:'desk.desc', component:Desk, find:['desk.how', 'desk.pick'] },
   view('shape', 'slime', 'box', 'sl.quick.shape'),

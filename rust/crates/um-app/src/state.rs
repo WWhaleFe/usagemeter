@@ -200,6 +200,10 @@ impl AppState {
         if std::fs::read_to_string(dir.join("slime.json")).is_ok_and(|t| !t.contains("\"placeOff\"")) {
             st.slime.place_off = st.disabled_displays.iter().map(|id| (id.clone(), um_core::slime::config::Place::EDGES.to_vec())).collect();
         }
+        // 자세히 보기는 "세부 항목"의 메뉴 칸을 따랐다. 이제 따로 고르므로 보이던 그대로 한 번만 옮긴다.
+        if !std::fs::read_to_string(dir.join("slime.json")).is_ok_and(|t| t.contains("\"detailView\"")) {
+            st.slime.detail_view.limits_off = st.main.sub_item_menu_hidden.iter().cloned().collect();
+        }
         st.main.apply_platform_rules(cfg!(windows));
         for s in st.displays.values_mut() {
             s.apply_platform_rules(cfg!(windows));

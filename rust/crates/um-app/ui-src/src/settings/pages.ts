@@ -61,12 +61,12 @@ export const appPages: Page[] = [
 const macOnly = ['sl.hotAway', 'sl.glow', 'sl.glowW', 'sl.078', 'sl.084', 'sl.059', 'sl.060', 'sl.064', 'slime.matGlass', 'sl.171', 'sl.182', 'sl.186', 'sl.265', 'sl.matDeep'];
 
 export function pagesForState(s: UiState): Page[] {
-  const info = ['info.5h', 'info.weekly', 'info.opus', 'info.reset', 'info.countdown', 'info.pace', 'info.chart', 'info.updated', 'chart.range', 'chartHover.enable'];
+  const info = ['slime.fiveHour', 'slime.weekly', 'info.opus', 'info.countdown', 'info.reset', 'info.pace', 'info.updated'];
   const extra: Record<string, string[]> = {
     linePart: ['part.dockLine', 'part.taskbarLine', 'part.dockWidth', 'part.dockBoundaryHeight'],
     lineCorner: ['corner.topLeft', 'corner.topRight', 'corner.bottomLeft', 'corner.bottomRight'],
     lineNotch: ['notch.outerLeft', 'notch.innerLeft', 'notch.innerRight', 'notch.outerRight'],
-    items: ['subItems.bar', 'subItems.menu', 'subItems.chart', 'subItems.analytics'],
+    items: ['subItems.bar', 'subItems.menu', 'subItems.analytics'],
     menubar: [...info, 'tray.left', 'tray.right', 'tray.info', 'hover.view'],
     logs: ['locallogs.source.claude', 'locallogs.source.codex', 'locallogs.source.agy'],
   };

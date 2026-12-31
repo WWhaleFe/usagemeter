@@ -92,7 +92,7 @@ fn open_inner(app: &AppHandle, page: &str) {
                 if let tauri::WindowEvent::Destroyed = e {
                     crate::tidy();
                     if label == "settings" {
-                        crate::slime::preview(&h, None, false, false);
+                        crate::slime::preview(&h, None, false, false, None);
                         crate::slime_edit::end(&h);
                         #[cfg(target_os = "macos")]
                         crate::native_color::close();

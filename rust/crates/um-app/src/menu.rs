@@ -17,14 +17,13 @@ use crate::update::{DownloadState, UpdateState};
 pub const REPORT_EMAIL: &str = "feedback.wwhale@gmail.com";
 
 /// 표시 정보 체크 8개: (메뉴 id, 문자열 키). 순서는 Swift와 같다.
-const INFO_ITEMS: [(&str, &str); 8] = [
-    ("info:5h", "info.5h"),
-    ("info:weekly", "info.weekly"),
+const INFO_ITEMS: [(&str, &str); 7] = [
+    ("info:5h", "slime.fiveHour"),
+    ("info:weekly", "slime.weekly"),
     ("info:opus", "info.opus"),
-    ("info:reset", "info.reset"),
     ("info:countdown", "info.countdown"),
+    ("info:reset", "info.reset"),
     ("info:pace", "info.pace"),
-    ("info:chart", "info.chart"),
     ("info:updated", "info.updated"),
 ];
 
@@ -36,7 +35,6 @@ fn info_flag<'a>(s: &'a mut Settings, id: &str) -> Option<&'a mut bool> {
         "info:reset" => &mut s.menu_show_reset,
         "info:countdown" => &mut s.menu_show_countdown,
         "info:pace" => &mut s.menu_show_pace,
-        "info:chart" => &mut s.menu_show_chart,
         "info:updated" => &mut s.menu_show_updated,
         _ => return None,
     })
@@ -62,7 +60,7 @@ fn info_menu(app: &AppHandle, s: &Settings) -> R<Submenu<Wry>> {
     for (id, key) in INFO_ITEMS {
         let mut tmp = s.clone();
         let on = info_flag(&mut tmp, id).map(|b| *b).unwrap_or(false);
-        info.append(&check(app, id, tr(s.bar_fill_mode.text_key(key), s.language), on)?)?;
+        info.append(&check(app, id, tr(key, s.language), on)?)?;
     }
     Ok(info)
 }

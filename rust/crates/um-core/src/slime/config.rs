@@ -164,11 +164,61 @@ impl Layouts {
 #[serde(rename_all = "camelCase")]
 pub enum CardView { Glance, Detail, Simple, Text }
 
+/// 자세히·간단히 보기에서 AI를 놓는 차례와 보이지 않을 것. 한눈에 배치와는 서로 영향을 주지 않는다.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ViewSet {
+    /// 한 줄에 놓을 AI 수. 0이면 자리에 맞춘다.
+    pub cols: u8,
+    /// 놓는 차례. 없는 AI는 앱의 표시 순서대로 뒤에 온다.
+    pub order: Vec<String>,
+    /// 보이지 않을 AI.
+    pub off: Vec<String>,
+    /// 보이지 않을 한도("claude/weekly"). 자세히 보기만 쓴다.
+    pub limits_off: Vec<String>,
+}
+
+impl ViewSet {
+    /// 지금 쓸 수 있는 AI에서 고른 것만 고른 차례로. 고른 AI가 모두 로그아웃돼 있어도 숨긴 것을 꺼내지 않는다.
+    pub fn pick(&self, ids: &[String]) -> Vec<String> {
+        let at = |id: &String| self.order.iter().position(|o| o == id).unwrap_or(usize::MAX);
+        let mut on: Vec<String> = ids.iter().filter(|id| !self.off.contains(id)).cloned().collect();
+        on.sort_by_key(at);
+        on
+    }
+    /// `id`를 `to`가 있던 자리로 옮긴다. 숨긴 AI와 로그아웃한 AI의 차례도 잃지 않는다.
+    pub fn shift(&mut self, ids: &[String], id: &str, to: &str) {
+        let mut all = ViewSet { off: vec![], ..self.clone() }.pick(ids);
+        let at = |id: &str| all.iter().position(|o| o == id);
+        let (Some(a), Some(b)) = (at(id), at(to)) else { return };
+        let moved = all.remove(a);
+        all.insert(b, moved);
+        all.extend(self.order.iter().filter(|o| !ids.contains(o)).cloned());
+        self.order = all;
+    }
+    /// 보이지 않게 한다. 마지막 하나는 남긴다.
+    pub fn hide(&mut self, ids: &[String], id: &str) {
+        if self.pick(ids).len() > 1 && !self.off.iter().any(|o| o == id) { self.off.push(id.into()); }
+    }
+    /// 지운 계정의 번호를 새 계정이 다시 쓸 때 예전 설정이 붙지 않게 한다.
+    pub fn forget(&mut self, id: &str) {
+        self.order.retain(|o| o != id);
+        self.off.retain(|o| o != id);
+        self.limits_off.retain(|k| k.split_once('/').is_none_or(|(a, _)| a != id));
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ColorSet { pub name: String, pub colors: Map<String, Value> }
 pub const MAX_COLOR_SETS: usize = 20;
 /// 색 한 벌에 담는 설정 이름(화면의 `COLOR_KEYS`와 같다).
 const COLOR_KEYS: [&str; 18] = ["mainColor", "ringColor", "color", "aiColors", "subMode", "subAmt", "sub1", "sub2", "warn", "warnSub", "w75", "w90", "detailColor", "itemColors", "bgOn", "bg", "tapOwn", "tapColor"];
+
+/// 이름 붙여 저장한 상자 설정 한 벌(내 프리셋).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct BoxSet { pub name: String, pub values: Map<String, Value> }
+/// 내 프리셋에 담지 않는 설정 이름(화면의 `OWN_KEYS`와 같다): 저장 목록, 자리와 화면, 단축키 글쇠, 메뉴바.
+const OWN_KEYS: [&str; 22] = ["myColors", "myPresets", "places", "placeOff", "screens", "screenIds", "hotkey", "modKey", "tapAt", "tapPlace", "tapPos", "posMode", "pos", "boxPlace", "boxPos", "hotPlace", "hotPos", "trayLeft", "trayRight", "trayInfo", "trayHover", "cardView"];
 
 /// 상자 설정 전부. 필드 이름은 시안 `settings.js`의 `DEF`와 같은 뜻이다.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -242,6 +292,8 @@ pub struct SlimeConfig {
     pub float_gap: f64,
     /// 상자를 열었을 때 처음 보일 내용.
     pub open_view: CardView,
+    pub detail_view: ViewSet,
+    pub simple_view: ViewSet,
 
     pub mat: Material,
     pub tone: Tone,
@@ -293,6 +345,7 @@ pub struct SlimeConfig {
     /// `DetailColor::Item`의 색: 5시간, 주간, 그 밖의 한도 차례.
     pub item_colors: Vec<String>,
     pub my_colors: Vec<ColorSet>,
+    pub my_presets: Vec<BoxSet>,
     pub sub_mode: SubMode,
     pub sub_amt: f64,
     pub sub1: String,
@@ -338,12 +391,12 @@ impl Default for SlimeConfig {
             screens: Screens::All, screen_ids: vec![], place_off: BTreeMap::new(),
             corner: 220.0, corner_quiet: true, cshape: CornerShape::Bend, hot_away: true, notch: Avoid::Side, notch_gap: 8.0, dock_way: DockWay::Behind, menu_way: MenuWay::Cover,
             isl: IslandWay::Swallow, isl_edge: IslandEdge::Attach, isl_w: 128.0, isl_h: 22.0,
-            box_form: BoxForm::Slime, float_gap: 12.0, open_view: CardView::Glance,
+            box_form: BoxForm::Slime, float_gap: 12.0, open_view: CardView::Glance, detail_view: ViewSet::default(), simple_view: ViewSet::default(),
             mat: Material::Solid, tone: Tone::Auto, clear: 0.0, blur: true, bg_on: false, bg: "#1f2a44".into(), glow: 40.0, glow_w: 9.0, fit_r: true, radius: 28.0, flare: 20.0, bounce: 55.0, header: true,
             rings: Rings::Both, main: MainRing::FiveHour, main_pos: MainPos::Out, ov: Overlap::Sep, shape: RingShape::Full, ring_size: RingSize::M,
             th: 5.0, th_sub: 60.0, cap: Cap::Round, dir: Dir::Cw, rtrack: true, pace: false, center: Center::Num, under: Under::Name,
             ring_color: RingColor::Ai, ai_colors: BTreeMap::new(), detail_color: DetailColor::Ring, hover_color: true, card_view: CardView::Glance, main_color: true,
-            item_colors: ["#4ab4b7", "#4a82e8", "#dab2f4", "#f0a3c0", "#a9cf6a"].map(String::from).to_vec(), my_colors: vec![],
+            item_colors: ["#4ab4b7", "#4a82e8", "#dab2f4", "#f0a3c0", "#a9cf6a"].map(String::from).to_vec(), my_colors: vec![], my_presets: vec![],
             color: "#ffffff".into(), sub_mode: SubMode::Dark, sub_amt: 45.0, sub1: "#4ab4b7".into(), sub2: "#4a82e8".into(),
             warn: true, warn_sub: true, w75: "#ffab2e".into(), w90: "#ff5a4f".into(), chart_h: 24, chart_ai: String::new(), tray_left, tray_right, tray_info: false, head_btn: BtnLook::Icon, tool_btn: BtnLook::Icon, v_same: true, v_turn: true, tray_hover: false, layouts: None,
         }
@@ -411,6 +464,8 @@ impl SlimeConfig {
         // 상자를 계속 열어 두는 방식은 없앴다. 예전에 고른 값도 자동으로 닫히게 바꾼다.
         self.close_by = CloseBy::Leave;
         if self.open_view == CardView::Text { self.open_view = CardView::Glance; }
+        self.detail_view.cols = self.detail_view.cols.min(3);
+        self.simple_view.cols = self.simple_view.cols.min(6);
         self.pos = self.pos.clamp(0.0, 100.0);
         self.hot_pos = self.hot_pos.clamp(0.0, 100.0);
         self.tap_pos = self.tap_pos.clamp(0.0, 100.0);
@@ -441,6 +496,11 @@ impl SlimeConfig {
             set.name = set.name.trim().chars().take(40).collect();
             // 저장한 색 안에 저장 목록이나 배치가 섞여 들어가지 않게 한다.
             set.colors.retain(|k, _| COLOR_KEYS.contains(&k.as_str()));
+        }
+        self.my_presets.truncate(MAX_COLOR_SETS);
+        for set in &mut self.my_presets {
+            set.name = set.name.trim().chars().take(40).collect();
+            set.values.retain(|k, _| !OWN_KEYS.contains(&k.as_str()));
         }
         self.places.retain(|p| *p != Place::M);
         self.place_off.retain(|_, o| !o.is_empty());
@@ -515,6 +575,21 @@ mod tests {
         c.my_colors = vec![c.my_colors[0].clone(); MAX_COLOR_SETS + 3];
         c.normalize();
         assert_eq!(c.my_colors.len(), MAX_COLOR_SETS);
+    }
+
+    #[test]
+    fn 내_프리셋은_자리와_단축키와_저장_목록을_담지_않는다() {
+        let mut c = SlimeConfig { mat: Material::Glass, layouts: Some(Layouts::base(&["claude".into()])), ..Default::default() };
+        let Value::Object(all) = serde_json::to_value(&c).unwrap() else { unreachable!() };
+        assert!(OWN_KEYS.iter().all(|k| all.contains_key(*k)), "없는 설정 이름");
+        c.my_presets = vec![BoxSet { name: "  내 것 ".into(), values: all }; MAX_COLOR_SETS + 1];
+        c.normalize();
+        assert_eq!(c.my_presets.len(), MAX_COLOR_SETS);
+        let p = &c.my_presets[0];
+        assert_eq!(p.name, "내 것");
+        assert!(p.values["mat"] == "glass" && p.values["layouts"].is_object());
+        assert!(OWN_KEYS.iter().all(|k| !p.values.contains_key(*k)));
+        assert_eq!(serde_json::from_str::<SlimeConfig>(&serde_json::to_string(&c).unwrap()).unwrap(), c);
     }
 
     #[test]
