@@ -45,8 +45,17 @@ pub fn spec(id: &str) -> Option<&'static ProviderSpec> {
 
 /// 계정이 속한 서비스 명세.
 pub fn for_account(id: &str) -> Option<&'static ProviderSpec> {
-    spec(um_core::accounts::service_of(id)?)
+    let service = um_core::accounts::service_of(id)?;
+    if um_core::accounts::is_local(service) { Some(&ANTIGRAVITY) } else { spec(service) }
 }
+
+/// 웹 로그인 없이 `agy`로 읽는다(`agy.rs`). 웹 조회에 쓰는 값은 비어 있고 `ALL`에도 넣지 않는다.
+pub static ANTIGRAVITY: ProviderSpec = ProviderSpec {
+    id: um_core::accounts::ANTIGRAVITY, name: "Antigravity", home_url: "", match_host: "",
+    cookie_domains: &[], login_url: None, auth_cookie_names: &[],
+    reload_before_fetch: false, needs_rendered_dom: false, direct_fetch: false,
+    default_color: (0.40, 0.89, 0.89), usage_js: "",
+};
 
 pub static GROK: ProviderSpec = ProviderSpec {
     id: "grok", name: "Grok", home_url: "https://grok.com/", match_host: "grok.com",
@@ -130,7 +139,7 @@ const CLAUDE_USAGE_JS: &str = r####"try {
   // 모델별 주간 한도(weekly_scoped): 서버가 주는 display_name(예: "Fable") + percent(사용률).
   const buckets = Array.isArray(u.limits) ? u.limits
     .filter(l => l && l.kind === 'weekly_scoped' && l.scope && l.scope.model && l.scope.model.display_name && typeof l.percent === 'number')
-    .map(l => ({label: l.scope.model.display_name, utilization: l.percent, resets_at: l.resets_at || null})) : [];
+    .map(l => ({...(l.scope.model.id ? {id: String(l.scope.model.id)} : {}), label: l.scope.model.display_name, utilization: l.percent, resets_at: l.resets_at || null})) : [];
   return {ok:true, plan: planLabel, five_hour: pick(u.five_hour), seven_day: pick(u.seven_day), seven_day_opus: pick(u.seven_day_opus), seven_day_sonnet: pick(u.seven_day_sonnet), model_buckets: buckets};
 } catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
 

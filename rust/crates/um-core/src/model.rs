@@ -16,6 +16,9 @@ pub enum UsageStatus {
 /// 모델별 한도 버킷. (Swift `UsageModelBucket`)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UsageModelBucket {
+    /// 서버가 준 한도 번호(창 구분을 뗀 것). 없으면 이름을 키로 쓴다. 저장은 이 키로 한다(`item_names`).
+    #[serde(default)]
+    pub key: Option<String>,
     pub label: String,
     pub remaining_ratio: f64,
     pub reset_at: Option<DateTime<Utc>>,
@@ -35,6 +38,9 @@ pub struct UsageSnapshot {
     pub status: UsageStatus,
     pub last_updated: DateTime<Utc>,
     pub plan: Option<String>,
+    /// 5시간·주간 한도가 어느 모델 묶음의 것인지(Antigravity "Gemini"). 묶음이 없는 AI는 None.
+    #[serde(default)]
+    pub main_label: Option<String>,
     pub model_buckets: Option<Vec<UsageModelBucket>>,
     pub five_hour_ratio: Option<f64>,
     pub five_hour_reset_at: Option<DateTime<Utc>>,
@@ -55,6 +61,7 @@ impl UsageSnapshot {
             status,
             last_updated: now,
             plan: None,
+            main_label: None,
             model_buckets: None,
             five_hour_ratio: None,
             five_hour_reset_at: None,
@@ -64,17 +71,23 @@ impl UsageSnapshot {
 
     /// 표시 순서: 대표 5시간 → 대표 주간 → 모델 버킷(서버 순서). (Swift `subItems`)
     pub fn sub_items(&self) -> Vec<UsageSubItem> {
-        let mut out = vec![UsageSubItem {
-            id: "5h".into(),
-            model_label: None,
-            is_five_hour: true,
-            remaining_ratio: self.five_hour_ratio.unwrap_or(self.remaining_ratio),
-            reset_at: self.five_hour_reset_at.or(self.reset_at),
-        }];
+        let mut out = vec![];
+        // 묶음 이름이 있는데 5시간 값이 없으면 그 묶음에 5시간 한도가 없는 것이다. 대표값을 5시간으로 꾸미지 않는다.
+        if self.main_label.is_none() || self.five_hour_ratio.is_some() {
+            out.push(UsageSubItem {
+                id: "5h".into(),
+                model_label: None,
+                group_label: self.main_label.clone(),
+                is_five_hour: true,
+                remaining_ratio: self.five_hour_ratio.unwrap_or(self.remaining_ratio),
+                reset_at: if self.main_label.is_some() { self.five_hour_reset_at } else { self.five_hour_reset_at.or(self.reset_at) },
+            });
+        }
         if let Some(w) = self.secondary_ratio {
             out.push(UsageSubItem {
                 id: "weekly".into(),
                 model_label: None,
+                group_label: self.main_label.clone(),
                 is_five_hour: false,
                 remaining_ratio: w,
                 reset_at: self.secondary_reset_at,
@@ -82,8 +95,9 @@ impl UsageSnapshot {
         }
         for b in self.model_buckets.iter().flatten() {
             out.push(UsageSubItem {
-                id: format!("model:{}:{}", b.label, if b.is_five_hour { "5h" } else { "weekly" }),
+                id: format!("model:{}:{}", b.key.as_ref().unwrap_or(&b.label), if b.is_five_hour { "5h" } else { "weekly" }),
                 model_label: Some(b.label.clone()),
+                group_label: None,
                 is_five_hour: b.is_five_hour,
                 remaining_ratio: b.remaining_ratio,
                 reset_at: b.reset_at,
@@ -96,19 +110,27 @@ impl UsageSnapshot {
 /// 한 AI의 세부 항목(5시간·주간·모델별). (Swift `UsageSubItem`)
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct UsageSubItem {
-    /// "5h" · "weekly" · "model:<이름>:5h" · "model:<이름>:weekly"
+    /// "5h" · "weekly" · "model:<키>:5h" · "model:<키>:weekly"
     pub id: String,
     pub model_label: Option<String>,
+    /// 5시간·주간 항목이 속한 묶음 이름. 이름 앞에만 붙고 모델 항목으로 치지 않는다.
+    #[serde(default)]
+    pub group_label: Option<String>,
     pub is_five_hour: bool,
     pub remaining_ratio: f64,
     pub reset_at: Option<DateTime<Utc>>,
 }
 
 impl UsageSubItem {
+    /// 화면에 적을 이름. `kind` = "5시간"·"주간" 문구.
+    pub fn name(&self, kind: String) -> String {
+        match self.model_label.as_ref().or(self.group_label.as_ref()) { Some(l) => format!("{l} {kind}"), None => kind }
+    }
+
     /// 저장된 id만으로 항목을 되살린다. 형식이 틀리면 None. (Swift `init?(id:remainingRatio:resetAt:)`)
     pub fn from_id(id: &str, remaining_ratio: f64, reset_at: Option<DateTime<Utc>>) -> Option<Self> {
         if id == "5h" || id == "weekly" {
-            return Some(Self { id: id.into(), model_label: None, is_five_hour: id == "5h", remaining_ratio, reset_at });
+            return Some(Self { id: id.into(), model_label: None, group_label: None, is_five_hour: id == "5h", remaining_ratio, reset_at });
         }
         let rest = id.strip_prefix("model:")?;
         let colon = rest.rfind(':')?;
@@ -119,6 +141,7 @@ impl UsageSubItem {
         Some(Self {
             id: id.into(),
             model_label: Some(label.into()),
+            group_label: None,
             is_five_hour: &rest[colon + 1..] == "5h",
             remaining_ratio,
             reset_at,

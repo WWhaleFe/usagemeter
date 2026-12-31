@@ -915,24 +915,19 @@
     "上限グループ別リクエスト"
   ],
   "tokens.quotaDesc": [
-    "agy /usage 한도 묶음으로 모았습니다. Argon은 별도 한도, 나머지 Gemini는 공용 한도를 씁니다.",
-    "Grouped by agy /usage limit: Argon has its own limit, other Gemini models share one.",
-    "agy /usage の上限グループ別です。Argon は別枠、その他の Gemini は共通の上限を使います。"
+    "Antigravity가 Gemini 모델과 Claude·GPT 모델의 한도를 따로 세는 것에 맞춰 묶었습니다.",
+    "Grouped the way Antigravity counts its limits: Gemini models and Claude·GPT models separately.",
+    "Antigravity が Gemini モデルと Claude・GPT モデルの上限を別々に数えるのに合わせてまとめています。"
   ],
   "tokens.quota.gemini": [
-    "Gemini 공용 한도",
-    "Shared Gemini limit",
-    "Gemini 共通上限"
-  ],
-  "tokens.quota.argon": [
-    "Argon 별도 한도",
-    "Argon limit",
-    "Argon 別枠上限"
+    "Gemini 모델",
+    "Gemini models",
+    "Gemini モデル"
   ],
   "tokens.quota.thirdParty": [
-    "Claude·GPT 한도",
-    "Claude·GPT limit",
-    "Claude・GPT 上限"
+    "Claude·GPT 모델",
+    "Claude·GPT models",
+    "Claude・GPT モデル"
   ],
   "tokens.agyThirdParty": [
     "기타(Claude·GPT)",
@@ -5668,5 +5663,40 @@
     "이 AI의 '항목별 색으로 겹쳐 그리기'를 켜면 바꿀 수 있습니다",
     "Turn on \"Overlay items by color\" for this AI to change this",
     "このAIの「項目別の色で重ねる」をオンにすると変更できます"
+  ],
+  "tokens.quota.other": [
+    "기타 모델",
+    "Other models",
+    "その他のモデル"
+  ],
+  "acct.agyVia": [
+    "Antigravity CLI(agy)에서 읽습니다",
+    "Read from Antigravity CLI (agy)",
+    "Antigravity CLI(agy)から読み取ります"
+  ],
+  "acct.agyMissing": [
+    "연결 안 됨",
+    "Not connected",
+    "未接続"
+  ],
+  "acct.agyFailed": [
+    "읽지 못함",
+    "Couldn't read",
+    "読み取れません"
+  ],
+  "acct.agyCheck": [
+    "다시 확인",
+    "Check again",
+    "再確認"
+  ],
+  "acct.agyHow": [
+    "Antigravity 사용량은 Gemini 웹·앱 사용량과 별개입니다. Antigravity CLI(agy)를 설치하고 터미널에서 agy를 한 번 실행해 로그인하면 자동으로 나옵니다.",
+    "Antigravity usage is separate from Gemini web and app usage. Install Antigravity CLI (agy), run agy once in a terminal and sign in, and it appears here automatically.",
+    "Antigravity の使用量は Gemini の Web・アプリの使用量とは別です。Antigravity CLI(agy)をインストールし、ターミナルで agy を一度実行してログインすると自動で表示されます。"
+  ],
+  "acct.agyRelogin": [
+    "agy가 설치돼 있지만 사용량을 읽지 못했습니다. 터미널에서 agy를 실행해 로그인돼 있는지 확인하세요.",
+    "agy is installed but usage couldn't be read. Run agy in a terminal and make sure you're signed in.",
+    "agy はインストール済みですが使用量を読み取れませんでした。ターミナルで agy を実行し、ログイン状態を確認してください。"
   ]
 }

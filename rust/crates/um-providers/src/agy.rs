@@ -18,8 +18,6 @@ use crate::parse::parse_iso;
 pub const TIMEOUT_SECS: u64 = if cfg!(windows) { 30 } else { 12 };
 /// 같은 리셋 주기 안에서 이만큼 미만의 상승은 레플리카 차이로 보고 무시한다.
 pub const MONOTONIC_EPSILON: f64 = 0.12;
-/// Gemini 대표 항목의 플랜 라벨.
-pub const PLAN_LABEL: &str = "Antigravity";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Os {
@@ -95,6 +93,9 @@ impl Gate {
         self.finished = Some(now);
         self.retry_at = pause.map(|p| now + p);
     }
+
+    /// 사용자가 다시 확인을 눌렀다. 쉬지 않고 바로 부른다.
+    pub fn retry_now(&mut self) { self.retry_at = None; }
 
     /// 실패한 뒤 쉬는 중인가.
     pub fn paused(&self, now: Instant) -> bool {
@@ -178,6 +179,11 @@ pub struct AgyParser {
 /// 대표 잔여율 후보(잔여율, 리셋 시각).
 type Cand = (f64, Option<DateTime<Utc>>);
 
+/// 버킷 번호에서 창 구분을 뗀 묶음 키. "3p-weekly" -> "3p".
+fn family(bid: &str) -> &str {
+    bid.strip_suffix("-5h").or_else(|| bid.strip_suffix("-weekly")).unwrap_or(bid)
+}
+
 /// 서버 그룹 이름을 표시 이름으로. "Claude and GPT models" -> "Claude and GPT".
 fn group_label(name: &str) -> String {
     let t = name.trim();
@@ -206,11 +212,22 @@ impl AgyParser {
         let mut raw_buckets: BTreeMap<String, f64> = BTreeMap::new();
         let mut urgent: Vec<Cand> = Vec::new();
 
-        for g in groups {
+        // 5시간·주간 대표가 될 묶음: 번호가 gemini인 것, 없으면 이름, 그것도 없으면 맨 앞 묶음.
+        // 이름과 번호 가운데 하나가 바뀌어도 같은 묶음을 찾는다.
+        let ids = |g: &Value| -> Vec<String> {
+            g.get("buckets").and_then(Value::as_array).into_iter().flatten().filter_map(|b| b.get("id")?.as_str().map(|s| family(s).to_string())).collect()
+        };
+        let name_of = |g: &Value| g.get("name").and_then(Value::as_str).unwrap_or("").to_string();
+        let core = groups.iter().position(|g| ids(g).iter().any(|k| k == "gemini"))
+            .or_else(|| groups.iter().position(|g| name_of(g).to_lowercase().contains("gemini models")))
+            .unwrap_or(0);
+        let main_label = Some(group_label(&name_of(&groups[core]))).filter(|l| !l.is_empty());
+
+        for (gi, g) in groups.iter().enumerate() {
             let group_name = g.get("name").and_then(Value::as_str).unwrap_or("");
             let group_lc = group_name.to_lowercase();
             let Some(buckets) = g.get("buckets").and_then(Value::as_array) else { continue };
-            let is_gemini_core = group_lc.contains("gemini models");
+            let is_core = gi == core;
 
             for b in buckets {
                 let Some(rem) = b.get("remaining_fraction").and_then(Value::as_f64) else { continue };
@@ -221,6 +238,8 @@ impl AgyParser {
                 // 아직 시작되지 않은 창은 리셋 시각이 1970-01-01로 온다. 시각 없음으로 본다.
                 let reset = if reset_str.is_empty() { None } else { parse_iso(reset_str).filter(|t| t.timestamp() > 0) };
                 let is_5h = window == "5h" || bid.ends_with("-5h");
+                // 5시간도 주간도 아닌 새 창은 따로 한 항목이 된다.
+                let known_window = is_5h || window.is_empty() || window == "weekly";
 
                 let ratio = match self.monotonic.get(bid) {
                     Some(prev) if !bid.is_empty() && prev.reset_time == reset_str && raw_ratio > prev.ratio && raw_ratio - prev.ratio < MONOTONIC_EPSILON => {
@@ -237,10 +256,10 @@ impl AgyParser {
                     raw_buckets.insert(bid.to_string(), ratio);
                 }
 
-                if bid == "gemini-5h" || (is_gemini_core && is_5h) {
+                if is_core && known_window && is_5h && gemini_5h.is_none() {
                     gemini_5h = Some((ratio, reset));
                     urgent.push((ratio, reset));
-                } else if bid == "gemini-weekly" || (is_gemini_core && !is_5h) {
+                } else if is_core && known_window && !is_5h && gemini_weekly.is_none() {
                     gemini_weekly = Some((ratio, reset));
                     urgent.push((ratio, reset));
                 } else {
@@ -251,7 +270,11 @@ impl AgyParser {
                     } else {
                         b.get("name").and_then(Value::as_str).unwrap_or(bid).to_string()
                     };
-                    model_buckets.push(UsageModelBucket { label, remaining_ratio: ratio, reset_at: reset, is_five_hour: is_5h });
+                    let window_name = b.get("name").and_then(Value::as_str).unwrap_or(&window).trim_end_matches(" Limit Remaining");
+                    let label = if known_window { label } else { format!("{label} {window_name}") };
+                    let key = if known_window { family(bid) } else { bid };
+                    let key = Some(key.to_string()).filter(|k| !k.is_empty());
+                    model_buckets.push(UsageModelBucket { key, label, remaining_ratio: ratio, reset_at: reset, is_five_hour: is_5h });
                     // Gemini 계열 버킷은 Gemini 대표 잔여율(가장 급한 비율) 후보에 포함.
                     if bid.to_lowercase().contains("gemini") || group_lc.contains("gemini") {
                         urgent.push((ratio, reset));
@@ -266,22 +289,22 @@ impl AgyParser {
         }
         // 동률이면 먼저 나온 것(Swift `min(by:)`와 같다).
         let most_urgent = urgent.iter().copied().min_by(|a, b| a.0.total_cmp(&b.0))?;
-        let primary_5h = gemini_5h.unwrap_or(most_urgent);
 
         Some(UsageSnapshot {
             id: provider_id.to_string(),
             remaining_ratio: most_urgent.0,
             secondary_ratio: gemini_weekly.map(|w| w.0),
             opus_ratio: None,
-            reset_at: most_urgent.1.or(primary_5h.1),
+            reset_at: most_urgent.1,
             secondary_reset_at: gemini_weekly.and_then(|w| w.1),
             opus_reset_at: None,
             status: UsageStatus::Ok,
             last_updated: now,
-            plan: Some(PLAN_LABEL.to_string()),
+            plan: None,
+            main_label,
             model_buckets: if model_buckets.is_empty() { None } else { Some(model_buckets) },
-            five_hour_ratio: Some(primary_5h.0),
-            five_hour_reset_at: primary_5h.1,
+            five_hour_ratio: gemini_5h.map(|g| g.0),
+            five_hour_reset_at: gemini_5h.and_then(|g| g.1),
             raw_buckets: if raw_buckets.is_empty() { None } else { Some(raw_buckets) },
         })
     }

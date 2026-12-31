@@ -1,4 +1,4 @@
-//! 사용량 데이터: Gemini는 agy CLI로 실시간 조회, 아직 조회 방법이 없는 AI는 이력의 마지막 값을 보여준다.
+//! 사용량 데이터: Antigravity는 agy CLI로 실시간 조회, 아직 조회 방법이 없는 AI는 이력의 마지막 값을 보여준다.
 //! (Claude·Codex 실시간 조회는 로그인·웹뷰 계층을 만든 뒤 붙인다: 계획서 5-1, STATUS 다음 할 일 2)
 
 use std::collections::BTreeMap;
@@ -8,7 +8,6 @@ use std::time::{Duration, Instant};
 
 use chrono::{DateTime, Utc};
 use um_core::history::HistoryDb;
-use um_core::model::UsageSubItem;
 use um_core::model::{UsageModelBucket, UsageSnapshot, UsageStatus};
 use um_providers::agy::{self, AgyParser, Os};
 
@@ -16,6 +15,7 @@ use um_providers::agy::{self, AgyParser, Os};
 pub fn seed_from_history(
     db: &HistoryDb,
     ids: &[String],
+    names: &um_core::item_names::ItemNames,
     now: DateTime<Utc>,
 ) -> BTreeMap<String, UsageSnapshot> {
     let since = now.timestamp() as f64 - 35.0 * 86400.0;
@@ -31,6 +31,7 @@ pub fn seed_from_history(
             DateTime::from_timestamp(last.t as i64, 0).unwrap_or(now),
         );
         snap.remaining_ratio = last.r;
+        snap.main_label = names.main_label(id);
         let mut buckets = vec![];
         for item in db.item_ids(id, since).unwrap_or_default() {
             let Some(p) = db
@@ -44,8 +45,9 @@ pub fn seed_from_history(
                 "5h" => snap.five_hour_ratio = Some(p.r),
                 "weekly" => snap.secondary_ratio = Some(p.r),
                 _ => {
-                    if let Some(si) = UsageSubItem::from_id(&item, p.r, None) {
+                    if let Some(si) = names.item(id, &item, p.r, None) {
                         buckets.push(UsageModelBucket {
+                            key: item.strip_prefix("model:").and_then(|r| r.rsplit_once(':')).map(|(k, _)| k.to_string()),
                             label: si.model_label.unwrap_or_default(),
                             remaining_ratio: p.r,
                             reset_at: None,
@@ -63,10 +65,20 @@ pub fn seed_from_history(
     out
 }
 
+static AGY: std::sync::Mutex<Option<(Instant, Option<std::path::PathBuf>)>> = std::sync::Mutex::new(None);
+
+/// 방금 설치했을 수 있으니 다음 조회에서 다시 찾는다.
+pub fn forget_agy() { *AGY.lock().unwrap() = None; }
+
+/// agy 실행 파일. 없으면 None.
+pub fn find_agy() -> Option<std::path::PathBuf> {
+    let home = directories::BaseDirs::new()?.home_dir().to_string_lossy().to_string();
+    cached_agy(|| agy::find_executable(Os::current(), &home).or_else(where_agy))
+}
+
 /// agy 위치는 10분 동안 기억한다. 없는 PC에서 조회마다 후보 경로와 where.exe를 다시 뒤지지 않게 한다.
 fn cached_agy(find: impl FnOnce() -> Option<std::path::PathBuf>) -> Option<std::path::PathBuf> {
-    static CACHE: std::sync::Mutex<Option<(Instant, Option<std::path::PathBuf>)>> = std::sync::Mutex::new(None);
-    let mut cache = CACHE.lock().unwrap();
+    let mut cache = AGY.lock().unwrap();
     if let Some((at, path)) = cache.as_ref()
         && at.elapsed() < Duration::from_secs(600)
         && path.as_ref().is_none_or(|p| p.exists())
@@ -86,18 +98,15 @@ pub fn google_reachable() -> bool {
     })
 }
 
-/// agy를 한 번 실행해 Gemini 스냅샷을 얻는다(12초 제한). agy가 없거나 실패하면 None.
+/// agy를 한 번 실행해 Antigravity 스냅샷을 얻는다(12초 제한). agy가 없거나 실패하면 None.
 pub fn fetch_agy(parser: &std::sync::Mutex<AgyParser>) -> Option<UsageSnapshot> {
     let os = Os::current();
+    #[cfg(unix)]
     let home = directories::BaseDirs::new()?
         .home_dir()
         .to_string_lossy()
         .to_string();
-    let Some(exe) = cached_agy(|| agy::find_executable(os, &home).or_else(where_agy)) else {
-        tracing::info!("agy 실행 파일 없음: Gemini는 웹 조회로(세부 항목이 적다)");
-        return None;
-    };
-    let mut cmd = Command::new(exe);
+    let mut cmd = Command::new(find_agy()?);
     cmd.args(agy::args(os))
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
@@ -148,7 +157,7 @@ pub fn fetch_agy(parser: &std::sync::Mutex<AgyParser>) -> Option<UsageSnapshot> 
         }
     }
     let out = reader.join().ok()?;
-    let snap = parser.lock().unwrap().parse(&out, "gemini", Utc::now());
+    let snap = parser.lock().unwrap().parse(&out, um_core::accounts::ANTIGRAVITY, Utc::now());
     match &snap {
         // 출력 내용(계정·대화 정보가 섞일 수 있음)은 남기지 않고 크기·개수만.
         Some(s) => tracing::info!("agy 조회 {:.1}초, 세부 항목 {}개", start.elapsed().as_secs_f64(), s.sub_items().len()),

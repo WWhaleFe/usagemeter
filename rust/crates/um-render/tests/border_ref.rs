@@ -51,6 +51,7 @@ fn snapshot_of(ai: &Value) -> UsageSnapshot {
         .into_iter()
         .flatten()
         .map(|m| UsageModelBucket {
+            key: None,
             label: m["label"].as_str().unwrap().to_string(),
             remaining_ratio: f(&m["ratio"]),
             reset_at: None,

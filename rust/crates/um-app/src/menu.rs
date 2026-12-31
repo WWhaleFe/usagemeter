@@ -91,7 +91,7 @@ fn lang_menu(app: &AppHandle, lang: AppLanguage) -> R<Submenu<Wry>> {
 fn account_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
     let (s, lang) = (&st.main, st.main.language);
     let acct = Submenu::with_id(app, "acct", tr("set.page.accounts", lang), true)?;
-    for id in &s.provider_order {
+    for id in s.provider_order.iter().filter(|id| !um_core::accounts::is_local(id)) {
         let act = tr(if st.is_logged_in(id) { "menu.logout" } else { "menu.login" }, lang);
         acct.append(&item(app, &format!("acct:{id}"), format!("{}: {}", s.account_name(id), act.trim()), true, None)?)?;
     }
@@ -124,7 +124,7 @@ fn preset_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
 fn border_menu(app: &AppHandle, st: &AppState) -> R<Submenu<Wry>> {
     let (s, lang) = (&st.main, st.main.language);
     let borders = Submenu::with_id(app, "borders", tr("menu.borderLines", lang), true)?;
-    for id in &s.provider_order {
+    for id in st.shown_ids() {
         if spec::for_account(id).is_some() {
             borders.append(&check(app, &format!("border:{id}"), s.account_name(id), !s.border_hidden_ids.contains(id))?)?;
         }

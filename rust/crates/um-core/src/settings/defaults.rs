@@ -17,6 +17,7 @@ pub fn default_provider_color(id: &str) -> Option<Rgba> {
         "gemini" => [0.26, 0.52, 0.96, 1.0],
         "codex" => [0.06, 0.64, 0.50, 1.0],
         "grok" => [0.62, 0.64, 0.70, 1.0],
+        crate::accounts::ANTIGRAVITY => [0.40, 0.89, 0.89, 1.0],
         _ => return None,
     };
     let (target, mix) = match slot_of(id) { 2 => (1.0, 0.35), 3 => (0.0, 0.30), 4 => (1.0, 0.60), 5 => (0.0, 0.50), _ => (0.0, 0.0) };

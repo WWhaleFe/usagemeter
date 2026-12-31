@@ -1,4 +1,4 @@
-import { ui, set } from '../lib/api.svelte';
+import { ui, set, shownProviders } from '../lib/api.svelte';
 import { absent, pageData, usable, type SettingRow } from '../slime/data';
 import { device } from '../slime/config.svelte';
 import type { Config } from '../slime/art';
@@ -66,7 +66,7 @@ const box = ['presets', 'layout', 'shape', 'look', 'ringShape', 'ringInfo', 'clo
 const both = { label: 'sl.288', run: () => void set('slime', { mode: 'both' }) };
 const lineCard = () => ui.s?.slime?.mode === 'line' && ui.s.main.hoverInfoEnabled !== false;
 const notices: Notice[] = [
-  { pages: ['items'], on: () => !!ui.s?.providers.some(p => !p.itemsLive && p.items.length), text: 'subItems.lastKnown' },
+  { pages: ['items'], on: () => !!ui.s && shownProviders(ui.s).some(p => !p.itemsLive && p.items.length), text: 'subItems.lastKnown' },
   { pages: ['open', 'tap'], on: lineCard, text: 'rel.lineCard', page: 'lineCard' },
   { pages: [...box, 'tap'], on: s => s.mode === 'line', text: 'sl.287', fix: both },
   { pages: ['lineCard'], on: () => !lineCard(), text: 'rel.noLineCard', fix: { label: 'rel.use', run: () => { void set('main', { hoverInfoEnabled: true }); void set('slime', { mode: 'line' }); } } },

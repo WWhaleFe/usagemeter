@@ -55,7 +55,7 @@ pub fn start(app: &AppHandle) {
             if refresh && !h.state::<crate::Agy>().gate.lock().unwrap().paused(Instant::now()) {
                 last_trigger = Some(now);
                 let h = h.clone();
-                std::thread::spawn(move || crate::refresh_ids(&h, &["gemini".into()]));
+                std::thread::spawn(move || crate::refresh_ids(&h, &[um_core::accounts::ANTIGRAVITY.into()]));
             }
         }
     });

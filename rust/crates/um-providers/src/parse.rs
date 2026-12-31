@@ -94,6 +94,7 @@ pub fn snapshot_from_probe(id: &str, raw: &Value, now: DateTime<Utc>) -> UsageSn
                 .filter_map(|b| {
                     let label = b.get("label").and_then(Value::as_str).filter(|l| !l.is_empty())?;
                     Some(UsageModelBucket {
+                        key: b.get("id").and_then(Value::as_str).filter(|k| !k.is_empty()).map(String::from),
                         label: label.to_string(),
                         remaining_ratio: remaining(Some(b)),
                         reset_at: reset_date(Some(b)),
@@ -112,6 +113,7 @@ pub fn snapshot_from_probe(id: &str, raw: &Value, now: DateTime<Utc>) -> UsageSn
             continue;
         }
         buckets.push(UsageModelBucket {
+            key: None,
             label: label.to_string(),
             remaining_ratio: remaining(Some(b)),
             reset_at: reset_date(Some(b)),
@@ -130,6 +132,7 @@ pub fn snapshot_from_probe(id: &str, raw: &Value, now: DateTime<Utc>) -> UsageSn
         status: UsageStatus::Ok,
         last_updated: now,
         plan,
+        main_label: None,
         model_buckets: if buckets.is_empty() { None } else { Some(buckets) },
         five_hour_ratio: None,
         five_hour_reset_at: None,

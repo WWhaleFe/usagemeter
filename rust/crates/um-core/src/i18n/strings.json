@@ -1,8 +1,8 @@
 {
   "acct.geminiExperimental": [
-    "실험적 - /usage 화면을 읽어오는 방식이라 구글 UI가 바뀌면 조회가 깨질 수 있어요",
-    "Experimental - reads the /usage page, so it may break if Google changes its UI",
-    "実験的 - /usage画面を読み取る方式のため、GoogleのUI変更で取得が壊れる場合があります"
+    "Gemini 웹과 앱에서 쓴 양입니다. 실험적 - /usage 화면을 읽어오는 방식이라 구글 UI가 바뀌면 조회가 깨질 수 있어요",
+    "Usage from Gemini web and app. Experimental - reads the /usage page, so it may break if Google changes its UI",
+    "Gemini の Web とアプリで使った量です。実験的 - /usage画面を読み取る方式のため、GoogleのUI変更で取得が壊れる場合があります"
   ],
   "acct.loggedIn": [
     "로그인됨",

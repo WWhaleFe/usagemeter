@@ -132,7 +132,7 @@ fn apply_checked(app: &AppHandle, id: &str, generation: u64, snap: UsageSnapshot
     let cache = cache.0.lock().unwrap();
     if cache.get(id).is_some_and(|s| s.removing) || cache.get(id).map_or(0, |s| s.generation) != generation
         || (!from_login && app.get_webview_window(&format!("login-{id}")).is_some()) { return; }
-    if !shared(app).lock().unwrap().main.provider_order.iter().any(|p| p == id) { return; }
+    if !um_core::accounts::is_local(id) && !shared(app).lock().unwrap().main.provider_order.iter().any(|p| p == id) { return; }
     apply(app, id, snap);
     drop(cache);
     record_history(&mut shared(app).lock().unwrap());
@@ -301,22 +301,46 @@ fn update_tray(app: &AppHandle, st: &AppState) {
     let _ = tray.set_tooltip(if cfg!(target_os = "macos") || st.slime.tray_hover { None } else { Some(tip.join("\n")) });
 }
 
-/// AI 하나 조회. Gemini는 agy를 먼저, 없으면 웹. (Swift WebSession.fetchUsage)
+/// 조회할 계정: 목록에 있는 것과, 아직 없더라도 이 컴퓨터에서 읽어 볼 Antigravity.
+fn fetch_ids(app: &AppHandle) -> Vec<String> {
+    let mut ids = shared(app).lock().unwrap().main.provider_order.clone();
+    if !ids.iter().any(|id| um_core::accounts::is_local(id)) { ids.push(um_core::accounts::ANTIGRAVITY.into()); }
+    ids
+}
+
+/// Antigravity는 agy로만 읽는다. 실패해도 다른 값으로 대신하지 않고 마지막 값을 둔다.
+fn fetch_antigravity(app: &AppHandle) -> Option<UsageSnapshot> {
+    use state::AgyState;
+    // 진단: UM_NO_AGY=1이면 agy가 없는 것으로 본다.
+    let found = !std::env::var("UM_NO_AGY").is_ok_and(|v| v == "1") && data::find_agy().is_some();
+    let (snap, now) = if found {
+        let period = Duration::from_secs(shared(app).lock().unwrap().main.effective_refresh_minutes() as u64 * 60);
+        let snap = app.state::<Agy>().fetch(period);
+        let agy = if snap.is_some() { AgyState::Ok } else { AgyState::Failed };
+        (snap, agy)
+    } else {
+        (None, AgyState::Missing)
+    };
+    let changed = {
+        let st = shared(app);
+        let mut st = st.lock().unwrap();
+        let changed = std::mem::replace(&mut st.agy, now) != now;
+        if changed { st.rebuild_snapshots(); }
+        changed
+    };
+    if changed { ipc::changed(app); }
+    snap
+}
+
+/// AI 하나 조회. (Swift WebSession.fetchUsage)
 fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
+    if um_core::accounts::is_local(id) { return fetch_antigravity(app); }
     let acct = web::Acct::new(id)?;
     let sp = acct.spec;
     if account_removing(app, id) { return None; }
     if !shared(app).lock().unwrap().main.provider_order.iter().any(|p| p == id) { return None; }
     if app.get_webview_window(&format!("login-{id}")).is_some() {
         return None;
-    }
-    let period = Duration::from_secs(shared(app).lock().unwrap().main.effective_refresh_minutes() as u64 * 60);
-    // 진단: UM_NO_AGY=1이면 agy를 건너뛰고 웹 조회만 쓴다.
-    if id == "gemini"
-        && !std::env::var("UM_NO_AGY").is_ok_and(|v| v == "1")
-        && let Some(s) = app.state::<Agy>().fetch(period)
-    {
-        return Some(s);
     }
     let no_cookies = app.state::<DirectClients>().0.lock().unwrap().get(id).is_some_and(|s| s.no_cookies);
     if no_cookies {
@@ -409,13 +433,13 @@ fn tidy() {
 }
 
 fn refresh_all(app: &AppHandle) {
-    let ids = shared(app).lock().unwrap().main.provider_order.clone();
+    let ids = fetch_ids(app);
     refresh_ids(app, &ids);
 }
 
 /// 시작 재시도도 AI별로 진행한다(Swift ProviderManager.swift refreshWithRetry).
 fn refresh_with_retry(app: &AppHandle) {
-    let ids = shared(app).lock().unwrap().main.provider_order.clone();
+    let ids = fetch_ids(app);
     std::thread::scope(|scope| {
         for id in ids {
             scope.spawn(move || {
@@ -623,7 +647,7 @@ fn main() {
                 let seeds = st
                     .history
                     .as_ref()
-                    .map(|db| data::seed_from_history(db, &ids, chrono::Utc::now()))
+                    .map(|db| data::seed_from_history(db, &ids, &st.names, chrono::Utc::now()))
                     .unwrap_or_default();
                 if st.main.keep_logged_in { st.seeds = seeds; }
                 st.rebuild_snapshots();

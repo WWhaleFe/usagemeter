@@ -126,7 +126,7 @@ pub fn bundle_third_party(groups: Vec<Group>) -> Vec<Group> {
 /// agy `/usage` 한도 묶음 하나.
 #[derive(Debug, Clone, PartialEq)]
 pub struct QuotaGroup {
-    /// `gemini`(공용 한도) | `argon`(별도 한도) | `thirdParty`(Claude·GPT)
+    /// `gemini` | `thirdParty`(Claude·GPT) | `other`(만든 곳을 모르는 모델)
     pub key: &'static str,
     pub v: i64,
     /// 묶음에 든 모델 표시 이름(요청 수 내림차순)
@@ -135,18 +135,13 @@ pub struct QuotaGroup {
 
 /// 모델별 요청 수(`relabel_models`를 거친, 묶기 전 목록)를 한도 묶음으로 모은다. 요청이 0인 묶음은 뺀다.
 pub fn agy_quota_groups(by_model: &[Group]) -> Vec<QuotaGroup> {
-    let mut out: Vec<(QuotaGroup, Vec<(i64, &str)>)> = ["gemini", "argon", "thirdParty"]
+    let mut out: Vec<(QuotaGroup, Vec<(i64, &str)>)> = ["gemini", "thirdParty", "other"]
         .into_iter()
         .map(|key| (QuotaGroup { key, v: 0, models: vec![] }, vec![]))
         .collect();
     for g in by_model {
-        let i = if is_third_party(&g.key) {
-            2
-        } else if g.key.contains("Argon") {
-            1
-        } else {
-            0
-        };
+        // 묶음 구성은 서버에서 바뀐다. 모델 이름을 한도에 고정하지 않고 만든 곳으로만 나눈다.
+        let i = if is_third_party(&g.key) { 1 } else if g.key.to_lowercase().starts_with("gemini") { 0 } else { 2 };
         out[i].0.v += g.totals.turns;
         if !g.key.is_empty() {
             out[i].1.push((g.totals.turns, &g.key));
@@ -442,20 +437,21 @@ mod tests {
             g("Gemini 4 Neon", 7, 1),
             g("Claude Sonnet 5.5", 2, 1),
             g("GPT-OSS 120B", 4, 1),
+            g("Orchestrator", 1, 1),
         ];
         let q = agy_quota_groups(&by_model);
         assert_eq!(q.len(), 3);
-        assert_eq!((q[0].key, q[0].v), ("gemini", 12));
-        assert_eq!(q[0].models, ["Gemini 4 Neon", "Gemini 3.8 Flash"]);
-        assert_eq!((q[1].key, q[1].v), ("argon", 3));
-        assert_eq!((q[2].key, q[2].v), ("thirdParty", 6));
-        assert_eq!(q[2].models, ["GPT-OSS 120B", "Claude Sonnet 5.5"]);
+        assert_eq!((q[0].key, q[0].v), ("gemini", 15));
+        assert_eq!(q[0].models, ["Gemini 4 Neon", "Gemini 3.8 Flash", "Gemini 4 Argon"]);
+        assert_eq!((q[2].key, q[2].v), ("other", 1));
+        assert_eq!((q[1].key, q[1].v), ("thirdParty", 6));
+        assert_eq!(q[1].models, ["GPT-OSS 120B", "Claude Sonnet 5.5"]);
         assert!(agy_quota_groups(&by_model[..1]).iter().all(|x| x.key == "gemini"));
 
         let b = bundle_third_party(by_model);
         let third = b.iter().find(|x| x.key == CLAUDE_GPT_KEY).unwrap();
         assert_eq!(third.totals.turns, 6);
-        assert_eq!(b.len(), 4);
+        assert_eq!(b.len(), 5);
         let b = bundle_third_party(vec![g("2026-11-09|Claude Opus 5", 1, 1), g("2026-11-09|GPT-6 Luna", 2, 1)]);
         assert_eq!((b.len(), b[0].key.as_str(), b[0].totals.turns), (1, "2026-11-09|__claude_gpt", 3));
     }

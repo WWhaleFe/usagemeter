@@ -116,10 +116,7 @@ fn info_lines<Tz: TimeZone>(
         }
         // subItemName :919
         let kind = tr(s.bar_fill_mode.text_key(if item.is_five_hour { "menu.line5h" } else { "menu.lineWeekly" }), lang);
-        let name = match &item.model_label {
-            Some(l) => format!("{l} {kind}"),
-            None => kind,
-        };
+        let name = item.name(kind);
         let text = format!("{name}  {}%{}", pct(s.bar_fill_mode.display_ratio(item.remaining_ratio)), reset_suffix(item.reset_at));
         lines.push(InfoLine { text, dot_item: colored.then(|| item.id.clone()) });
     }
@@ -241,6 +238,7 @@ mod tests {
         sn.secondary_ratio = Some(0.8);
         sn.reset_at = Some(now() + chrono::Duration::minutes(34));
         sn.model_buckets = Some(vec![UsageModelBucket {
+            key: None,
             label: "Fable".into(), remaining_ratio: 0.25, reset_at: None, is_five_hour: false,
         }]);
         for (lang, five, weekly) in [
@@ -328,6 +326,7 @@ mod tests {
         let mut sn = snap("claude", 0.9);
         sn.secondary_ratio = Some(0.8);
         sn.model_buckets = Some(vec![UsageModelBucket {
+            key: None,
             label: "Fable".into(),
             remaining_ratio: 0.25,
             reset_at: None,

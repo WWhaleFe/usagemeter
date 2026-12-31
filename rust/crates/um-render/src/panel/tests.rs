@@ -208,7 +208,7 @@ fn 세부_항목_색_규칙() {
     use um_core::settings::Settings;
     let it = |id: &str| UsageSubItem {
         id: id.into(),
-        model_label: None,
+        model_label: None, group_label: None,
         is_five_hour: true,
         remaining_ratio: 0.5,
         reset_at: None,
@@ -254,7 +254,7 @@ fn 세부_항목_기본_색은_서로_겹치지_않는다() {
     use um_core::model::UsageSubItem;
     use um_core::settings::Settings;
     let items: Vec<UsageSubItem> = (0..5)
-        .map(|k| UsageSubItem { id: format!("i{k}"), model_label: None, is_five_hour: false, remaining_ratio: 0.5, reset_at: None })
+        .map(|k| UsageSubItem { id: format!("i{k}"), model_label: None, group_label: None, is_five_hour: false, remaining_ratio: 0.5, reset_at: None })
         .collect();
     let s = Settings::default();
     let mut all = vec![];

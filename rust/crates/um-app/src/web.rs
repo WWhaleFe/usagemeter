@@ -25,6 +25,7 @@ pub struct Acct {
 }
 impl Acct {
     pub fn new(id: &str) -> Option<Self> {
+        if um_core::accounts::is_local(id) { return None; }
         Some(Self { id: id.into(), spec: um_providers::spec::for_account(id)? })
     }
 }

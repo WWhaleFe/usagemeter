@@ -143,7 +143,13 @@ pub fn claude_probe_from_usage(org: &ClaudeOrg, status: u16, body: Option<&Value
                     let name = l.pointer("/scope/model/display_name").filter(|v| truthy(v))?;
                     let pct = l.get("percent").filter(|p| p.is_number())?;
                     let resets = or(l.get("resets_at"), None).cloned().unwrap_or(Value::Null);
-                    Some(json!({"label": name, "utilization": pct, "resets_at": resets}))
+                    let mut b = json!({"label": name, "utilization": pct, "resets_at": resets});
+                    match l.pointer("/scope/model/id") {
+                        Some(Value::String(id)) if !id.is_empty() => b["id"] = id.as_str().into(),
+                        Some(Value::Number(id)) => b["id"] = id.to_string().into(),
+                        _ => {}
+                    }
+                    Some(b)
                 })
                 .collect()
         })

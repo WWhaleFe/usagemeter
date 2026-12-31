@@ -112,12 +112,12 @@ fn state_value(app: AppHandle) -> Value {
         .filter_map(|id| {
             let sp = spec::for_account(id)?;
             let ps = st.providers.get(id).cloned().unwrap_or_default();
-            let (items, live) = ps.sub_items();
+            let (items, live) = st.sub_items(id);
             let items_v: Vec<Value> = items
                 .iter()
                 .map(|it| {
                     let kind = tr(st.main.bar_fill_mode.text_key(if it.is_five_hour { "menu.line5h" } else { "menu.lineWeekly" }), lang);
-                    let name = it.model_label.as_ref().map(|l| format!("{l} {kind}")).unwrap_or(kind);
+                    let name = it.name(kind);
                     json!({
                         "id": it.id, "name": name, "ratio": st.main.bar_fill_mode.display_ratio(it.remaining_ratio),
                         "color": rgba_hex(sub_item_color(&st.main, id, &it.id, &items)),
@@ -143,6 +143,8 @@ fn state_value(app: AppHandle) -> Value {
         .collect();
     let strings: Map<String, Value> = um_core::i18n::keys().map(|k| (k.to_string(), Value::String(tr(&os_key(st.main.bar_fill_mode.text_key(k)), lang)))).collect();
     json!({
+        "agy": st.agy,
+        "serviceNames": um_core::accounts::SERVICE_IDS.into_iter().chain([um_core::accounts::ANTIGRAVITY]).map(|s| (s, um_core::accounts::service_name(s))).collect::<std::collections::BTreeMap<_, _>>(),
         "dockSide": ds.iter().find(|d| edit.as_ref().or(st.main_display_id.as_ref()).map_or(d.is_primary, |id| id == &d.id))
             .or_else(|| ds.first()).and_then(|d| d.taskbar).map(|t| match t.side {
                 um_platform::display::TaskbarSide::Top => "top", um_platform::display::TaskbarSide::Bottom => "bottom",
@@ -446,6 +448,7 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
                 crate::invalidate_session(&app, &id);
                 with_state(&app, |st| {
                     st.main.remove_account(&id);
+                    st.names.forget(&id);
                     for settings in st.displays.values_mut() { settings.remove_account(&id); }
                     st.providers.remove(&id);
                     st.seeds.remove(&id);
@@ -454,6 +457,15 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
             });
         }
 
+        // 계정 화면의 "다시 확인": agy를 방금 설치했거나 로그인했을 수 있다.
+        "checkAgy" => {
+            std::thread::spawn(move || {
+                crate::data::forget_agy();
+                app.state::<crate::Agy>().gate.lock().unwrap().retry_now();
+                crate::refresh_ids(&app, &[um_core::accounts::ANTIGRAVITY.into()]);
+                changed(&app);
+            });
+        }
         "renameAccount" => {
             let id = s("id").ok_or("id")?;
             let label = s("label").unwrap_or_default();
@@ -669,7 +681,7 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
                 let st = crate::shared(&app);
                 let st = st.lock().unwrap();
                 if let Some(key) = &item {
-                    let (items, _) = st.providers.get(&id).map(|p| p.sub_items()).unwrap_or_default();
+                    let (items, _) = st.sub_items(&id);
                     let it = items.iter().find(|it| um_core::model::UsageSubItem::settings_key(&id, &it.id) == *key).ok_or("item")?;
                     sub_item_color(&st.main, &id, &it.id, &items)
                 } else {

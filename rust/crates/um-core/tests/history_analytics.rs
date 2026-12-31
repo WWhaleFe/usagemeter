@@ -23,6 +23,29 @@ fn fixture(name: &str) -> PathBuf {
         .join(name)
 }
 
+#[test]
+fn agy_표본만_옮기고_이름으로_끊긴_항목을_잇는다() {
+    let mut db = HistoryDb::open_in_memory().unwrap();
+    let n = |v: &[(&str, &[(&str, f64)])]| -> Nested { v.iter().map(|(p, m)| (p.to_string(), m.iter().map(|(k, x)| (k.to_string(), *x)).collect())).collect() };
+    let r = |x: f64| -> Ratios { [("gemini".to_string(), x), ("claude".to_string(), x)].into() };
+    let web = |x: f64| n(&[("gemini", &[("5h", x)]), ("claude", &[("model:Fable:weekly", x)])]);
+    db.record(1000.0, &r(0.9), &Nested::new(), &web(0.9)).unwrap();
+    for (t, x, name) in [(2000.0, 0.8, "model:Claude·GPT (agy):weekly"), (3000.0, 0.7, "model:Claude and GPT:weekly")] {
+        db.record(t, &r(x), &n(&[("gemini", &[("gemini-5h", x), ("3p-weekly", x)])]), &n(&[("gemini", &[("5h", x), (name, x)]), ("claude", &[("model:Fable:weekly", x)])])).unwrap();
+    }
+    db.record(4000.0, &r(0.3), &Nested::new(), &web(0.3)).unwrap();
+    assert!(db.has_agy().unwrap());
+    for _ in 0..2 {
+        db.split_agy().unwrap();
+        assert!(!db.has_agy().unwrap());
+        let ts = |p: &str| db.series(p, 0.0).unwrap().iter().map(|x| x.t).collect::<Vec<_>>();
+        assert_eq!((ts("gemini"), ts("antigravity"), ts("claude").len()), (vec![1000.0, 4000.0], vec![2000.0, 3000.0], 4));
+        assert_eq!(db.item_ids("antigravity", 0.0).unwrap(), ["5h", "model:3p:weekly"]);
+        assert_eq!(db.item_series("antigravity", "model:3p:weekly", 0.0).unwrap().len(), 2);
+        assert_eq!(db.item_ids("gemini", 0.0).unwrap(), ["5h"]);
+    }
+}
+
 fn seoul() -> FixedOffset {
     FixedOffset::east_opt(9 * 3600).unwrap()
 }

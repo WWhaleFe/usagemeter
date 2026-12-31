@@ -78,16 +78,16 @@ export const presets: Record<string, Preset[]> = {
   ],
   "ai": [
     {"n":"sl.ai.app","d":"sl.ai.appNote","s":{"ringColor":"ai","aiColors":{},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.vivid","d":"sl.ai.vividNote","s":{"ringColor":"ai","aiColors":{"claude":"#f28ab2","gemini":"#4a82e8","codex":"#5cb84b","grok":"#dab2f4"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.pastel","d":"sl.ai.pastelNote","s":{"ringColor":"ai","aiColors":{"claude":"#f0a3c0","gemini":"#8ec5f0","codex":"#a9cf6a","grok":"#e3cfa6"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.sea","d":"sl.ai.seaNote","s":{"ringColor":"ai","aiColors":{"claude":"#4ab4b7","gemini":"#4a82e8","codex":"#8ec5f0","grok":"#c9e4f5"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.sunset","d":"sl.ai.sunsetNote","s":{"ringColor":"ai","aiColors":{"claude":"#ff9e80","gemini":"#f0a3c0","codex":"#dab2f4","grok":"#ffd0b0"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.forest","d":"sl.ai.forestNote","s":{"ringColor":"ai","aiColors":{"claude":"#a9cf6a","gemini":"#4ab4b7","codex":"#409332","grok":"#e3cfa6"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.berry","d":"sl.ai.berryNote","s":{"ringColor":"ai","aiColors":{"claude":"#d46a9f","gemini":"#dab2f4","codex":"#8f7fe0","grok":"#f0a3c0"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.earth","d":"sl.ai.earthNote","s":{"ringColor":"ai","aiColors":{"claude":"#d97857","gemini":"#e3cfa6","codex":"#c49a6c","grok":"#9fae7a"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.marker","d":"sl.ai.markerNote","s":{"ringColor":"ai","aiColors":{"claude":"#f7a6ff","gemini":"#7fc8ff","codex":"#7fe0a0","grok":"#f3f08a"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.mono","d":"sl.ai.monoNote","s":{"ringColor":"ai","aiColors":{"claude":"#ffffff","gemini":"#c4c8ce","codex":"#959aa3","grok":"#6d727b"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
-    {"n":"sl.ai.safe","d":"sl.ai.safeNote","s":{"ringColor":"ai","aiColors":{"claude":"#56b4e9","gemini":"#e69f00","codex":"#009e73","grok":"#cc79a7"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#f0e442","w90":"#d55e00"}}
+    {"n":"sl.ai.vivid","d":"sl.ai.vividNote","s":{"ringColor":"ai","aiColors":{"claude":"#f28ab2","gemini":"#4a82e8","antigravity":"#4fd6c8","codex":"#5cb84b","grok":"#dab2f4"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.pastel","d":"sl.ai.pastelNote","s":{"ringColor":"ai","aiColors":{"claude":"#f0a3c0","gemini":"#8ec5f0","antigravity":"#b9e6dc","codex":"#a9cf6a","grok":"#e3cfa6"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.sea","d":"sl.ai.seaNote","s":{"ringColor":"ai","aiColors":{"claude":"#4ab4b7","gemini":"#4a82e8","antigravity":"#2f8f6a","codex":"#8ec5f0","grok":"#c9e4f5"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.sunset","d":"sl.ai.sunsetNote","s":{"ringColor":"ai","aiColors":{"claude":"#ff9e80","gemini":"#f0a3c0","antigravity":"#ffe08a","codex":"#dab2f4","grok":"#ffd0b0"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.forest","d":"sl.ai.forestNote","s":{"ringColor":"ai","aiColors":{"claude":"#a9cf6a","gemini":"#4ab4b7","antigravity":"#6fc3a0","codex":"#409332","grok":"#e3cfa6"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.berry","d":"sl.ai.berryNote","s":{"ringColor":"ai","aiColors":{"claude":"#d46a9f","gemini":"#dab2f4","antigravity":"#7fb4f0","codex":"#8f7fe0","grok":"#f0a3c0"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.earth","d":"sl.ai.earthNote","s":{"ringColor":"ai","aiColors":{"claude":"#d97857","gemini":"#e3cfa6","antigravity":"#6fa8a0","codex":"#c49a6c","grok":"#9fae7a"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.marker","d":"sl.ai.markerNote","s":{"ringColor":"ai","aiColors":{"claude":"#f7a6ff","gemini":"#7fc8ff","antigravity":"#ffb870","codex":"#7fe0a0","grok":"#f3f08a"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.mono","d":"sl.ai.monoNote","s":{"ringColor":"ai","aiColors":{"claude":"#ffffff","gemini":"#c4c8ce","antigravity":"#e2e5ea","codex":"#959aa3","grok":"#6d727b"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#ffab2e","w90":"#ff5a4f"}},
+    {"n":"sl.ai.safe","d":"sl.ai.safeNote","s":{"ringColor":"ai","aiColors":{"claude":"#56b4e9","gemini":"#e69f00","antigravity":"#f0e442","codex":"#009e73","grok":"#cc79a7"},"subMode":"dark","subAmt":45,"warn":true,"w75":"#f0e442","w90":"#d55e00"}}
   ],
   "detail": [
     {"n":"sl.dt.ring","d":"sl.dt.ringNote","s":{"detailColor":"ring"}},

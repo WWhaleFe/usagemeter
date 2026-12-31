@@ -11,7 +11,7 @@ use crate::types::{
     AnchorSide, AppLanguage, BorderCorner, BorderEdge, NotchCorner, ProviderLayout, Rgba, ScreenZone, SegCap, SegPart,
 };
 
-use crate::accounts::{SERVICE_IDS, service_of, is_extra, next_extra_id, default_account_name};
+use crate::accounts::{is_local, SERVICE_IDS, service_of, is_extra, next_extra_id, default_account_name};
 
 use super::defaults::{default_layouts, default_segment_for, fallback_layout};
 use super::migrate::{is_valid_segments, is_valid_zones, migrate_to_segments};
@@ -250,7 +250,7 @@ impl Settings {
         self.extra_accounts.retain(|id| is_extra(id) && extras.insert(id.clone()));
         let known: Vec<String> = SERVICE_IDS.iter().map(|s| s.to_string()).chain(self.extra_accounts.iter().cloned()).collect();
         let mut seen = BTreeSet::new();
-        self.provider_order.retain(|id| known.contains(id) && seen.insert(id.clone()));
+        self.provider_order.retain(|id| (known.contains(id) || is_local(id)) && seen.insert(id.clone()));
         for id in known { if seen.insert(id.clone()) { self.provider_order.push(id); } }
     }
 
@@ -262,14 +262,27 @@ impl Settings {
         self.provider_order.iter().filter(|id| service_of(id) == Some(service)).cloned().collect()
     }
 
-    pub fn add_account(&mut self, service: &str) -> Option<String> {
-        let id = next_extra_id(service, &self.extra_accounts)?;
+    /// 새로 들어온 계정의 선 자리(빈 변)와 색.
+    fn place_new(&mut self, id: &str, service: &str) {
         let index = (0..4).find(|i| {
             let seg = [SegPart::HTop, SegPart::HBottom, SegPart::LMain, SegPart::RMain][*i];
             !self.provider_order.iter().any(|id| self.segs_for(id).contains(&seg))
         }).unwrap_or_else(|| SERVICE_IDS.iter().position(|s| *s == service).unwrap_or(0));
-        self.provider_layouts.insert(id.clone(), super::defaults::default_layout_at(index));
-        self.provider_colors.insert(id.clone(), super::defaults::default_provider_color(&id)?);
+        self.provider_layouts.insert(id.into(), super::defaults::default_layout_at(index));
+        if let Some(c) = super::defaults::default_provider_color(id) { self.provider_colors.insert(id.into(), c); }
+    }
+
+    /// 이 컴퓨터에서 처음 읽힌 서비스를 목록 끝에 넣는다. 이미 있으면 false.
+    pub fn adopt_local(&mut self, id: &str) -> bool {
+        if !is_local(id) || self.provider_order.iter().any(|p| p == id) { return false; }
+        if !self.provider_layouts.contains_key(id) { self.place_new(id, id); }
+        self.provider_order.push(id.into());
+        true
+    }
+
+    pub fn add_account(&mut self, service: &str) -> Option<String> {
+        let id = next_extra_id(service, &self.extra_accounts)?;
+        self.place_new(&id, service);
         self.extra_accounts.push(id.clone());
         self.normalize_provider_order();
         Some(id)
@@ -332,6 +345,13 @@ impl Settings {
         snapshot.extra_accounts = Some(self.extra_accounts.clone());
         snapshot.account_labels = Some(self.account_labels.clone());
         snapshot.account_tags = Some(self.account_tags.clone());
+        // 프리셋을 저장한 뒤에 들어온 서비스도 남긴다.
+        if let Some(order) = &mut snapshot.provider_order {
+            for id in self.provider_order.iter().filter(|id| is_local(id)) { if !order.contains(id) { order.push(id.clone()); } }
+        }
+        for id in self.provider_order.iter().filter(|id| is_local(id)) {
+            if let (Some(m), Some(l)) = (&mut snapshot.provider_layouts, self.provider_layouts.get(id)) { m.entry(id.clone()).or_insert_with(|| l.clone()); }
+        }
         self.apply_snapshot(&snapshot);
     }
 

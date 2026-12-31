@@ -34,7 +34,7 @@ fn ai(st: &AppState, id: &str, s: &UsageSnapshot, now: DateTime<Utc>) -> AiData 
     let (mut five, mut weekly, mut extra, mut items) = (None, None, vec![], vec![]);
     for i in &subs {
         let kind = tr(if i.is_five_hour { "slime.fiveHour" } else { "slime.weekly" }, lang);
-        let label = i.model_label.as_ref().map_or(kind.clone(), |m| format!("{m} {kind}"));
+        let label = i.name(kind);
         let slot = match i.id.as_str() { "5h" => 0, "weekly" => 1, _ => 2 + extra.len() };
         let l = || limit(&i.id, slot, label.clone(), i.remaining_ratio, i.reset_at, i.is_five_hour);
         match i.id.as_str() {
@@ -307,7 +307,7 @@ pub mod sample {
                 s.secondary_ratio = Some(week);
                 s.secondary_reset_at = Some(now + Duration::hours(h) + Duration::seconds(30));
                 s.plan = Some("Pro".into());
-                s.model_buckets = model.map(|(l, r)| vec![UsageModelBucket { label: l.to_string(), remaining_ratio: r, reset_at: s.secondary_reset_at, is_five_hour: false }]);
+                s.model_buckets = model.map(|(l, r)| vec![UsageModelBucket { key: None, label: l.to_string(), remaining_ratio: r, reset_at: s.secondary_reset_at, is_five_hour: false }]);
                 s
             }).collect()
     }

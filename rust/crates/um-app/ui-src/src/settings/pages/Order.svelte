@@ -1,14 +1,15 @@
 <script lang="ts">
-  import { ui, t, set } from '../../lib/api.svelte';
+  import { ui, shownProviders, t, set } from '../../lib/api.svelte';
   import Section from '../../components/Section.svelte';
   import Live from '../../slime/Live.svelte';
   import Icon from '../../analytics/Icon.svelte';
   const s = $derived(ui.s!);
-  const order = $derived<string[]>(s.providers.map(p => p.id));
+  const order = $derived<string[]>(shownProviders(s).map(p => p.id));
   function move(i: number, d: -1 | 1) {
     const next = [...order];
     [next[i], next[i + d]] = [next[i + d], next[i]];
-    set('main', { providerOrder: next });
+    // 숨은 AI의 순서도 잃지 않게 뒤에 붙인다.
+    set('main', { providerOrder: [...next, ...s.providers.map(p => p.id).filter(id => !next.includes(id))] });
   }
 </script>
 <Live />

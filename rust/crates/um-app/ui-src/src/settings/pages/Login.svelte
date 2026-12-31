@@ -1,10 +1,10 @@
 <script lang="ts">
   // 서비스별 계정 상태와 로그인·이름·삭제 동작.
-  import { ui, settingsProviders, serviceIds, t, act, set } from '../../lib/api.svelte';
+  import { ui, serviceIds, t, act, set } from '../../lib/api.svelte';
   import Section from '../../components/Section.svelte';
   import Toggle from '../../components/Toggle.svelte';
   const s = $derived(ui.s!);
-  const providers = $derived(settingsProviders(s));
+  const providers = $derived(s.providers);
   let editing = $state<string | null>(null);
   let label = $state('');
   /** 쉼표로 나눈 태그. 저장할 때 앱이 다듬는다(계정마다 다섯 개까지). */
@@ -16,7 +16,10 @@
   let deleting = $state<string | null>(null);
   let adding = $state<string | null>(null);
 
-  const serviceNames: Record<string, string> = { claude: 'Claude', gemini: 'Gemini', codex: 'Codex', grok: 'Grok' };
+  const serviceNames = $derived(s.serviceNames);
+  // 처음 확인하기 전에는 마지막 값이 보이므로 끊긴 것처럼 알리지 않는다.
+  const agyOk = $derived(s.agy === 'ok' || s.agy === 'unknown');
+  const agyText = $derived(s.agy === 'failed' ? 'acct.agyFailed' : 'acct.agyMissing');
   function focus(input: HTMLInputElement) { input.focus(); }
 
   async function save(id: string) {
@@ -38,11 +41,11 @@
   {#each serviceIds as service (service)}
     {@const accounts = providers.filter((p) => p.service === service)}
     <div class="service">
-      {#if accounts.length !== 1 || accounts[0].name !== serviceNames[service]}<div class="service-name">{serviceNames[service]}</div>{/if}
+      {#if accounts.length > 1 || accounts.length === 1 && accounts[0].name !== serviceNames[service]}<div class="service-name">{serviceNames[service]}</div>{/if}
       {#each accounts as p (p.id)}
         <div class="account">
           <div class="row account-row">
-            <span class="dot" class:on={p.loggedIn} aria-hidden="true"></span>
+            <span class="dot" class:on={service === 'antigravity' ? p.loggedIn && agyOk : p.loggedIn} aria-hidden="true"></span>
             {#if editing === p.id}
               <div class="edit">
                 <label><span>{t('acct.nick')}</span><input use:focus bind:value={label} placeholder={serviceNames[service]} maxlength={40} onkeydown={(e) => keys(e, p.id)} /></label>
@@ -53,10 +56,12 @@
             {:else}
               <span class="name">{p.name}</span>
               {#each p.tags as tag (tag)}<span class="tag">{tag}</span>{/each}
-              <span class="caption">{p.loggedIn ? t('acct.loggedIn') : t('acct.loggedOut')}</span>
+              <span class="caption">{service === 'antigravity' ? t(agyOk ? 'acct.agyVia' : agyText) : p.loggedIn ? t('acct.loggedIn') : t('acct.loggedOut')}</span>
               {#if p.experimental}<span class="caption warn">{t('acct.experimental')}</span>{/if}
               <span class="grow"></span>
-              <button onclick={() => act(p.loggedIn ? 'logout' : 'login', { id: p.id })}>{t(p.loggedIn ? 'acct.logout' : 'acct.login')}</button>
+              {#if service === 'antigravity'}
+                {#if !agyOk}<button onclick={() => act('checkAgy')}>{t('acct.agyCheck')}</button>{/if}
+              {:else}<button onclick={() => act(p.loggedIn ? 'logout' : 'login', { id: p.id })}>{t(p.loggedIn ? 'acct.logout' : 'acct.login')}</button>{/if}
               <button onclick={() => { editing = p.id; label = p.label; tags = p.tags.join(', '); deleting = null; }}>{t('acct.edit')}</button>
               {#if p.extra}
                 <button class:warn={deleting === p.id} onclick={() => remove(p.id)}>{t(deleting === p.id ? 'acct.confirmRemove' : 'acct.remove')}</button>
@@ -66,10 +71,20 @@
           </div>
         </div>
       {/each}
+      {#if service === 'antigravity' && !accounts.length}
+        <div class="row account-row">
+          <span class="dot" aria-hidden="true"></span>
+          <span class="name">{serviceNames[service]}</span>
+          <span class="caption">{t(agyText)}</span>
+          <span class="grow"></span>
+          <button onclick={() => act('checkAgy')}>{t('acct.agyCheck')}</button>
+        </div>
+      {/if}
+      {#if service === 'antigravity' && !agyOk}<p class="caption experimental">{t(s.agy === 'failed' ? 'acct.agyRelogin' : 'acct.agyHow')}</p>{/if}
       {#if accounts.some((p) => p.experimental)}
         <p class="caption experimental">{t(service === 'grok' ? 'acct.grokExperimental' : 'acct.geminiExperimental')}</p>
       {/if}
-      <button class="add" disabled={accounts.length >= 5 || adding === service} onclick={() => add(service)}>+ {t('acct.add')}</button>
+      {#if service !== 'antigravity'}<button class="add" disabled={accounts.length >= 5 || adding === service} onclick={() => add(service)}>+ {t('acct.add')}</button>{/if}
     </div>
   {/each}
 </Section>

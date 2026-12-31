@@ -325,15 +325,17 @@ fn codex_reset_variants_and_failures() {
 // ------------------------------------------------------------ agy
 
 fn agy_snap(p: &mut AgyParser, data: &str) -> Option<UsageSnapshot> {
-    p.parse(data.as_bytes(), "gemini", now())
+    p.parse(data.as_bytes(), "antigravity", now())
 }
 
 #[test]
 fn agy_classification() {
     let mut p = AgyParser::new();
     let s = agy_snap(&mut p, include_str!("fixtures/agy_success.json")).unwrap();
-    assert_eq!(s.id, "gemini");
-    assert_eq!(s.plan.as_deref(), Some("Antigravity"));
+    assert_eq!(s.id, "antigravity");
+    assert_eq!(s.main_label.as_deref(), Some("Gemini"));
+    let ids: Vec<_> = s.sub_items().into_iter().map(|i| i.id).collect();
+    assert_eq!(ids, ["5h", "weekly", "model:argon:5h", "model:argon:weekly", "model:claude:weekly"]);
     // 대표 잔여율은 Gemini 후보 중 가장 급한 값(Argon 5h 0.30), 5시간 원값은 Gemini 5h(0.60)
     assert!(close(s.remaining_ratio, 0.30));
     assert_eq!(s.reset_at, Some(t("2026-11-16T15:00:00Z")));
@@ -397,7 +399,7 @@ fn agy_rejects_bad_output() {
 }
 
 #[test]
-fn agy_no_gemini_candidates_falls_back_to_most_urgent_bucket() {
+fn agy_no_gemini_candidates_falls_back_to_first_group() {
     let json = r#"{"status":"SUCCESS","command":{"data":{"groups":[
         {"name":"Claude and GPT models","buckets":[
           {"id":"c-5h","window":"5H","reset_time":"2026-11-16T15:00:00Z","remaining_fraction":0.7},
@@ -405,11 +407,33 @@ fn agy_no_gemini_candidates_falls_back_to_most_urgent_bucket() {
         {"name":"","buckets":[{"id":"z","name":"Zed","remaining_fraction":0.5}]}]}}}"#;
     let s = agy_snap(&mut AgyParser::new(), json).unwrap();
     assert!(close(s.remaining_ratio, 0.2));
-    assert!(s.secondary_ratio.is_none());
-    // gemini-5h가 없으면 대표 5시간은 가장 급한 값
-    assert!(close(s.five_hour_ratio.unwrap(), 0.2));
+    // Gemini 묶음을 못 찾으면 맨 앞 묶음이 5시간·주간 자리에 온다(이름을 함께 보인다)
+    assert_eq!(s.main_label.as_deref(), Some("Claude and GPT"));
+    assert!(close(s.five_hour_ratio.unwrap(), 0.7) && close(s.secondary_ratio.unwrap(), 0.2));
     let labels: Vec<_> = s.model_buckets.unwrap().into_iter().map(|b| (b.label, b.is_five_hour)).collect();
-    assert_eq!(labels, [("Claude and GPT".to_string(), true), ("Claude and GPT".to_string(), false), ("Zed".to_string(), false)]);
+    assert_eq!(labels, [("Zed".to_string(), false)]);
+}
+
+/// 서버가 이름이나 번호를 바꿔도 같은 묶음을 찾고, 새 창은 따로 보인다.
+#[test]
+fn agy_survives_renames_and_new_windows() {
+    let read = |name: &str, bid: &str| {
+        let json = format!(r#"{{"status":"SUCCESS","command":{{"data":{{"groups":[
+            {{"name":"Partner models","buckets":[{{"id":"3p-weekly","window":"weekly","remaining_fraction":0.1}}]}},
+            {{"name":"{name}","buckets":[{{"id":"{bid}-weekly","window":"weekly","remaining_fraction":0.5}},
+                {{"id":"{bid}-daily","name":"Daily Limit Remaining","window":"daily","remaining_fraction":0.4}}]}}]}}}}}}"#);
+        agy_snap(&mut AgyParser::new(), &json).unwrap()
+    };
+    for (name, bid) in [("Google models", "gemini"), ("Gemini Models", "g4")] {
+        let s = read(name, bid);
+        assert!(close(s.secondary_ratio.unwrap(), 0.5), "{name}");
+        let items = s.sub_items();
+        // 5시간 한도가 없으면 만들어 보이지 않는다.
+        assert_eq!(items[0].id, "weekly");
+        assert_eq!((items[1].id.as_str(), items[1].model_label.as_deref()), ("model:3p:weekly", Some("Partner")));
+        assert_eq!(items[2].id, format!("model:{bid}-daily:weekly"));
+        assert!(items[2].model_label.as_ref().unwrap().ends_with(" Daily"));
+    }
 }
 
 #[test]

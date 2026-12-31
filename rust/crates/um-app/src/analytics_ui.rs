@@ -65,12 +65,12 @@ impl S {
 pub(crate) fn item_series(st: &AppState, id: &str, since: f64) -> Vec<S> {
     let Some(db) = st.history.as_ref() else { return vec![] };
     let lang = st.main.language;
-    let (live, _) = st.providers.get(id).map(|p| p.sub_items()).unwrap_or_default();
+    let (live, _) = st.sub_items(id);
     let live_ids: Vec<String> = live.iter().map(|i| i.id.clone()).collect();
     let order = merge_item_order(&live_ids, &db.item_ids(id, since).unwrap_or_default());
     let objs: Vec<UsageSubItem> = order
         .iter()
-        .filter_map(|k| live.iter().find(|i| &i.id == k).cloned().or_else(|| UsageSubItem::from_id(k, 0.0, None)))
+        .filter_map(|k| live.iter().find(|i| &i.id == k).cloned().or_else(|| st.names.item(id, k, 0.0, None)))
         .collect();
     objs.iter()
         .filter_map(|it| {
@@ -90,7 +90,7 @@ pub(crate) fn item_series(st: &AppState, id: &str, since: f64) -> Vec<S> {
             Some(S {
                 provider: id.to_string(),
                 item: Some(it.id.clone()),
-                name: it.model_label.as_ref().map(|l| format!("{l} {kind}")).unwrap_or(kind),
+                name: it.name(kind),
                 color: hex(rgba),
                 rgba,
                 series: Series { events: drops(&pts), points: pts },

@@ -300,6 +300,38 @@ impl HistoryDb {
         Ok(())
     }
 
+    /// `agy`로 읽은 Gemini 표본(세부 버킷이 있는 시각)을 Antigravity로 옮기고 이름으로 저장한 항목을 번호로 잇는다.
+    /// 웹에서 읽은 표본은 버킷이 없어 Gemini에 남는다. 옮긴 표본 수를 돌려준다. 두 번 해도 같다.
+    pub fn split_agy(&mut self) -> Result<usize> {
+        use crate::accounts::ANTIGRAVITY as TO;
+        let tx = self.conn.transaction()?;
+        tx.execute_batch("CREATE TEMP TABLE agy_t (t REAL PRIMARY KEY) WITHOUT ROWID;
+            INSERT INTO agy_t SELECT DISTINCT t FROM samples WHERE provider = 'gemini' AND kind = 1;")?;
+        let n: i64 = tx.query_row("SELECT COUNT(*) FROM agy_t", [], |r| r.get(0))?;
+        tx.execute("UPDATE OR REPLACE samples SET provider = ?1 WHERE provider = 'gemini' AND t IN (SELECT t FROM agy_t)", [TO])?;
+        let keys: Vec<String> = tx.prepare("SELECT DISTINCT key FROM samples WHERE provider = ?1 AND kind = 2")?
+            .query_map([TO], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        for k in keys {
+            let now = crate::item_names::current_id(TO, &k);
+            if now != k { tx.execute("UPDATE OR REPLACE samples SET key = ?1 WHERE provider = ?2 AND kind = 2 AND key = ?3", [&now, TO, &k])?; }
+        }
+        tx.execute_batch("DROP TABLE agy_t;")?;
+        tx.commit()?;
+        self.reload_last()?;
+        Ok(n as usize)
+    }
+
+    /// 옮기지 않은 `agy` 표본("gemini"에 세부 버킷이 있는 것)이 있는가.
+    pub fn has_agy(&self) -> Result<bool> {
+        Ok(self.conn.query_row("SELECT EXISTS(SELECT 1 FROM samples WHERE provider = 'gemini' AND kind = 1)", [], |r| r.get(0))?)
+    }
+
+    /// 쓰는 중에도 온전한 사본을 만든다.
+    pub fn backup_to(&self, path: impl AsRef<Path>) -> Result<()> {
+        self.conn.execute("VACUUM INTO ?1", [path.as_ref().to_string_lossy()])?;
+        Ok(())
+    }
+
     /// `since` 이후 특정 AI의 (시각, 잔여율) 시계열(시간순). (Swift `series(for:hours:)`, 기준 시각은 호출자가 계산)
     pub fn series(&self, provider: &str, since: f64) -> Result<Vec<Point>> {
         let mut stmt = self.conn.prepare_cached(

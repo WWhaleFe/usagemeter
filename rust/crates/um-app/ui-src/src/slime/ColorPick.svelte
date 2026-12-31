@@ -1,7 +1,7 @@
 <script lang="ts">
   // AI마다, 또는 자세히 보기의 한도마다 색을 직접 고른다. 상자에만 쓰고 앱의 AI 색은 바꾸지 않는다.
   import { onDestroy } from 'svelte';
-  import { ui, set, t } from '../lib/api.svelte';
+  import { ui, set, shownProviders, t } from '../lib/api.svelte';
   import Row from '../components/Row.svelte';
   import ColorPicker from '../components/ColorPicker.svelte';
   import { mergedColors } from './art';
@@ -13,7 +13,7 @@
   const slots = ['sl.pick.five', 'sl.pick.weekly', 'sl.pick.more1', 'sl.pick.more2', 'sl.pick.more3'];
   const rows = $derived.by(() => {
     if (kind === 'detail') return slots.map((key, i) => ({ id: String(i), name: t(key), color: cfg.itemColors[i % cfg.itemColors.length] ?? '#ffffff' }));
-    const on = ui.s!.providers.filter(p => ui.s!.slimeAis.includes(p.id)), list = on.length ? on : ui.s!.providers.filter(p => !p.extra);
+    const on = ui.s!.providers.filter(p => ui.s!.slimeAis.includes(p.id)), list = on.length ? on : shownProviders(ui.s!).filter(p => !p.extra);
     const merged = mergedColors(list, cfg.aiColors);
     return list.map(p => ({ id: p.id, name: p.label || p.name, color: merged[p.id] }));
   });
