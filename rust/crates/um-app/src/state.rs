@@ -65,7 +65,12 @@ pub enum AgyState {
     /// 설치돼 있지만 읽지 못했다(로그인이 풀렸거나 응답이 없다).
     Failed,
     Ok,
+    /// 사용자가 연결을 끊었다. 다시 연결할 때까지 `agy`를 실행하지 않는다.
+    Off,
 }
+
+/// 연결을 끊어 둔 표시. `agy`의 로그인과는 상관없다.
+const AGY_OFF: &str = "antigravity_off";
 
 /// 3.4: 예전에 "gemini"에 함께 담던 `agy` 자료를 Antigravity로 옮긴다. 옮기기 전에 폴더 안에 사본을 남기고, 끝나면 다시 하지 않는다.
 fn split_antigravity(dir: &Path) -> std::result::Result<(), Box<dyn std::error::Error>> {
@@ -211,6 +216,7 @@ impl AppState {
         if !std::fs::read_to_string(dir.join("slime.json")).is_ok_and(|t| t.contains("\"detailView\"")) {
             st.slime.detail_view.limits_off = st.main.sub_item_menu_hidden.iter().cloned().collect();
         }
+        if dir.join(AGY_OFF).exists() { st.agy = AgyState::Off; }
         st.split_line_card();
         st.main.apply_platform_rules(cfg!(windows));
         for s in st.displays.values_mut() {
@@ -433,9 +439,31 @@ impl AppState {
         if let Some(m) = self.display_models.remove(old) { self.display_models.insert(new.to_string(), m); }
     }
 
-    /// 메뉴와 설정에 보일 AI. `agy`가 없으면 Antigravity는 계정 화면에만 나온다(설정과 이력은 남는다).
+    /// 메뉴와 설정에 보일 AI. `agy`가 없거나 연결을 끊었으면 Antigravity는 계정 화면에만 나온다(설정과 이력은 남는다).
     pub fn shown_ids(&self) -> impl Iterator<Item = &String> {
-        self.main.provider_order.iter().filter(|id| self.agy != AgyState::Missing || !um_core::accounts::is_local(id))
+        self.main.provider_order.iter().filter(|id| !matches!(self.agy, AgyState::Missing | AgyState::Off) || !um_core::accounts::is_local(id))
+    }
+
+    /// Antigravity 연결을 끊거나 다시 잇는다. 순서·색·이력은 남겨 다시 이으면 그대로 돌아온다.
+    pub fn connect_agy(&mut self, on: bool) -> std::io::Result<()> {
+        let mark = self.dir.join(AGY_OFF);
+        if on {
+            if mark.exists() { std::fs::remove_file(mark)?; }
+            if self.agy == AgyState::Off { self.agy = AgyState::Unknown; }
+        } else {
+            std::fs::write(mark, "1")?;
+            self.agy = AgyState::Off;
+        }
+        self.rebuild_snapshots();
+        Ok(())
+    }
+
+    /// 조회 결과를 적는다. 조회하는 사이에 연결을 끊었으면 끊은 채로 둔다. 바뀌었으면 true.
+    pub fn set_agy(&mut self, now: AgyState) -> bool {
+        if self.agy == AgyState::Off || self.agy == now { return false; }
+        self.agy = now;
+        self.rebuild_snapshots();
+        true
     }
 
     pub fn apply_snapshot(&mut self, id: &str, mut snap: UsageSnapshot) {
@@ -785,6 +813,27 @@ mod tests {
         st.agy = AgyState::Ok;
         st.rebuild_snapshots();
         assert!(st.snapshots.contains_key("antigravity"));
+    }
+
+    #[test]
+    fn 연결을_끊으면_숨고_조회가_늦게_끝나도_돌아오지_않는다() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("target").join("parity-tests").join(crate::menu::new_id());
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut st = AppState::new(dir.clone());
+        st.apply_snapshot("antigravity", agy_snap("Claude and GPT"));
+        assert!(st.set_agy(AgyState::Ok));
+        st.connect_agy(false).unwrap();
+        assert!(dir.join(AGY_OFF).exists());
+        assert!(!st.snapshots.contains_key("antigravity") && !st.shown_ids().any(|i| i == "antigravity"));
+        // 끊기 전에 시작한 조회가 뒤늦게 끝난다.
+        assert!(!st.set_agy(AgyState::Ok));
+        st.apply_snapshot("antigravity", agy_snap("Claude and GPT"));
+        assert!(!st.snapshots.contains_key("antigravity"));
+        assert!(st.main.provider_order.iter().any(|i| i == "antigravity"));
+        st.connect_agy(true).unwrap();
+        assert!(!dir.join(AGY_OFF).exists() && st.agy == AgyState::Unknown);
+        assert!(st.snapshots.contains_key("antigravity"));
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

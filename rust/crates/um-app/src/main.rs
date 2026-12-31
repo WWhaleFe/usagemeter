@@ -311,6 +311,7 @@ fn fetch_ids(app: &AppHandle) -> Vec<String> {
 /// Antigravity는 agy로만 읽는다. 실패해도 다른 값으로 대신하지 않고 마지막 값을 둔다.
 fn fetch_antigravity(app: &AppHandle) -> Option<UsageSnapshot> {
     use state::AgyState;
+    if shared(app).lock().unwrap().agy == AgyState::Off { return None; }
     // 진단: UM_NO_AGY=1이면 agy가 없는 것으로 본다.
     let found = !std::env::var("UM_NO_AGY").is_ok_and(|v| v == "1") && data::find_agy().is_some();
     let (snap, now) = if found {
@@ -321,13 +322,7 @@ fn fetch_antigravity(app: &AppHandle) -> Option<UsageSnapshot> {
     } else {
         (None, AgyState::Missing)
     };
-    let changed = {
-        let st = shared(app);
-        let mut st = st.lock().unwrap();
-        let changed = std::mem::replace(&mut st.agy, now) != now;
-        if changed { st.rebuild_snapshots(); }
-        changed
-    };
+    let changed = shared(app).lock().unwrap().set_agy(now);
     if changed { ipc::changed(app); }
     snap
 }

@@ -108,7 +108,7 @@ export interface SlimeCfg {
 export interface UiState {
   /** 서비스 id → 이름. 이름은 Rust `accounts::service_name` 한 곳에만 둔다. */
   serviceNames: Record<string, string>;
-  agy: 'unknown' | 'missing' | 'failed' | 'ok';
+  agy: 'unknown' | 'missing' | 'failed' | 'ok' | 'off';
   slime: SlimeCfg | null; slimeAis: string[]; slimeMain: string; glass: boolean;
   /** 분석 창의 색. ai = AI마다 농도 여섯 단계. */
   chart: { dark: boolean; mat: 'solid' | 'bar' | 'glass'; clear: number; ai: Record<string, string[]>; accent: string };
@@ -167,8 +167,8 @@ export function fromHex(h: string, a = 1): number[] {
 
 /** 서비스 안에서는 저장된 계정 순서를 유지한다. */
 export const serviceIds = ['claude', 'gemini', 'antigravity', 'codex', 'grok'];
-/** 설정과 상자에 보일 AI. `agy`가 없으면 Antigravity는 계정 화면에만 나온다. */
-export const shownProviders = (s: UiState) => s.providers.filter((p) => s.agy !== 'missing' || p.service !== 'antigravity');
+/** 설정과 상자에 보일 AI. `agy`가 없거나 연결을 끊었으면 Antigravity는 계정 화면에만 나온다. */
+export const shownProviders = (s: UiState) => s.providers.filter((p) => s.agy !== 'missing' && s.agy !== 'off' || p.service !== 'antigravity');
 export function settingsProviders(s: UiState): Provider[] {
   return serviceIds.flatMap((id) => shownProviders(s).filter((p) => p.service === id));
 }

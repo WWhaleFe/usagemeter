@@ -5659,6 +5659,31 @@
     "agy is installed but usage couldn't be read. Run agy in a terminal and make sure you're signed in.",
     "agy はインストール済みですが使用量を読み取れませんでした。ターミナルで agy を実行し、ログイン状態を確認してください。"
   ],
+  "acct.agyOff": [
+    "연결 끊음",
+    "Disconnected",
+    "接続を解除済み"
+  ],
+  "acct.agyConnect": [
+    "연결",
+    "Connect",
+    "接続"
+  ],
+  "acct.agyDisconnect": [
+    "연결 끊기",
+    "Disconnect",
+    "接続を解除"
+  ],
+  "acct.agyNote": [
+    "Gemini 로그인과 별개입니다. 이 컴퓨터의 agy에 로그인된 계정 하나를 읽으며, 계정은 터미널에서 agy logout과 agy login으로 바꿉니다. 연결을 끊어도 agy 로그인은 그대로입니다.",
+    "Separate from your Gemini sign-in. Reads the one account signed in to agy on this computer; switch it in a terminal with agy logout and agy login. Disconnecting here keeps you signed in to agy.",
+    "Gemini のログインとは別です。このコンピュータの agy にログイン中のアカウント1つを読み取ります。アカウントはターミナルの agy logout と agy login で切り替えます。接続を解除しても agy のログインはそのままです。"
+  ],
+  "acct.agyOffNote": [
+    "UsageMeter가 Antigravity를 읽지 않고 화면에도 보이지 않습니다. agy 로그인과 지금까지의 사용 기록은 그대로이며, 다시 연결하면 쓰던 자리와 색으로 돌아옵니다.",
+    "UsageMeter doesn't read or show Antigravity. Your agy sign-in and past usage history are kept, and reconnecting restores its place and colors.",
+    "UsageMeter は Antigravity を読み取らず、画面にも表示しません。agy のログインとこれまでの使用記録は残り、再接続すると元の位置と色に戻ります。"
+  ],
   "sl.simpleBoard": [
     "간단히 배치",
     "Simple layout",

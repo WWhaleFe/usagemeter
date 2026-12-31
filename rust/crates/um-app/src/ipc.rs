@@ -459,8 +459,16 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
             });
         }
 
-        // 계정 화면의 "다시 확인": agy를 방금 설치했거나 로그인했을 수 있다.
+        "disconnectAgy" => {
+            let mut done = Ok(());
+            with_state(&app, |st| done = st.connect_agy(false));
+            done.map_err(|e| e.to_string())?;
+        }
+        // 계정 화면의 "연결"과 "다시 확인": agy를 방금 설치했거나 로그인했을 수 있다.
         "checkAgy" => {
+            let mut done = Ok(());
+            with_state(&app, |st| done = st.connect_agy(true));
+            done.map_err(|e| e.to_string())?;
             std::thread::spawn(move || {
                 crate::data::forget_agy();
                 app.state::<crate::Agy>().gate.lock().unwrap().retry_now();

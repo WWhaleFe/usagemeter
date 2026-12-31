@@ -19,7 +19,8 @@
   const serviceNames = $derived(s.serviceNames);
   // 처음 확인하기 전에는 마지막 값이 보이므로 끊긴 것처럼 알리지 않는다.
   const agyOk = $derived(s.agy === 'ok' || s.agy === 'unknown');
-  const agyText = $derived(s.agy === 'failed' ? 'acct.agyFailed' : 'acct.agyMissing');
+  const agyText = $derived(s.agy === 'off' ? 'acct.agyOff' : s.agy === 'failed' ? 'acct.agyFailed' : 'acct.agyMissing');
+  const agyNote = $derived(agyOk ? 'acct.agyNote' : s.agy === 'off' ? 'acct.agyOffNote' : s.agy === 'failed' ? 'acct.agyRelogin' : 'acct.agyHow');
   function focus(input: HTMLInputElement) { input.focus(); }
 
   async function save(id: string) {
@@ -36,6 +37,14 @@
     try { await act('addAccount', { service }); } finally { adding = null; }
   }
 </script>
+
+{#snippet agyButtons()}
+  {#if s.agy === 'off'}<button onclick={() => act('checkAgy')}>{t('acct.agyConnect')}</button>
+  {:else}
+    {#if !agyOk}<button onclick={() => act('checkAgy')}>{t('acct.agyCheck')}</button>{/if}
+    {#if s.agy !== 'missing'}<button onclick={() => act('disconnectAgy')}>{t('acct.agyDisconnect')}</button>{/if}
+  {/if}
+{/snippet}
 
 <Section title={t('sec.accounts')} help={t('help.accounts')}>
   {#each serviceIds as service (service)}
@@ -60,7 +69,7 @@
               {#if p.experimental}<span class="caption warn">{t('acct.experimental')}</span>{/if}
               <span class="grow"></span>
               {#if service === 'antigravity'}
-                {#if !agyOk}<button onclick={() => act('checkAgy')}>{t('acct.agyCheck')}</button>{/if}
+                {@render agyButtons()}
               {:else}<button onclick={() => act(p.loggedIn ? 'logout' : 'login', { id: p.id })}>{t(p.loggedIn ? 'acct.logout' : 'acct.login')}</button>{/if}
               <button onclick={() => { editing = p.id; label = p.label; tags = p.tags.join(', '); deleting = null; }}>{t('acct.edit')}</button>
               {#if p.extra}
@@ -77,10 +86,10 @@
           <span class="name">{serviceNames[service]}</span>
           <span class="caption">{t(agyText)}</span>
           <span class="grow"></span>
-          <button onclick={() => act('checkAgy')}>{t('acct.agyCheck')}</button>
+          {@render agyButtons()}
         </div>
       {/if}
-      {#if service === 'antigravity' && !agyOk}<p class="caption experimental">{t(s.agy === 'failed' ? 'acct.agyRelogin' : 'acct.agyHow')}</p>{/if}
+      {#if service === 'antigravity'}<p class="caption experimental">{t(agyNote)}</p>{/if}
       {#if accounts.some((p) => p.experimental)}
         <p class="caption experimental">{t(service === 'grok' ? 'acct.grokExperimental' : 'acct.geminiExperimental')}</p>
       {/if}
