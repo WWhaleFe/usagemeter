@@ -5363,7 +5363,7 @@ dependencies = [
 
 [[package]]
 name = "um-app"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "arboard",
  "block2",
@@ -5400,7 +5400,7 @@ dependencies = [
 
 [[package]]
 name = "um-core"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "chrono",
  "plist",
@@ -5412,7 +5412,7 @@ dependencies = [
 
 [[package]]
 name = "um-locallogs"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "chrono",
  "directories",
@@ -5426,7 +5426,7 @@ dependencies = [
 
 [[package]]
 name = "um-platform"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "block2",
  "objc2",
@@ -5443,7 +5443,7 @@ dependencies = [
 
 [[package]]
 name = "um-providers"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "chrono",
  "serde",
@@ -5453,7 +5453,7 @@ dependencies = [
 
 [[package]]
 name = "um-render"
-version = "3.6.0"
+version = "3.7.0"
 dependencies = [
  "chrono",
  "cosmic-text",
