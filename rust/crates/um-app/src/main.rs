@@ -5,6 +5,8 @@
 
 mod agy_activity;
 mod analytics_ui;
+#[cfg(all(target_os = "macos", not(feature = "store")))]
+mod brew_update;
 mod chart_colors;
 mod data;
 mod direct;

@@ -304,6 +304,12 @@ fn update_items(app: &AppHandle, st: &AppState, lang: AppLanguage) -> R<Vec<Box<
         UpdateState::Failed => v.push(Box::new(item(app, "update:check", tr("update.failed", lang), true, None)?)),
     }
     v.push(Box::new(item(app, "update:check", tr("update.check", lang), st.update != UpdateState::Checking, None)?));
+    if crate::update::has_brew() {
+        let busy = st.download == DownloadState::Downloading;
+        v.push(Box::new(item(app, "update:install", tr(if busy { "update.installing" } else { "update.install" }, lang), !busy, None)?));
+        v.push(Box::new(item(app, "update:page", tr("update.openPage", lang), true, None)?));
+        return Ok(v);
+    }
     let dl = match &st.download {
         DownloadState::Idle => tr("update.download", lang),
         DownloadState::Downloading => tr("update.downloading", lang),
@@ -393,7 +399,7 @@ pub fn on_event(app: &AppHandle, id: &str) {
             }
         }
         "update:check" => check_update(app),
-        #[cfg(all(windows, feature = "store"))]
+        #[cfg(any(all(windows, feature = "store"), all(target_os = "macos", not(feature = "store"))))]
         "update:install" => check_update_with(app, true),
         "update:page" => {
             let page = match &crate::shared(app).lock().unwrap().update {
@@ -485,10 +491,10 @@ pub fn check_update(app: &AppHandle) {
     check_update_with(app, false);
 }
 
-/// `install_now`: Windows Store판 '지금 업데이트'. 자동 업데이트와 같은 확인·설치를 지금 실행한다.
+/// `install_now`: Windows Store판과 macOS Homebrew의 '지금 업데이트'. 자동 업데이트와 같은 확인·설치를 지금 실행한다.
 fn check_update_with(app: &AppHandle, install_now: bool) {
     if !crate::update::ENABLED { return; }
-    #[cfg(not(all(windows, feature = "store")))]
+    #[cfg(not(any(all(windows, feature = "store"), all(target_os = "macos", not(feature = "store")))))]
     let _ = install_now;
     crate::shared(app).lock().unwrap().update = UpdateState::Checking;
     rebuild(app);
@@ -509,6 +515,22 @@ fn check_update_with(app: &AppHandle, install_now: bool) {
     #[cfg(not(all(windows, feature = "store")))]
     std::thread::spawn(move || {
         let r = crate::update::check();
+        #[cfg(all(target_os = "macos", not(feature = "store")))]
+        if let Some(exe) = crate::brew_update::path() {
+            {
+                let st = crate::shared(&app);
+                let mut st = st.lock().unwrap();
+                match &r {
+                    UpdateState::Available { version, .. } => st.latest_version = Some(version.clone()),
+                    UpdateState::UpToDate => st.latest_version = Some(crate::update::current_version().into()),
+                    _ => {}
+                }
+                st.update = r.clone();
+            }
+            crate::ipc::changed(&app);
+            crate::brew_update::after_check(&app, exe, &r, install_now);
+            return;
+        }
         if let UpdateState::Available { version, .. } = &r { crate::notifications::update(&app, version); }
         crate::shared(&app).lock().unwrap().update = r;
         crate::ipc::changed(&app);

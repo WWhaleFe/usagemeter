@@ -979,6 +979,26 @@
     "Store app updates are off or the network is metered",
     "Store のアプリ自動更新がオフか、従量制ネットワークです"
   ],
+  "update.brewHint": [
+    "Homebrew로 설치한 뒤 앱을 다시 엽니다",
+    "Installs with Homebrew, then reopens the app",
+    "Homebrew でインストールし、アプリを再び開きます"
+  ],
+  "update.brewFail": [
+    "Homebrew로 업데이트하지 못했습니다. 잠시 뒤 다시 시도하거나 릴리스 페이지에서 받으세요",
+    "Couldn't update with Homebrew. Try again later or download from the releases page",
+    "Homebrew でアップデートできませんでした。しばらくして再試行するか、リリースページからダウンロードしてください"
+  ],
+  "help.updateBrew": [
+    "Homebrew로 새 버전을 설치합니다. zip으로 설치한 앱이면 처음 업데이트할 때 Homebrew가 관리하는 앱으로 바뀝니다. 설정과 로그인은 그대로입니다.",
+    "Installs new versions with Homebrew. If you installed from the zip, the first update hands the app over to Homebrew. Settings and sign-ins are kept.",
+    "Homebrew で新しいバージョンをインストールします。zip でインストールした場合は、最初のアップデートで Homebrew の管理に切り替わります。設定とログインはそのままです。"
+  ],
+  "help.updateAutoBrew": [
+    "켜 두면 새 버전이 나왔을 때 Homebrew로 자동 설치하고 앱을 다시 엽니다.",
+    "When enabled, installs new versions with Homebrew automatically and reopens the app.",
+    "オンにすると、新しいバージョンを Homebrew で自動的にインストールし、アプリを再び開きます。"
+  ],
   "update.copyCommand": [
     "업데이트 명령 복사",
     "Copy Update Command",

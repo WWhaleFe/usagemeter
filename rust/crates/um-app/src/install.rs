@@ -28,7 +28,7 @@ fn plan(me: &Copy, others: &[Copy]) -> Option<(PathBuf, Vec<PathBuf>)> {
     Some((target.clone(), others.iter().map(|o| o.path.clone()).collect()))
 }
 
-fn info(bundle: &Path) -> Option<(String, String)> {
+pub(crate) fn info(bundle: &Path) -> Option<(String, String)> {
     let v = plist::Value::from_file(bundle.join("Contents").join("Info.plist")).ok()?;
     let get = |k: &str| v.as_dictionary()?.get(k)?.as_string().map(String::from);
     Some((get("CFBundleIdentifier")?, get("CFBundleShortVersionString")?))

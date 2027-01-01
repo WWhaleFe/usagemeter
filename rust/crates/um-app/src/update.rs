@@ -49,9 +49,17 @@ pub const STORE_WIN: bool = cfg!(all(windows, feature = "store"));
 /// 이 빌드에 업데이트 확인이 있는지. macOS Store판만 없다.
 pub const ENABLED: bool = !cfg!(feature = "store") || STORE_WIN;
 
-/// 자동 확인을 돌릴지: 새 버전 알림이 켜져 있거나, Windows Store판에서 자동 업데이트가 켜져 있을 때.
+/// Homebrew로 업데이트할 수 있는지(macOS GitHub판이고 Homebrew가 설치돼 있을 때).
+pub fn has_brew() -> bool {
+    #[cfg(all(target_os = "macos", not(feature = "store")))]
+    return crate::brew_update::path().is_some();
+    #[cfg(not(all(target_os = "macos", not(feature = "store"))))]
+    false
+}
+
+/// 자동 확인을 돌릴지: 새 버전 알림이 켜져 있거나, 자동 업데이트(Windows Store판, macOS Homebrew)가 켜져 있을 때.
 pub fn wants_check(m: &um_core::settings::Settings) -> bool {
-    ENABLED && (m.auto_check_update || (STORE_WIN && m.auto_install_update))
+    ENABLED && (m.auto_check_update || (STORE_WIN && m.auto_install_update) || (has_brew() && m.auto_brew_update))
 }
 
 /// Homebrew 등으로 번들이 교체되면 종료 후 다시 연다(Swift UpdateChecker.swift:62-85).

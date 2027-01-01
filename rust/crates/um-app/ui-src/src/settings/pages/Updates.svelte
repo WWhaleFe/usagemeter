@@ -11,7 +11,8 @@
     : u.state === 'upToDate' ? t('update.upToDate')
     : u.state === 'available' ? tf('update.available', 'v' + (u.version ?? ''))
     : u.state === 'failed' ? t('update.failed') : '');
-  // Windows Store판: 현재·최신 버전과 Store 설치 상태.
+  // Windows Store판과 Homebrew가 있는 맥: 현재·최신 버전과 설치 상태.
+  const managed = $derived(s.store ? s.platform === 'win' : !!u.brew);
   const available = $derived(u.state === 'available');
   const installing = $derived(u.download === 'downloading');
   // 최신 버전이 지금 설치된 버전과 같으면 받을 것이 없다(확인 전에는 눌러서 확인·설치할 수 있다).
@@ -26,8 +27,8 @@
     : u.state === 'failed' ? t('update.failed') : '');
   const storeNote = $derived(
     u.blocked ? t('update.installBlocked')
-    : u.download === 'failed' ? t('update.installFail')
-    : u.download === 'done' ? t('update.installDone') : t('update.storeHint'));
+    : u.download === 'failed' ? t(u.brew ? 'update.brewFail' : 'update.installFail')
+    : u.download === 'done' ? t('update.installDone') : t(u.brew ? 'update.brewHint' : 'update.storeHint'));
   const dl = $derived(({ downloading: 'update.downloading', done: 'update.downloaded', failed: 'update.downloadFail' } as Record<string, string>)[u.download] ?? 'update.download');
   // macOS(GitHub판): Homebrew 업데이트 명령 복사 후 안내 팝업.
   let copyResult = $state<{ ok: boolean; command: string } | null>(null);
@@ -37,7 +38,7 @@
 </script>
 
 <Section>
-    {#if !s.store}
+    {#if !s.store && !managed}
 
       <div class="row update">
         <strong>UsageMeter {tf('update.version', s.version)}</strong><InfoTip text={t('help.update')} />
@@ -49,13 +50,12 @@
       </div>
       <div class="row hint" data-label={t('update.installHint')}>
         <span class="caption grow">{t('update.installHint')}</span>
-        {#if s.platform === 'mac'}<button onclick={copyCommand} data-label={t('update.copyCommand')}>{t('update.copyCommand')}</button>{/if}
       </div>
       <div class="auto"><Toggle label={t('update.auto')} help={t('help.updateAuto')} checked={!!s.main.autoCheckUpdate} onchange={(v) => set('main', { autoCheckUpdate: v })} /></div>
-    {:else if s.platform === 'win'}
-      <hr />
+    {:else if managed}
+      {#if s.store}<hr />{/if}
       <div class="ver">
-        <span class="k">{t('update.current')}<InfoTip text={t('help.updateStore')} /></span>
+        <span class="k">{t('update.current')}<InfoTip text={t(u.brew ? 'help.updateBrew' : 'help.updateStore')} /></span>
         <span class="v num">v{s.version}</span>
         <button disabled={u.state === 'checking' || installing} onclick={() => act('checkUpdate')}>{t('update.check')}</button>
         <span class="k">{t('update.latest')}</span>
@@ -63,10 +63,20 @@
         <button class="primary" disabled={current || u.state === 'checking' || installing} onclick={() => act('installUpdate')}>{installing ? t('update.installing') : t('update.install')}</button>
       </div>
       <div class="opts">
-        <Toggle label={t('update.autoInstall')} help={t('help.updateAutoInstall')} checked={s.main.autoInstallUpdate ?? true} onchange={(v) => set('main', { autoInstallUpdate: v })} />
+        {#if u.brew}
+          <Toggle label={t('update.autoInstall')} help={t('help.updateAutoBrew')} checked={!!s.main.autoBrewUpdate} onchange={(v) => set('main', { autoBrewUpdate: v })} />
+        {:else}
+          <Toggle label={t('update.autoInstall')} help={t('help.updateAutoInstall')} checked={s.main.autoInstallUpdate ?? true} onchange={(v) => set('main', { autoInstallUpdate: v })} />
+        {/if}
         <Toggle label={t('update.notify')} help={t('help.updateNotify')} checked={!!s.main.autoCheckUpdate} onchange={(v) => set('main', { autoCheckUpdate: v })} />
         <span class="caption note" class:warn={u.download === 'failed' || u.blocked}>{storeNote}</span>
       </div>
+      {#if u.brew}
+        <div class="row">
+          <button onclick={copyCommand}>{t('update.copyCommand')}</button>
+          <button onclick={() => act('openReleases')}>{t('update.openPage')}</button>
+        </div>
+      {/if}
     {:else}
       <div class="row">UsageMeter {s.version}</div>
     {/if}

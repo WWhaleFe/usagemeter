@@ -195,7 +195,7 @@ fn update_value(st: &AppState) -> Value {
         DownloadState::Done(_) => "done",
         DownloadState::Failed => "failed",
     };
-    json!({"state": state, "version": version, "download": dl, "latest": st.latest_version, "blocked": st.install_blocked})
+    json!({"state": state, "version": version, "download": dl, "latest": st.latest_version, "blocked": st.install_blocked, "brew": crate::update::has_brew()})
 }
 
 fn autostart_value(app: &AppHandle) -> Value {

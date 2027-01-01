@@ -1240,9 +1240,9 @@
     "確認に失敗 - 再試行"
   ],
   "update.installHint": [
-    "받은 zip을 풀어 응용 프로그램 폴더로 옮기면 설치됩니다. Homebrew로 설치했다면 터미널에서: brew update && brew upgrade --cask usagemeter",
-    "Unzip the downloaded file and move it to Applications to install. If you installed with Homebrew, run: brew update && brew upgrade --cask usagemeter",
-    "ダウンロードしたzipを展開し、アプリケーションフォルダに移動すればインストールされます。Homebrewでインストールした場合はターミナルで: brew update && brew upgrade --cask usagemeter"
+    "받은 zip을 풀어 응용 프로그램 폴더로 옮기면 설치됩니다.",
+    "Unzip the downloaded file and move it to Applications to install.",
+    "ダウンロードしたzipを展開し、アプリケーションフォルダに移動すればインストールされます。"
   ],
   "update.openPage": [
     "릴리스 페이지 열기",
