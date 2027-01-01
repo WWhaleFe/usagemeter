@@ -101,6 +101,8 @@ struct Slime {
     scene_at: f64,
     last_tick: f64,
     moving: bool,
+    /// 아직 그리지 않은 항목이 남았다. 애니메이션을 끄면 움직임이 한 틀에 끝나므로, 이것까지 봐야 빈 상자로 멈추지 않는다.
+    unpainted: bool,
     dark: bool,
     reduce: (bool, bool),
     hotkey: Option<(Hotkey, HotKey)>,
@@ -156,7 +158,7 @@ pub fn init(app: &AppHandle) {
             app: app.clone(), win, tracker: Tracker::default(), motion: Motion::default(), want_under: (false, false), under: (false, false), ticker: None, displays: display::displays(), display: None,
             env: Env::default(), cfg: SlimeConfig::default(), layouts: Layouts { h: none.clone(), v: none.clone(), c: none }, detail_rows: vec![], simple: 0,
             data: None, fill: Default::default(), revision: 0, shown: (Phase::Closed, None), painted: HashMap::new(), hover: None, hover_at: 0.0, tip: None,
-            scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, tap_look: false, strip: None,
+            scene: Scene::default(), scene_at: 0.0, last_tick: 0.0, moving: false, unpainted: false, dark: true, reduce: (false, false), hotkey: None, esc: None, delete: None, close_keys: false, preview: None, edit: None, held_at: 0.0, edit_cursor: None, closed_at: f64::NEG_INFINITY, drag: None, views: HashMap::new(), hold: None, home: None, grab: None, commit: None, dirty: false, tap_look: false, strip: None,
         })
     });
 }
@@ -720,7 +722,7 @@ impl Slime {
             let l = self.shown.1.clone().or_else(|| self.tracker.last.as_ref().map(|l| l.1.clone()));
             let k = l.as_ref().map(|l| l.k);
             // 시안의 "여는 중" 판정은 내용이 보이는 단계(목표 O=1)다.
-            self.moving = self.motion.step(dt, visible, k == Some(Kind::V), k == Some(Kind::C), self.cfg.bounce, self.reduce.0);
+            self.moving = self.motion.step(dt, visible, k == Some(Kind::V), k == Some(Kind::C), self.cfg.bounce, self.reduce.0) || visible && self.unpainted;
             if let Some(l) = &l { self.present(l, phase, visible); }
         }
         if phase == Phase::Closed && !self.moving { self.rest_view(); }
@@ -901,13 +903,14 @@ impl Slime {
 
     /// 모습이 바뀐 항목만 다시 그린다.
     fn paint_items(&mut self) {
-        if self.motion.swapping() { return; }
+        self.unpainted = self.motion.swapping();
+        if self.unpainted { return; }
         let (Some(l), Some(scale)) = (self.shown.1.clone(), self.display.as_ref().map(|d| d.scale)) else { return };
         self.renew();
         // 한 틀에 몰아 그리면 넘어가는 움직임이 끊긴다.
         let (start, spread) = (now(), self.motion.hidden() || self.motion.content_alpha(&l, true) <= 0.0);
         for i in &l.items {
-            if spread && now() - start > PAINT_SLICE { return; }
+            if spread && now() - start > PAINT_SLICE { self.unpainted = true; return; }
             let key = i.key();
             let hover = self.hover.as_ref().filter(|h| h.key == key);
             let dragging = self.drag.as_ref().is_some_and(|d| d.key == key);
