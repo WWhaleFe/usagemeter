@@ -22,16 +22,16 @@ const aiColor = (aiColors: Record<string, string>) => ({ ringColor: 'ai', aiColo
 const items = (itemColors: string[]) => ({ detailColor: 'item', itemColors });
 /** 색 테마. AI별 색, 자세히 보기의 한도 색, 둘을 함께 바꾸는 상자 테마가 모두 이 목록 하나를 쓴다. */
 const themes = [
-  { n: 'sl.ai.vivid', d: 'sl.ai.vividNote', ai: { claude: '#f28ab2', gemini: '#4a82e8', antigravity: '#4fd6c8', codex: '#5cb84b', grok: '#dab2f4' }, items: ['#4ab4b7', '#4a82e8', '#dab2f4', '#f0a3c0', '#a9cf6a'], warn: {} },
-  { n: 'sl.ai.pastel', d: 'sl.ai.pastelNote', ai: { claude: '#f0a3c0', gemini: '#8ec5f0', antigravity: '#b9e6dc', codex: '#a9cf6a', grok: '#e3cfa6' }, items: ['#8ec5f0', '#a9cf6a', '#f0a3c0', '#e3cfa6', '#dab2f4'], warn: {} },
-  { n: 'sl.ai.sea', d: 'sl.ai.seaNote', ai: { claude: '#4ab4b7', gemini: '#4a82e8', antigravity: '#2f8f6a', codex: '#8ec5f0', grok: '#c9e4f5' }, items: ['#4ab4b7', '#8ec5f0', '#4a82e8', '#c9e4f5', '#2f9e9a'], warn: {} },
-  { n: 'sl.ai.sunset', d: 'sl.ai.sunsetNote', ai: { claude: '#ff9e80', gemini: '#f0a3c0', antigravity: '#ffe08a', codex: '#dab2f4', grok: '#ffd0b0' }, items: ['#ff9e80', '#f0a3c0', '#dab2f4', '#ffd0b0', '#d46a9f'], warn: {} },
-  { n: 'sl.ai.forest', d: 'sl.ai.forestNote', ai: { claude: '#a9cf6a', gemini: '#4ab4b7', antigravity: '#6fc3a0', codex: '#409332', grok: '#e3cfa6' }, items: ['#a9cf6a', '#4ab4b7', '#e3cfa6', '#409332', '#9fae7a'], warn: {} },
-  { n: 'sl.ai.berry', d: 'sl.ai.berryNote', ai: { claude: '#d46a9f', gemini: '#dab2f4', antigravity: '#7fb4f0', codex: '#8f7fe0', grok: '#f0a3c0' }, items: ['#d46a9f', '#8f7fe0', '#dab2f4', '#f0a3c0', '#7fb4f0'], warn: {} },
-  { n: 'sl.ai.earth', d: 'sl.ai.earthNote', ai: { claude: '#d97857', gemini: '#e3cfa6', antigravity: '#6fa8a0', codex: '#c49a6c', grok: '#9fae7a' }, items: ['#d97857', '#e3cfa6', '#9fae7a', '#c49a6c', '#6fa8a0'], warn: {} },
-  { n: 'sl.ai.marker', d: 'sl.ai.markerNote', ai: { claude: '#f7a6ff', gemini: '#7fc8ff', antigravity: '#ffb870', codex: '#7fe0a0', grok: '#f3f08a' }, items: ['#7fc8ff', '#f7a6ff', '#7fe0a0', '#f3f08a', '#ffb870'], warn: {} },
-  { n: 'sl.ai.mono', d: 'sl.ai.monoNote', ai: { claude: '#ffffff', gemini: '#c4c8ce', antigravity: '#e2e5ea', codex: '#959aa3', grok: '#6d727b' }, items: ['#ffffff', '#c4c8ce', '#959aa3', '#6d727b', '#e2e5e9'], warn: {} },
-  { n: 'sl.ai.safe', d: 'sl.ai.safeNote', ai: { claude: '#56b4e9', gemini: '#e69f00', antigravity: '#f0e442', codex: '#009e73', grok: '#cc79a7' }, items: ['#56b4e9', '#e69f00', '#009e73', '#cc79a7', '#ffffff'], warn: safeWarn }
+  { n: 'sl.ai.vivid', d: 'sl.ai.vividNote', ai: { claude: '#f28ab2', gemini: '#4a82e8', antigravity: '#4fd6c8', codex: '#5cb84b', grok: '#dab2f4', muse: '#ffb870', kimi: '#8f7fe0' }, items: ['#4ab4b7', '#4a82e8', '#dab2f4', '#f0a3c0', '#a9cf6a'], warn: {} },
+  { n: 'sl.ai.pastel', d: 'sl.ai.pastelNote', ai: { claude: '#f0a3c0', gemini: '#8ec5f0', antigravity: '#b9e6dc', codex: '#a9cf6a', grok: '#e3cfa6', muse: '#dab2f4', kimi: '#ffd0b0' }, items: ['#8ec5f0', '#a9cf6a', '#f0a3c0', '#e3cfa6', '#dab2f4'], warn: {} },
+  { n: 'sl.ai.sea', d: 'sl.ai.seaNote', ai: { claude: '#4ab4b7', gemini: '#4a82e8', antigravity: '#2f8f6a', codex: '#8ec5f0', grok: '#c9e4f5', muse: '#2f6fb0', kimi: '#b9e6dc' }, items: ['#4ab4b7', '#8ec5f0', '#4a82e8', '#c9e4f5', '#2f9e9a'], warn: {} },
+  { n: 'sl.ai.sunset', d: 'sl.ai.sunsetNote', ai: { claude: '#ff9e80', gemini: '#f0a3c0', antigravity: '#ffe08a', codex: '#dab2f4', grok: '#ffd0b0', muse: '#d46a9f', kimi: '#c98bd9' }, items: ['#ff9e80', '#f0a3c0', '#dab2f4', '#ffd0b0', '#d46a9f'], warn: {} },
+  { n: 'sl.ai.forest', d: 'sl.ai.forestNote', ai: { claude: '#a9cf6a', gemini: '#4ab4b7', antigravity: '#6fc3a0', codex: '#409332', grok: '#e3cfa6', muse: '#c9d98a', kimi: '#2f6f5a' }, items: ['#a9cf6a', '#4ab4b7', '#e3cfa6', '#409332', '#9fae7a'], warn: {} },
+  { n: 'sl.ai.berry', d: 'sl.ai.berryNote', ai: { claude: '#d46a9f', gemini: '#dab2f4', antigravity: '#7fb4f0', codex: '#8f7fe0', grok: '#f0a3c0', muse: '#b04fc0', kimi: '#f7c6dc' }, items: ['#d46a9f', '#8f7fe0', '#dab2f4', '#f0a3c0', '#7fb4f0'], warn: {} },
+  { n: 'sl.ai.earth', d: 'sl.ai.earthNote', ai: { claude: '#d97857', gemini: '#e3cfa6', antigravity: '#6fa8a0', codex: '#c49a6c', grok: '#9fae7a', muse: '#8f6a5a', kimi: '#d9b86f' }, items: ['#d97857', '#e3cfa6', '#9fae7a', '#c49a6c', '#6fa8a0'], warn: {} },
+  { n: 'sl.ai.marker', d: 'sl.ai.markerNote', ai: { claude: '#f7a6ff', gemini: '#7fc8ff', antigravity: '#ffb870', codex: '#7fe0a0', grok: '#f3f08a', muse: '#b9a6ff', kimi: '#ff9e9e' }, items: ['#7fc8ff', '#f7a6ff', '#7fe0a0', '#f3f08a', '#ffb870'], warn: {} },
+  { n: 'sl.ai.mono', d: 'sl.ai.monoNote', ai: { claude: '#ffffff', gemini: '#c4c8ce', antigravity: '#e2e5ea', codex: '#959aa3', grok: '#6d727b', muse: '#aeb3bb', kimi: '#82878f' }, items: ['#ffffff', '#c4c8ce', '#959aa3', '#6d727b', '#e2e5e9'], warn: {} },
+  { n: 'sl.ai.safe', d: 'sl.ai.safeNote', ai: { claude: '#56b4e9', gemini: '#e69f00', antigravity: '#f0e442', codex: '#009e73', grok: '#cc79a7', muse: '#0072b2', kimi: '#d55e00' }, items: ['#56b4e9', '#e69f00', '#009e73', '#cc79a7', '#ffffff'], warn: safeWarn }
 ];
 export const presets: Record<string, Preset[]> = {
   "kit": [

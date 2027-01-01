@@ -17,6 +17,8 @@ pub fn default_provider_color(id: &str) -> Option<Rgba> {
         "gemini" => [0.26, 0.52, 0.96, 1.0],
         "codex" => [0.06, 0.64, 0.50, 1.0],
         "grok" => [0.62, 0.64, 0.70, 1.0],
+        "muse" => [0.50, 0.43, 0.95, 1.0],
+        "kimi" => [0.94, 0.46, 0.69, 1.0],
         crate::accounts::ANTIGRAVITY => [0.40, 0.89, 0.89, 1.0],
         _ => return None,
     };

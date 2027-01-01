@@ -147,3 +147,20 @@ fn 읽지_못한_칸은_쉬는_중이_아니고_짧은_창의_길이도_남는�
     let s = snapshot_from_probe("codex", &direct::codex_probe_from_usage(None, 200, Some(&json!({"rate_limit": {"primary_window": {"used_percent": 20, "limit_window_seconds": 10800}}})), now()), now());
     assert_eq!(s.sub_items()[0].window_secs, Some(10800));
 }
+
+/// Muse와 Kimi는 5시간 한도 없이 한 기간만 준다. 그 한도가 대표가 되고, 받은 길이대로 이름이 붙는다.
+#[test]
+fn 뮤즈와_키미는_받은_기간이_대표가_된다() {
+    use um_core::{i18n::window, types::AppLanguage::Korean};
+    let read = |id: &str, body: Value| snapshot_from_probe(id, &body, now());
+    let name = |s: &UsageSnapshot, i: usize| window(&s.sub_items()[i], "menu.line5h", "menu.lineWeekly", Korean);
+    let muse = read("muse", json!({"ok": true, "plan": "Free", "five_hour": null,
+        "seven_day": {"utilization": 30, "secs": 604800, "resets_at": "2027-01-08T08:32:06.000Z"}}));
+    assert_eq!(rows(&muse), ["weekly 70"]);
+    assert!((muse.remaining_ratio - 0.7).abs() < 1e-9 && muse.reset_at.is_some());
+    let kimi = read("kimi", json!({"ok": true, "plan": "Plus", "five_hour": null,
+        "seven_day": {"utilization": 50, "secs": 2592000, "resets_at": "2027-02-01T11:11:31.273901Z"},
+        "model_buckets": [{"id": "code", "label": "Kimi Code", "utilization": 20, "secs": 604800, "resets_at": null}]}));
+    assert_eq!(rows(&kimi), ["weekly 50", "model:code:weekly 80"]);
+    assert!(name(&kimi, 0).contains("월간") && name(&muse, 0).contains("주간"), "{} {}", name(&kimi, 0), name(&muse, 0));
+}

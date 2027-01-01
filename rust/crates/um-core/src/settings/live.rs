@@ -755,7 +755,7 @@ mod tests {
         s.extra_accounts = vec!["claude-2".into(), "unknown-2".into(), "claude-2".into(), "grok-3".into()];
         s.provider_order = vec!["claude-2".into(), "codex".into(), "codex".into(), "claude-9".into()];
         s.normalize_provider_order();
-        assert_eq!(s.provider_order, ["claude-2", "codex", "claude", "gemini", "grok", "grok-3"]);
+        assert_eq!(s.provider_order, ["claude-2", "codex", "claude", "gemini", "grok", "muse", "kimi", "grok-3"]);
         assert_eq!(s.extra_accounts, ["claude-2", "grok-3"]);
         s.rename_account("claude-2", "  회사  ");
         s.tag_account("claude-2", &[" 회사 ", "", "공용", "회사"].map(String::from));
@@ -916,9 +916,9 @@ mod tests {
         assert_eq!(s.segs_for("claude"), [SegPart::HBottom].into());
         assert_eq!(s.provider_layouts["claude"].segments, Some([SegPart::HBottom].into()));
         // 전부 표시로 이전
-        assert_eq!(s.menu_bar_percent_ids.len(), 4);
+        assert_eq!(s.menu_bar_percent_ids.len(), 6);
         // providerOrder 정규화
-        assert_eq!(s.provider_order, vec!["codex", "claude", "gemini", "grok"]);
+        assert_eq!(s.provider_order, vec!["codex", "claude", "gemini", "grok", "muse", "kimi"]);
         // 모르는 키는 버리고, 잘못된 anchorCorner는 기본값
         assert_eq!(s.corner_radii.len(), 1);
         assert_eq!(s.anchor_corner, BorderCorner::TopLeft);

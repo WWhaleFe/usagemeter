@@ -132,7 +132,7 @@ fn state_value(app: AppHandle) -> Value {
                 "service": sp.id, "extra": um_core::accounts::is_extra(id),
                 "label": st.main.account_labels.get(id).cloned().unwrap_or_default(),
                 "tags": st.main.account_tags.get(id).cloned().unwrap_or_default(),
-                "experimental": matches!(sp.id, "gemini" | "grok"),
+                "experimental": matches!(sp.id, "gemini" | "grok" | "muse" | "kimi"),
                 "color": rgba_hex(um_render::border::provider_color(&st.main, id)),
                 "items": items_v, "itemsLive": live, "offers": pairs(&st, id, st.names.offers(id)), "joined": pairs(&st, id, st.names.joined(id)),
                 "segOptions": seg_options(border, id, side),

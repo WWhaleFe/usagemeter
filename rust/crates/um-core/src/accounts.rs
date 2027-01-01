@@ -1,6 +1,6 @@
 //! 서비스와 계정 ID 규칙.
 
-pub const SERVICE_IDS: [&str; 4] = ["claude", "gemini", "codex", "grok"];
+pub const SERVICE_IDS: [&str; 6] = ["claude", "gemini", "codex", "grok", "muse", "kimi"];
 /// 웹 로그인 없이 이 컴퓨터의 프로그램에서 읽는 서비스. 처음 읽혔을 때 계정 목록에 들어오고, 계정을 더할 수 없다.
 pub const ANTIGRAVITY: &str = "antigravity";
 pub const MAX_ACCOUNTS_PER_SERVICE: usize = 5;
@@ -33,7 +33,7 @@ pub fn next_extra_id(service: &str, existing: &[String]) -> Option<String> {
 }
 
 pub fn service_name(service: &str) -> &'static str {
-    match service { "claude" => "Claude", "gemini" => "Gemini", "codex" => "Codex", "grok" => "Grok", ANTIGRAVITY => "Antigravity", _ => "AI" }
+    match service { "claude" => "Claude", "gemini" => "Gemini", "codex" => "Codex", "grok" => "Grok", "muse" => "Muse", "kimi" => "Kimi", ANTIGRAVITY => "Antigravity", _ => "AI" }
 }
 
 pub fn default_account_name(id: &str) -> String {

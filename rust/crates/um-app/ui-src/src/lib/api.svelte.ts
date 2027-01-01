@@ -171,7 +171,7 @@ export function fromHex(h: string, a = 1): number[] {
 }
 
 /** 서비스 안에서는 저장된 계정 순서를 유지한다. */
-export const serviceIds = ['claude', 'gemini', 'antigravity', 'codex', 'grok'];
+export const serviceIds = ['claude', 'gemini', 'antigravity', 'codex', 'grok', 'muse', 'kimi'];
 /** 설정과 상자에 보일 AI. `agy`가 없거나 연결을 끊었으면 Antigravity는 계정 화면에만 나온다. */
 export const shownProviders = (s: UiState) => s.providers.filter((p) => s.agy !== 'missing' && s.agy !== 'off' || p.service !== 'antigravity');
 export function settingsProviders(s: UiState): Provider[] {

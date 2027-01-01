@@ -2,7 +2,7 @@
 
 **한국어** → [README.md](README.md)
 
-A macOS menu-bar overlay widget that shows your remaining **Claude · Gemini · Antigravity · Codex (ChatGPT plan) · Grok** usage as thin colored bands along the screen edges.
+A macOS menu-bar overlay widget that shows your remaining **Claude · Gemini · Antigravity · Codex (ChatGPT plan) · Grok · Muse · Kimi** usage as thin colored bands along the screen edges.
 As you use up your quota, the band gets shorter — so you can tell how much is left at a glance, without opening anything.
 
 > **v3.0.0 is a major update.** It adds a box that rises from the screen edge, new settings and analytics windows, and Mac widgets. Updating from 2.x keeps your settings, logins, history and edge lines.
@@ -51,6 +51,7 @@ Universal binary (Apple Silicon + Intel), macOS 14+.
 ## ✨ Features
 
 - **Pop-up box (v3.0.0)** - Touch a screen edge or corner and a usage box rises there and follows the pointer along the edge. Open it on hover, on click, while holding a key, or with a shortcut. Three views: **Glance, Simple, Details**. Press and hold the box to move and resize its items in place. Pick the form (slime or floating), material (black, menu bar color, glass), rings and colors one by one, or switch them all with a preset.
+- **Muse and Kimi (v3.7.0)** - Shows the weekly limit of the Muse app (muse.ai) and the monthly limit of global Kimi (kimi.ai). Checked with free accounts. Muse Code and the China version of Kimi (kimi.com) are not supported.
 - **Limits with their real time window (v3.7.0)** - Each limit is labeled with its actual length, such as 24 hours or 7 days. Grok shows the modes you can use and the Grok Build limit separately. In **Details** under AI and accounts, show every model limit or only the tightest one, and when a model is renamed, join its old color and history to the new name.
 - **Settings split by topic, and box themes (v3.6.0)** - Layout, menu bar and info card settings now have their own pages. Presets are grouped by box shape and use, and **Box themes** matches the AI colors and Details colors of the box at once. Rename the presets and colors you saved, and disconnect or reconnect Antigravity in **AI and accounts**.
 - **Arrange Simple and Details, and save your own presets (v3.5.0)** - Press and hold an AI in the Simple or Details view, drag it to reorder, or click X to hide it. In the layout settings you can also choose how many AIs go per row and which AIs and limits appear. Save your current box settings as a named preset and come back to it any time. The menu bar info card has a new text-only look.
@@ -59,7 +60,7 @@ Universal binary (Apple Silicon + Intel), macOS 14+.
 - **Choose where the box opens on each monitor (v3.1.0)** - With several monitors, **Rising box > Where it rises** in Settings draws them in their real arrangement. Use all screens, the main screen only, or the screens you choose, and click edges and corners to turn them on or off per monitor. The box never opens where screens meet. **Identify** shows a number on each screen.
 - **Mac widgets (v3.0.0)** - Put usage widgets on the desktop or in Notification Center.
 - **Screen-edge overlay** — a colored band fills to your remaining ratio and shrinks from the anchor as you use quota.
-- **Multi AI** — Claude (coral) · Gemini (blue) · Antigravity (aqua) · Codex (teal) · Grok (gray). By default they **overlap** on the same rail (most urgent on top); enable the split option to give each AI its own lines.
+- **Multi AI** — Claude (coral) · Gemini (blue) · Antigravity (aqua) · Codex (teal) · Grok (gray) · Muse (violet) · Kimi (pink). By default they **overlap** on the same rail (most urgent on top); enable the split option to give each AI its own lines.
 - **Multiple accounts per AI (v2.3.0)** - add up to 5 accounts per service in the **Login** tab of Settings (e.g. personal and work Claude). Each account keeps its own sign-in, border line, color, layout and name.
 - **Screen partitions** — split the screen with a menu-bar line and a Dock line, then wrap any region (e.g. just the menu bar, or just the Dock). Adjust boundaries by dragging directly on screen.
 - **Segment layout** — 4 horizontal lines (top / menu line / Dock line / bottom) + 3 vertical sections per side, picked by clicking an interactive diagram. Only connected chains/loops are allowed; one-click shape presets included.

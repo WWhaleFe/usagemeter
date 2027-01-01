@@ -36,7 +36,7 @@ impl ProviderSpec {
 }
 
 /// 표시 순서(스펙 순서). (Swift `ProviderSpec.all`)
-pub static ALL: [&ProviderSpec; 4] = [&CLAUDE, &GEMINI, &CODEX, &GROK];
+pub static ALL: [&ProviderSpec; 6] = [&CLAUDE, &GEMINI, &CODEX, &GROK, &MUSE, &KIMI];
 
 /// id로 명세를 찾는다. (Swift `ProviderSpec.spec(_:)`)
 pub fn spec(id: &str) -> Option<&'static ProviderSpec> {
@@ -62,6 +62,23 @@ pub static GROK: ProviderSpec = ProviderSpec {
     cookie_domains: &["grok.com", "x.ai"], login_url: None, auth_cookie_names: &[],
     reload_before_fetch: false, needs_rendered_dom: false, direct_fetch: false,
     default_color: (0.62, 0.64, 0.70), usage_js: GROK_USAGE_JS,
+};
+
+/// Muse 앱(muse.ai). Muse Code(dev.meta.ai)와는 한도가 다르다.
+pub static MUSE: ProviderSpec = ProviderSpec {
+    id: "muse", name: "Muse", home_url: "https://muse.ai/", match_host: "muse.ai",
+    cookie_domains: &["muse.ai"], login_url: None, auth_cookie_names: &[],
+    reload_before_fetch: false, needs_rendered_dom: false, direct_fetch: false,
+    default_color: (0.50, 0.43, 0.95), usage_js: MUSE_USAGE_JS,
+};
+
+/// Kimi 글로벌판(kimi.ai). 중국판(kimi.com)은 계정이 따로라 지원하지 않는다.
+/// 접근 토큰이 15분짜리라, 실제 화면을 열어 사이트가 새 토큰을 받게 한 뒤 읽는다.
+pub static KIMI: ProviderSpec = ProviderSpec {
+    id: "kimi", name: "Kimi", home_url: "https://www.kimi.ai/settings/subscription", match_host: "kimi.ai",
+    cookie_domains: &["kimi.ai"], login_url: Some("https://www.kimi.ai/"), auth_cookie_names: &[],
+    reload_before_fetch: false, needs_rendered_dom: true, direct_fetch: false,
+    default_color: (0.94, 0.46, 0.69), usage_js: KIMI_USAGE_JS,
 };
 
 /// Anthropic 코랄.
@@ -338,6 +355,83 @@ const CODEX_USAGE_JS: &str = r####"try {
 } catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
 
 
+const MUSE_USAGE_JS: &str = r####"try {
+  // 설정 창이 쓰는 서버 동작(fetchSubscriptionAction)을 부른다. 동작 번호는 배포 때마다 바뀌어 화면 스크립트에서 찾고, 통한 번호를 기억한다.
+  const SAVED = 'um.action', out = (t) => /"kind":"loggedOut"/.test(t.replace(/\\+"/g, '"'));
+  const gone = {ok:false, reason:'not_logged_in'};
+  if (location.host !== 'muse.ai') return gone;
+  // 로그인 창에서는 그려진 화면만 보고 로그인 전임을 안다.
+  if (document.scripts.length && out(document.documentElement.innerHTML)) return gone;
+  const ask = (id) => fetch('https://muse.ai/', {method:'POST', credentials:'include', redirect:'manual',
+    headers:{'Accept':'text/x-component', 'Next-Action': id, 'Content-Type':'text/plain;charset=UTF-8'}, body: JSON.stringify([{includeAgreement: true}])});
+  const signedOut = (r) => r.type === 'opaqueredirect' || r.status === 401 || r.status === 403;
+  let id = null, r = null;
+  try { id = localStorage.getItem(SAVED); } catch (e) {}
+  if (id) { r = await ask(id); if (signedOut(r)) return gone; }
+  if (!r || [400, 404, 409].includes(r.status)) {
+    const page = await fetch('https://muse.ai/', {credentials:'include', redirect:'manual', headers:{'Accept':'text/html'}});
+    if (signedOut(page)) return gone;
+    if (page.status !== 200) return {ok:false, reason:'usage_failed', status: page.status};
+    const html = await page.text();
+    if (out(html)) return gone;
+    const files = [...new Set(html.match(/static\/(?:immutable\/)?chunks\/[\w~.-]+\.js/g) || [])];
+    id = null;
+    for (let i = 0; i < files.length && !id; i += 16) {
+      const texts = await Promise.all(files.slice(i, i + 16).map(f => fetch('https://muse.ai/_next/' + f).then(x => x.ok ? x.text() : '').catch(() => '')));
+      for (const t of texts) { const m = /"([0-9a-f]{40,})",[^"]{0,200}"fetchSubscriptionAction"/.exec(t); if (m) { id = m[1]; break; } }
+    }
+    if (!id) return {ok:false, reason:'no_action'};
+    r = await ask(id);
+    if (signedOut(r)) return gone;
+  }
+  if (r.status !== 200) return {ok:false, reason:'usage_failed', status: r.status};
+  // 답은 `1:{...}` 줄들이고, success가 있는 줄이 구독이다.
+  let sub = null;
+  for (const line of (await r.text()).split('\n')) {
+    const m = /^[0-9a-f]+:(\{.*\})\s*$/.exec(line);
+    if (m) { try { const o = JSON.parse(m[1]); if (o.success === true) sub = o.subscription; } catch (e) {} }
+  }
+  const u = sub && sub.usage;
+  if (!u || typeof u.percentUsed !== 'number') return {ok:false, reason:'no_data'};
+  try { localStorage.setItem(SAVED, id); } catch (e) {}
+  const plan = sub.tier && typeof sub.tier.name === 'string' ? sub.tier.name.replace(/^Muse\s+/, '') : null;
+  return {ok:true, plan: plan, five_hour: null, keys: Object.keys(sub),
+    seven_day: {utilization: u.percentUsed, secs: 604800, resets_at: typeof u.resetsAt === 'number' ? new Date(u.resetsAt * 1000).toISOString() : null}};
+} catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
+
+const KIMI_USAGE_JS: &str = r####"try {
+  const gone = {ok:false, reason:'not_logged_in'};
+  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+  // 만료된 토큰이면 사이트가 새로 받을 때까지 잠깐 기다린다. 끝까지 안 바뀌면 parse_failed로 두어 다음 회차에 다시 읽는다.
+  let token = null;
+  for (let i = 0; i < 12; i++) {
+    const t = localStorage.getItem('access_token');
+    if (!t) return gone;
+    let exp = 0;
+    try { exp = JSON.parse(atob(t.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp; } catch (e) {}
+    if (exp * 1000 > Date.now() + 5000) { token = t; break; }
+    await sleep(500);
+  }
+  if (!token) return {ok:false, reason:'parse_failed'};
+  const ask = (name) => fetch('https://www.kimi.ai/apiv2/kimi.gateway.membership.v2.MembershipService/' + name, {method:'POST', credentials:'include',
+    headers:{'Content-Type':'application/json', 'connect-protocol-version':'1', 'Authorization':'Bearer ' + token}, body:'{}'});
+  const [res, subRes] = await Promise.all([ask('GetSubscriptionStats'), ask('GetSubscription').catch(() => null)]);
+  if (res.status === 401 || res.status === 403) return {...gone, status: res.status};
+  if (res.status !== 200) return {ok:false, reason:'usage_failed', status: res.status};
+  const d = await res.json(), b = d.subscriptionBalance;
+  let sub = null;
+  try { sub = subRes && subRes.status === 200 ? (await subRes.json()).subscription : null; } catch (e) {}
+  const num = (v) => (typeof v === 'number' && isFinite(v) && v >= 0) ? v : null;
+  const pct = (v) => Math.min(100, v * 100);
+  // 총사용량은 달마다 초기화된다.
+  const total = b && num(b.amountUsedRatio) != null ? {utilization: pct(b.amountUsedRatio), secs: 2592000, resets_at: b.expireTime || null} : null;
+  // Kimi Code의 7일 한도는 유료 플랜에만 온다.
+  const c = d.ratelimitCode7d, buckets = c && c.enabled !== false && num(c.ratio) != null
+    ? [{id:'code', label:'Kimi Code', utilization: pct(c.ratio), secs: 604800, resets_at: c.resetTime || null}] : [];
+  if (!total && !buckets.length) return {ok:false, reason:'no_data'};
+  return {ok:true, plan: (sub && sub.goods && sub.goods.title) || null, five_hour: null, seven_day: total, model_buckets: buckets, keys: Object.keys(d)};
+} catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
+
 const GROK_USAGE_JS: &str = r####"try {
   // Grok 소비자 웹(grok.com)의 질의 한도. 공식 문서가 없어 커뮤니티에서 확인된 엔드포인트만 쓴다.
   // 응답 예: {windowSizeSeconds:7200, remainingQueries:24, totalQueries:25, waitTimeSeconds?:..., remainingTokens?, totalTokens?}
@@ -457,7 +551,7 @@ mod tests {
     #[test]
     fn order_and_lookup() {
         let ids: Vec<_> = ALL.iter().map(|s| s.id).collect();
-        assert_eq!(ids, ["claude", "gemini", "codex", "grok"]);
+        assert_eq!(ids, ["claude", "gemini", "codex", "grok", "muse", "kimi"]);
         assert_eq!(spec("codex").unwrap().name, "Codex");
         assert!(spec("nope").is_none());
     }

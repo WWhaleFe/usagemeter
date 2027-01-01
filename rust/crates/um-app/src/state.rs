@@ -807,7 +807,7 @@ mod tests {
         let mut st = AppState::new(dir.clone());
         st.read_files();
         for s in [&st.main, &st.displays["A"]] {
-            assert_eq!(s.provider_order, ["claude", "antigravity", "gemini", "codex", "grok"]);
+            assert_eq!(s.provider_order, ["claude", "antigravity", "gemini", "codex", "grok", "muse", "kimi"]);
             assert!(s.sub_item_colors.contains_key("antigravity/model:3p:weekly"));
         }
         assert_eq!(st.providers["antigravity"].known_items.len(), 2);

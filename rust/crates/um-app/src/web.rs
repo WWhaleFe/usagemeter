@@ -551,15 +551,20 @@ pub fn logout(app: &AppHandle, acct: &Acct) {
     let spec = acct.spec;
     let label = format!("logout-{}-{}", acct.id, next_token().replace('x', "-"));
     tracing::info!("쿠키 저장소 창 생성 시작");
-    let builder = WebviewWindowBuilder::new(
-        app,
-        &label,
-        WebviewUrl::External("about:blank".parse().expect("blank")),
-    )
+    // Kimi는 로그인을 쿠키가 아니라 페이지 저장소(localStorage)에 두어, 그 오리진의 빈 문서에서 지운다.
+    let page_store = spec.id == "kimi";
+    let mut start: Url = "about:blank".parse().expect("blank");
+    if page_store && !cfg!(target_os = "macos") {
+        start = spec.home_url.parse().expect("home url");
+        start.set_path("/robots.txt");
+    }
+    let (tx, rx) = mpsc::channel::<()>();
+    let builder = WebviewWindowBuilder::new(app, &label, WebviewUrl::External(start))
     .visible(false)
     .focused(false)
     .user_agent(USER_AGENT)
-    .skip_taskbar(true);
+    .skip_taskbar(true)
+    .on_document_title_changed(move |_, t| if t == "UMCLEARED" { let _ = tx.send(()); });
     let Ok(builder) = storage(builder, app, &acct.id) else { return };
     let Ok(w) = builder.build() else {
         tracing::warn!("쿠키 저장소 창 생성 실패");
@@ -574,6 +579,12 @@ pub fn logout(app: &AppHandle, acct: &Acct) {
                 let _ = w.delete_cookie(c);
             }
         }
+    }
+    if page_store {
+        load_stub(&w, spec);
+        let js = format!("if (location.host.endsWith({:?})) {{ localStorage.clear(); document.title = 'UMCLEARED'; }}", spec.match_host);
+        let cleared = (0..50).any(|_| { let _ = w.eval(&js); rx.recv_timeout(Duration::from_millis(200)).is_ok() });
+        if !cleared { tracing::warn!("페이지 저장소를 비우지 못함"); }
     }
     let _ = w.destroy();
 }
@@ -681,7 +692,7 @@ mod tests {
     #[test]
     fn 저장소_id는_결정적이고_계정마다_다르다() {
         let ids: Vec<_> = um_core::accounts::SERVICE_IDS.iter().flat_map(|service| (2..=5).map(move |n| store_id(&format!("{service}-{n}")))).collect();
-        assert_eq!(ids.iter().collect::<std::collections::BTreeSet<_>>().len(), 16);
+        assert_eq!(ids.iter().collect::<std::collections::BTreeSet<_>>().len(), 24);
         assert_eq!(store_id("grok-2"), store_id("grok-2"));
     }
 

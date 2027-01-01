@@ -91,7 +91,7 @@
       {/if}
       {#if service === 'antigravity'}<p class="caption experimental">{t(agyNote)}</p>{/if}
       {#if accounts.some((p) => p.experimental)}
-        <p class="caption experimental">{t(service === 'grok' ? 'acct.grokExperimental' : 'acct.geminiExperimental')}</p>
+        <p class="caption experimental">{t(`acct.${service}Experimental`)}</p>
       {/if}
       {#if service !== 'antigravity'}<button class="add" disabled={accounts.length >= 5 || adding === service} onclick={() => add(service)}>+ {t('acct.add')}</button>{/if}
     </div>

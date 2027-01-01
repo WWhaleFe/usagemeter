@@ -162,7 +162,8 @@ mod tests {
     #[test]
     fn 숨긴_ai만_있는_변은_호버하지_않음() {
         let mut s = Settings::default();
-        s.border_hidden_ids.insert("claude".into());
+        // 위 변에는 Claude와 Muse가 있다.
+        s.border_hidden_ids.extend(["claude", "muse"].map(String::from));
         assert!(!border_hover_hit(&s, &s, 1000.0, 800.0, 500.0, 3.0));
         assert!(border_hover_hit(&s, &s, 1000.0, 800.0, 500.0, 797.0));
         s.border_hidden_ids = s.provider_order.iter().map(|id| id.to_string()).collect();

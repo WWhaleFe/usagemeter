@@ -1394,6 +1394,16 @@
     "Experimental - uses an unofficial endpoint that may change",
     "実験的 - 非公式の取得方法のため、Grokの変更で取得できなくなる場合があります"
   ],
+  "acct.museExperimental": [
+    "Muse 앱(muse.ai)에서 쓴 양입니다. Muse Code의 한도는 들어 있지 않아요. 실험적 - 비공식 경로라 Muse의 변경에 따라 조회가 깨질 수 있어요",
+    "Usage from the Muse app (muse.ai). Muse Code limits are not included. Experimental - uses an unofficial endpoint that may change",
+    "Museアプリ(muse.ai)で使った量です。Muse Codeの上限は含みません。実験的 - 非公式の取得方法のため、Museの変更で取得できなくなる場合があります"
+  ],
+  "acct.kimiExperimental": [
+    "글로벌판(kimi.ai) 계정의 양입니다. 중국판(kimi.com)은 지원하지 않아요. 실험적 - 비공식 경로라 Kimi의 변경에 따라 조회가 깨질 수 있어요",
+    "Usage for global (kimi.ai) accounts. The China version (kimi.com) is not supported. Experimental - uses an unofficial endpoint that may change",
+    "グローバル版(kimi.ai)のアカウントの量です。中国版(kimi.com)には対応していません。実験的 - 非公式の取得方法のため、Kimiの変更で取得できなくなる場合があります"
+  ],
   "acct.experimental": [
     "실험적",
     "Experimental",
