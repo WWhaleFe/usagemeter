@@ -27,7 +27,7 @@ signtool.exe sign /fd SHA256 /s My /sha1 $cert.Thumbprint $package
 Add-AppxPackage -Path $package
 ```
 
-테스트 인증서는 점검 기기에서만 신뢰한다. 설치 후 로그인·테두리·분석·제거와 Windows 설정의 시작 앱을 확인한다. `UsageMeterStartup`은 기본 비활성 상태이며, 매니페스트 선언 외에 앱에서 StartupTask를 켜고 끄는 연동은 별도 실기 점검 대상이다. 테스트 서명한 사본은 Store에 제출하지 않는다.
+테스트 인증서는 점검 기기에서만 신뢰한다. 설치 후 로그인·테두리·분석·제거와 Windows 설정의 시작 앱을 확인한다. `UsageMeterStartup`은 기본 비활성 상태이며, 설정의 자동 실행 스위치가 `um-platform`의 `startup.rs`로 켜고 끈다(패키지 앱이 쓴 `Run` 레지스트리는 밖에서 보이지 않아 듣지 않는다). 테스트 서명한 사본은 Store에 제출하지 않는다.
 
 ## Store 제출 순서
 

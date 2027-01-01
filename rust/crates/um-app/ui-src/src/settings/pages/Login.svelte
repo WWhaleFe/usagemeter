@@ -32,6 +32,12 @@
     await act('removeAccount', { id });
     deleting = null;
   }
+  /** 켜지 못했으면(Windows 시작프로그램에서 꺼 둔 경우) 스위치를 다시 그려 실제 상태로 돌린다. */
+  let startupKey = $state(0);
+  async function autostart(on: boolean) {
+    const r = await act('autostart', { enabled: on }) as { enabled: boolean };
+    if (r.enabled !== on) startupKey++;
+  }
   async function add(service: string) {
     adding = service;
     try { await act('addAccount', { service }); } finally { adding = null; }
@@ -45,6 +51,12 @@
     {#if s.agy !== 'missing'}<button onclick={() => act('disconnectAgy')}>{t('acct.agyDisconnect')}</button>{/if}
   {/if}
 {/snippet}
+
+<Section title={t('sec.loginOpts')}>
+  <Toggle label={t('login.keep')} help={t('help.keepLogin')} checked={!!s.main.keepLoggedIn} onchange={(v) => set('main', { keepLoggedIn: v })} />
+  {#key startupKey}<Toggle label={t('login.autostart')} help={t('help.autostart')} checked={s.autostart.enabled} disabled={!s.autostart.available} onchange={autostart} />{/key}
+  {#if !s.autostart.available}<span class="caption">{t('login.autostartNote')}</span>{/if}
+</Section>
 
 <Section title={t('sec.accounts')} help={t('help.accounts')}>
   {#each serviceIds as service (service)}
@@ -96,12 +108,6 @@
       {#if service !== 'antigravity'}<button class="add" disabled={accounts.length >= 5 || adding === service} onclick={() => add(service)}>+ {t('acct.add')}</button>{/if}
     </div>
   {/each}
-</Section>
-
-<Section title={t('sec.loginOpts')}>
-  <Toggle label={t('login.keep')} help={t('help.keepLogin')} checked={!!s.main.keepLoggedIn} onchange={(v) => set('main', { keepLoggedIn: v })} />
-  <Toggle label={t('login.autostart')} help={t('help.autostart')} checked={s.autostart.enabled} disabled={!s.autostart.available} onchange={(v) => act('autostart', { enabled: v })} />
-  {#if !s.autostart.available}<span class="caption">{t('login.autostartNote')}</span>{/if}
 </Section>
 
 <style>

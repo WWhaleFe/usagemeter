@@ -718,6 +718,16 @@ fn main() {
             #[cfg(windows)]
             um_platform::keep_strips_on_top();
             shared_state.lock().unwrap().sync_displays(&um_platform::display::displays());
+            // 3.7.0까지 Store판은 듣지 않는 레지스트리에 자동 실행을 적었다. 켜 두었던 사람은 StartupTask로 옮긴다.
+            #[cfg(windows)]
+            {
+                use tauri_plugin_autostart::ManagerExt;
+                let al = app.autolaunch();
+                if um_platform::startup::enabled() == Some(false) && al.is_enabled().unwrap_or(false) {
+                    let _ = um_platform::startup::set(true);
+                    let _ = al.disable();
+                }
+            }
             web::cleanup_stores(app.handle(), &shared_state.lock().unwrap().main.extra_accounts);
             agy_activity::start(app.handle());
             redraw(app.handle());

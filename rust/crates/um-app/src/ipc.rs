@@ -202,7 +202,8 @@ fn autostart_value(app: &AppHandle) -> Value {
     use tauri_plugin_autostart::ManagerExt;
     // 번들(.app·설치본)에서만 동작한다(Swift: 번들 id가 없으면 비활성).
     let available = std::env::current_exe().map(|p| p.to_string_lossy().contains(".app/") || cfg!(windows)).unwrap_or(false);
-    json!({"available": available, "enabled": available && app.autolaunch().is_enabled().unwrap_or(false)})
+    let enabled = um_platform::startup::enabled().unwrap_or_else(|| available && app.autolaunch().is_enabled().unwrap_or(false));
+    json!({"available": available, "enabled": enabled})
 }
 
 /// 레이아웃 탭 다이어그램용: 세그먼트마다 (쓸 수 있는지, 눌렀을 때 결과가 유효한지, 다른 AI가 쓰는지).
@@ -664,10 +665,22 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
         "autostart" => {
             use tauri_plugin_autostart::ManagerExt;
             let on = arg.get("enabled").and_then(Value::as_bool).unwrap_or(false);
-            let al = app.autolaunch();
-            let r = if on { al.enable() } else { al.disable() };
-            r.map_err(|e| e.to_string())?;
+            let now = match um_platform::startup::set(on) {
+                Some(r) => {
+                    let now = r.inspect_err(|e| tracing::warn!("자동 실행 바꾸기 실패: {e}")).unwrap_or(false);
+                    // Windows 시작프로그램에서 꺼 둔 것은 사용자만 다시 켤 수 있어 그 화면을 연다.
+                    if on && !now { let _ = open::that("ms-settings:startupapps"); }
+                    now
+                }
+                None => {
+                    let al = app.autolaunch();
+                    let r = if on { al.enable() } else { al.disable() };
+                    r.map_err(|e| e.to_string())?;
+                    on
+                }
+            };
             let _ = app.emit("ui-state", ());
+            return Ok(json!({"enabled": now}));
         }
         "checkUpdate" => crate::menu::on_event(&app, "update:check"),
         "download" => crate::menu::on_event(&app, "update:download"),

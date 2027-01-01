@@ -27,7 +27,7 @@ pub fn show(app_id: &str, title: &str, body: &str) -> Result<(), String> {
 
 /// MSIX 패키지로 실행 중인지.
 #[cfg(windows)]
-fn packaged() -> bool {
+pub(crate) fn packaged() -> bool {
     use windows::Win32::Storage::Packaging::Appx::GetCurrentPackageFullName;
     let mut len = 0u32;
     // 패키지가 없으면 APPMODEL_ERROR_NO_PACKAGE, 있으면 버퍼 부족 오류가 난다.

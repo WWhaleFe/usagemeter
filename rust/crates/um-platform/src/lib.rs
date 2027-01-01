@@ -11,6 +11,7 @@ pub mod mouse;
 #[cfg(any(windows, test))]
 mod soft;
 mod strip;
+pub mod startup;
 pub mod store;
 pub mod toast;
 pub mod webview_proxy;
