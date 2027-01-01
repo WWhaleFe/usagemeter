@@ -1,6 +1,7 @@
 //! `Settings`: 해석이 끝난 라이브 설정(모든 필드가 값을 가짐).
 //! Swift `OverlaySettings`의 영속 필드만 옮긴다(`ratio`·`hideOverlay`·훅 등 실시간 값은 제외).
 
+use crate::item_names::current_key;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use serde::Serialize;
@@ -194,6 +195,10 @@ pub struct Settings {
     pub sub_item_chart_shown: BTreeSet<String>,
     /// 분석 창에서 숨길 세부 항목(내보내기는 전부 담는다).
     pub sub_item_analytics_hidden: BTreeSet<String>,
+    /// 상자와 메뉴에 모델별 한도는 그 AI에서 가장 적게 남았을 때만. 새로 설치한 사람만 켠 채로 시작한다.
+    pub sub_item_tight_models: bool,
+    /// 처음 나온 모델별 한도를 바로 보인다. 끄면 분석에만 나온다.
+    pub sub_item_auto_show: bool,
 }
 
 // ---- 문자열 <-> 열거형 (serde 이름 = Swift rawValue) ----
@@ -528,12 +533,16 @@ impl Settings {
             .sub_item_colors
             .iter()
             .flatten()
-            .filter_map(|(k, a)| rgba(a).map(|c| (k.clone(), c)))
+            .filter_map(|(k, a)| rgba(a).map(|c| (current_key(k), c)))
             .collect();
-        self.sub_item_bar_hidden = s.sub_item_bar_hidden.iter().flatten().cloned().collect();
-        self.sub_item_menu_hidden = s.sub_item_menu_hidden.iter().flatten().cloned().collect();
-        self.sub_item_chart_shown = s.sub_item_chart_shown.iter().flatten().cloned().collect();
-        self.sub_item_analytics_hidden = s.sub_item_analytics_hidden.iter().flatten().cloned().collect();
+        let keys = |l: &Option<Vec<String>>| l.iter().flatten().map(|k| current_key(k)).collect();
+        self.sub_item_bar_hidden = keys(&s.sub_item_bar_hidden);
+        self.sub_item_menu_hidden = keys(&s.sub_item_menu_hidden);
+        self.sub_item_chart_shown = keys(&s.sub_item_chart_shown);
+        self.sub_item_analytics_hidden = keys(&s.sub_item_analytics_hidden);
+        // 이 값이 없던 때의 프리셋은 지금 고른 것을 바꾸지 않는다.
+        if let Some(v) = s.sub_item_tight_models { self.sub_item_tight_models = v; }
+        if let Some(v) = s.sub_item_auto_show { self.sub_item_auto_show = v; }
         // 스키마 일원화: 구버전(변+영역) 저장분은 세그먼트로 1회 변환해 고정한다. (:1301-1309)
         let (menu_on, dock_on) = (self.menu_line_enabled, self.dock_line_enabled);
         for l in self.provider_layouts.values_mut() {
@@ -632,6 +641,8 @@ impl Settings {
             sub_item_menu_hidden: Some(ids(&self.sub_item_menu_hidden)),
             sub_item_chart_shown: Some(ids(&self.sub_item_chart_shown)),
             sub_item_analytics_hidden: Some(ids(&self.sub_item_analytics_hidden)),
+            sub_item_tight_models: Some(self.sub_item_tight_models),
+            sub_item_auto_show: Some(self.sub_item_auto_show),
         }
     }
 

@@ -44,7 +44,7 @@ fn snapshot_of(ai: &Value) -> UsageSnapshot {
     let mut s = UsageSnapshot::failed(id, UsageStatus::Ok, now);
     s.remaining_ratio = f(&ai["ratio"]);
     s.secondary_ratio = ai.get("weekly").map(f);
-    s.five_hour_ratio = ai.get("fiveHour").map(f);
+    s.five_hour_ratio = ai.get("fiveHour").map(f).or(Some(s.remaining_ratio));
     let models: Vec<UsageModelBucket> = ai
         .get("models")
         .and_then(|m| m.as_array())
@@ -56,6 +56,7 @@ fn snapshot_of(ai: &Value) -> UsageSnapshot {
             remaining_ratio: f(&m["ratio"]),
             reset_at: None,
             is_five_hour: m.get("fiveHour").and_then(|b| b.as_bool()).unwrap_or(false),
+            window_secs: None,
         })
         .collect();
     s.model_buckets = if models.is_empty() { None } else { Some(models) };

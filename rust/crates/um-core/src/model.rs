@@ -23,6 +23,9 @@ pub struct UsageModelBucket {
     pub remaining_ratio: f64,
     pub reset_at: Option<DateTime<Utc>>,
     pub is_five_hour: bool,
+    /// 서버가 알려 준 창 길이(초). None이면 `is_five_hour`대로 5시간이나 일주일, 0이면 길이를 모른다.
+    #[serde(default)]
+    pub window_secs: Option<i64>,
 }
 
 /// 한 AI의 사용량 스냅샷. (Swift `UsageSnapshot`)
@@ -44,6 +47,14 @@ pub struct UsageSnapshot {
     pub model_buckets: Option<Vec<UsageModelBucket>>,
     pub five_hour_ratio: Option<f64>,
     pub five_hour_reset_at: Option<DateTime<Utc>>,
+    /// 5시간 칸이 비어서 왔다. 쉬는 중인지 한도가 없어진 것인지는 `item_names`가 가린다.
+    #[serde(default)]
+    pub five_idle: bool,
+    /// 주간 자리에 온 한도의 실제 길이(초). None이면 일주일.
+    #[serde(default)]
+    pub secondary_secs: Option<i64>,
+    /// 5시간 자리 창의 실제 길이(초).
+    pub five_secs: Option<i64>,
     pub raw_buckets: Option<std::collections::BTreeMap<String, f64>>,
 }
 
@@ -65,20 +76,33 @@ impl UsageSnapshot {
             model_buckets: None,
             five_hour_ratio: None,
             five_hour_reset_at: None,
+            five_idle: false,
+            secondary_secs: None,
+            five_secs: None,
             raw_buckets: None,
         }
+    }
+
+    /// 대표값(`remaining_ratio`)이 5시간 한도의 것이 아니면 그 항목의 id.
+    pub fn main_item(&self) -> Option<String> {
+        if self.five_hour_ratio.is_some() { return None; }
+        let items = self.sub_items();
+        items.iter().find(|i| i.id == "weekly").or_else(|| items.iter().min_by(|a, b| a.remaining_ratio.total_cmp(&b.remaining_ratio)))
+            .map(|i| i.id.clone()).filter(|i| i != "5h")
     }
 
     /// 표시 순서: 대표 5시간 → 대표 주간 → 모델 버킷(서버 순서). (Swift `subItems`)
     pub fn sub_items(&self) -> Vec<UsageSubItem> {
         let mut out = vec![];
-        // 묶음 이름이 있는데 5시간 값이 없으면 그 묶음에 5시간 한도가 없는 것이다. 대표값을 5시간으로 꾸미지 않는다.
-        if self.main_label.is_none() || self.five_hour_ratio.is_some() {
+        // 다른 한도만 있으면 5시간 한도가 없는 것이다. 대표값을 5시간으로 꾸미지 않는다.
+        let only_main = self.main_label.is_none() && self.secondary_ratio.is_none() && self.model_buckets.is_none();
+        if only_main || self.five_hour_ratio.is_some() {
             out.push(UsageSubItem {
                 id: "5h".into(),
                 model_label: None,
                 group_label: self.main_label.clone(),
                 is_five_hour: true,
+                window_secs: self.five_secs,
                 remaining_ratio: self.five_hour_ratio.unwrap_or(self.remaining_ratio),
                 reset_at: if self.main_label.is_some() { self.five_hour_reset_at } else { self.five_hour_reset_at.or(self.reset_at) },
             });
@@ -89,6 +113,7 @@ impl UsageSnapshot {
                 model_label: None,
                 group_label: self.main_label.clone(),
                 is_five_hour: false,
+                window_secs: self.secondary_secs,
                 remaining_ratio: w,
                 reset_at: self.secondary_reset_at,
             });
@@ -99,6 +124,7 @@ impl UsageSnapshot {
                 model_label: Some(b.label.clone()),
                 group_label: None,
                 is_five_hour: b.is_five_hour,
+                window_secs: b.window_secs,
                 remaining_ratio: b.remaining_ratio,
                 reset_at: b.reset_at,
             });
@@ -116,21 +142,30 @@ pub struct UsageSubItem {
     /// 5시간·주간 항목이 속한 묶음 이름. 이름 앞에만 붙고 모델 항목으로 치지 않는다.
     #[serde(default)]
     pub group_label: Option<String>,
+    /// 저장하는 자리(5h·weekly). 서버가 기간을 바꿔도 그대로라 화면의 기간은 `window_secs`를 먼저 본다.
     pub is_five_hour: bool,
+    #[serde(default)]
+    pub window_secs: Option<i64>,
     pub remaining_ratio: f64,
     pub reset_at: Option<DateTime<Utc>>,
 }
 
 impl UsageSubItem {
-    /// 화면에 적을 이름. `kind` = "5시간"·"주간" 문구.
+    /// 창 길이(시간). 길이를 모르면 0.
+    pub fn window_hours(&self) -> f64 {
+        self.window_secs.map_or(if self.is_five_hour { 5.0 } else { 168.0 }, |s| s as f64 / 3600.0)
+    }
+
+    /// 화면에 적을 이름. `kind` = `i18n::window`가 준 기간 문구.
     pub fn name(&self, kind: String) -> String {
+        if kind.is_empty() && let Some(l) = self.model_label.as_ref().or(self.group_label.as_ref()) { return l.clone(); }
         match self.model_label.as_ref().or(self.group_label.as_ref()) { Some(l) => format!("{l} {kind}"), None => kind }
     }
 
     /// 저장된 id만으로 항목을 되살린다. 형식이 틀리면 None. (Swift `init?(id:remainingRatio:resetAt:)`)
     pub fn from_id(id: &str, remaining_ratio: f64, reset_at: Option<DateTime<Utc>>) -> Option<Self> {
         if id == "5h" || id == "weekly" {
-            return Some(Self { id: id.into(), model_label: None, group_label: None, is_five_hour: id == "5h", remaining_ratio, reset_at });
+            return Some(Self { id: id.into(), model_label: None, group_label: None, is_five_hour: id == "5h", window_secs: None, remaining_ratio, reset_at });
         }
         let rest = id.strip_prefix("model:")?;
         let colon = rest.rfind(':')?;
@@ -143,6 +178,7 @@ impl UsageSubItem {
             model_label: Some(label.into()),
             group_label: None,
             is_five_hour: &rest[colon + 1..] == "5h",
+            window_secs: None,
             remaining_ratio,
             reset_at,
         })

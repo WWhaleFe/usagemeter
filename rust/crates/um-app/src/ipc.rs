@@ -116,23 +116,25 @@ fn state_value(app: AppHandle) -> Value {
             let items_v: Vec<Value> = items
                 .iter()
                 .map(|it| {
-                    let kind = tr(st.main.bar_fill_mode.text_key(if it.is_five_hour { "menu.line5h" } else { "menu.lineWeekly" }), lang);
+                    let key = |k| st.main.bar_fill_mode.text_key(k);
+                    let kind = um_core::i18n::window(it, key("menu.line5h"), key("menu.lineWeekly"), lang);
                     let name = it.name(kind);
                     json!({
                         "id": it.id, "name": name, "ratio": st.main.bar_fill_mode.display_ratio(it.remaining_ratio),
                         "color": rgba_hex(sub_item_color(&st.main, id, &it.id, &items)),
                         "key": um_core::model::UsageSubItem::settings_key(id, &it.id),
+                        "fresh": st.names.is_new(id, &it.id, chrono::Utc::now()),
                     })
                 })
                 .collect();
             Some(json!({
-                "id": id, "name": st.main.account_name(id), "loggedIn": ps.logged_in,
+                "id": id, "name": st.main.account_name(id), "loggedIn": ps.logged_in, "unread": ps.snapshot.as_ref().is_some_and(|s| s.status == um_core::model::UsageStatus::Unavailable("no_data".into())),
                 "service": sp.id, "extra": um_core::accounts::is_extra(id),
                 "label": st.main.account_labels.get(id).cloned().unwrap_or_default(),
                 "tags": st.main.account_tags.get(id).cloned().unwrap_or_default(),
                 "experimental": matches!(sp.id, "gemini" | "grok"),
                 "color": rgba_hex(um_render::border::provider_color(&st.main, id)),
-                "items": items_v, "itemsLive": live,
+                "items": items_v, "itemsLive": live, "offers": pairs(&st, id, st.names.offers(id)), "joined": pairs(&st, id, st.names.joined(id)),
                 "segOptions": seg_options(border, id, side),
                 "layout": layout_value(border, id, side),
                 "chain": chain_ends_on(&segs_for(&seg_ctx(border, side, &st.main.provider_order.iter().map(String::as_str).collect::<Vec<_>>()), id), border.menu_line_enabled, border.dock_line_enabled, side).is_some(),
@@ -362,6 +364,16 @@ fn glass() -> bool { um_platform::slime::glass_supported() }
 fn glass() -> bool { false }
 
 /// 설정 바꾸기. `scope` = "main"(전역 + 주 화면 테두리), "border"(편집 중인 화면의 테두리), "slime"(솟는 상자).
+/// 이어 붙이기 짝의 화면용 모양.
+fn pairs(st: &AppState, id: &str, list: Vec<(String, String)>) -> Vec<Value> {
+    let name = |k: &str| st.names.label(id, k).unwrap_or_else(|| k.to_string());
+    // 이어 붙인 뒤에는 새 이름을 이어 쓰는 키가 갖는다.
+    list.iter().map(|(new, old)| match st.names.joined_label(id, new) {
+        Some(before) => json!({"key": new, "name": name(old), "old": before}),
+        None => json!({"key": new, "name": name(new), "old": name(old)}),
+    }).collect()
+}
+
 #[tauri::command]
 pub fn ui_set(app: AppHandle, scope: String, patch_v: Value) -> Result<(), String> {
     #[cfg(target_os = "macos")]
@@ -558,6 +570,19 @@ pub fn ui_action(app: AppHandle, action: String, arg: Value) -> Result<Value, St
                 }
                 st.main.apply_platform_rules(cfg!(windows));
             });
+        }
+        "itemJoin" | "itemApart" | "itemUnjoin" => {
+            let (id, new) = (s("id").ok_or("id")?, s("item").ok_or("item")?);
+            with_state(&app, |st| {
+                match action.as_str() {
+                    "itemJoin" => st.names.join(&id, &new),
+                    "itemApart" => st.names.keep_apart(&id, &new),
+                    _ => st.names.unjoin(&id, &new),
+                }
+            });
+            // 바뀐 키로 다시 읽는다.
+            let app = app.clone();
+            std::thread::spawn(move || crate::refresh_ids(&app, &[id]));
         }
         "presetDelete" => {
             let id = s("id").ok_or("id")?;

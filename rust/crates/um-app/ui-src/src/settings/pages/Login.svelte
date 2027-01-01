@@ -65,7 +65,7 @@
             {:else}
               <span class="name">{p.name}</span>
               {#each p.tags as tag (tag)}<span class="tag">{tag}</span>{/each}
-              <span class="caption">{service === 'antigravity' ? t(agyOk ? 'acct.agyVia' : agyText) : p.loggedIn ? t('acct.loggedIn') : t('acct.loggedOut')}</span>
+              <span class="caption">{service === 'antigravity' ? t(agyOk ? 'acct.agyVia' : agyText) : p.loggedIn ? t(p.unread ? 'acct.unread' : 'acct.loggedIn') : t('acct.loggedOut')}</span>
               {#if p.experimental}<span class="caption warn">{t('acct.experimental')}</span>{/if}
               <span class="grow"></span>
               {#if service === 'antigravity'}

@@ -72,6 +72,29 @@ pub enum AgyState {
 /// 연결을 끊어 둔 표시. `agy`의 로그인과는 상관없다.
 const AGY_OFF: &str = "antigravity_off";
 
+/// 설정 파일과 이력을 `back`에 복사한다.
+fn backup(dir: &Path, back: &Path, db: &HistoryDb) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    std::fs::create_dir_all(back.join("displays"))?;
+    for (from, to) in [(dir.to_path_buf(), back.to_path_buf()), (dir.join("displays"), back.join("displays"))] {
+        for e in std::fs::read_dir(from).into_iter().flatten().flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
+            std::fs::copy(e.path(), to.join(e.file_name()))?;
+        }
+    }
+    let copy = back.join("history.db");
+    if copy.exists() { std::fs::remove_file(&copy)?; }
+    db.backup_to(&copy)?;
+    Ok(())
+}
+
+/// 3.7: 한도의 키와 기간을 다시 정리하기 전에 쓰던 자료의 사본을 한 번 남긴다.
+fn backup_37(dir: &Path) -> std::result::Result<(), Box<dyn std::error::Error>> {
+    let back = dir.join("backup-before-3.7.0");
+    if back.join("done").exists() { return Ok(()); }
+    backup(dir, &back, &HistoryDb::open(dir.join("history.db"))?)?;
+    std::fs::write(back.join("done"), "1")?;
+    Ok(())
+}
+
 /// 3.4: 예전에 "gemini"에 함께 담던 `agy` 자료를 Antigravity로 옮긴다. 옮기기 전에 폴더 안에 사본을 남기고, 끝나면 다시 하지 않는다.
 fn split_antigravity(dir: &Path) -> std::result::Result<(), Box<dyn std::error::Error>> {
     use um_core::service_split as split;
@@ -95,14 +118,7 @@ fn split_antigravity(dir: &Path) -> std::result::Result<(), Box<dyn std::error::
         let displays: Vec<PathBuf> = std::fs::read_dir(dir.join("displays")).into_iter().flatten().flatten().map(|e| e.path())
             .filter(|p| p.extension().is_some_and(|x| x == "json")).collect();
         if !done.exists() {
-            std::fs::create_dir_all(back.join("displays"))?;
-            for e in std::fs::read_dir(dir)?.flatten().filter(|e| e.path().extension().is_some_and(|x| x == "json")) {
-                std::fs::copy(e.path(), back.join(e.file_name()))?;
-            }
-            for p in &displays { std::fs::copy(p, back.join("displays").join(p.file_name().unwrap_or_default()))?; }
-            let copy = back.join("history.db");
-            if copy.exists() { std::fs::remove_file(&copy)?; }
-            db.backup_to(&copy)?;
+            backup(dir, &back, &db)?;
             std::fs::write(&done, "1")?;
         }
         let apply = |db: &mut HistoryDb| -> std::result::Result<usize, Box<dyn std::error::Error>> {
@@ -191,6 +207,8 @@ impl AppState {
         let _ = std::fs::create_dir_all(dir.join("displays"));
         let first_run = !dir.join("settings.json").exists();
         if !first_run && let Err(e) = split_antigravity(&dir) { tracing::warn!("Antigravity 분리 실패, 다음 시작에 다시 한다: {e}"); }
+        // 사본을 남기지 못하면 이력과 기억한 항목을 바꾸지 않고 다음 시작에 다시 한다.
+        let kept = first_run || backup_37(&dir).inspect_err(|e| tracing::warn!("자료 사본을 남기지 못함: {e}")).is_ok();
         let mut st = Self::new(dir.clone());
         // 쓰던 사람은 테두리 선과 상자를 함께, 새로 설치하면 상자만으로 시작한다.
         let known_user = !first_run || um_core::settings::default_swift_plist_path().is_some_and(|p| p.exists());
@@ -228,6 +246,8 @@ impl AppState {
             st.main.hover_follow_layout = true;
             let _ = std::fs::write(&follow_mark, "1");
         }
+        // 쓰던 사람은 보던 줄이 사라지지 않게 모두, 새로 설치하면 빠듯한 모델만.
+        if !known_user { st.main.sub_item_tight_models = true; }
         st.hide_overlay = st.main.hide_overlay_on_launch;
         st.history = HistoryDb::open(dir.join("history.db"))
             .map_err(|e| tracing::warn!("이력 DB 열기 실패: {e}"))
@@ -236,6 +256,7 @@ impl AppState {
             st.import_swift_history();
         }
         if let Some(n) = std::fs::read_to_string(dir.join("item_names.json")).ok().and_then(|t| serde_json::from_str(&t).ok()) { st.names = n; }
+        if kept { st.rename_items(); }
         for (id, p) in &st.providers { st.names.seed(id, p.known_items.iter().map(|k| k.id.clone())); }
         st.sync_accounts();
         st.save();
@@ -247,6 +268,21 @@ impl AppState {
         // 새로 설치하면 처음부터 나뉘어 있어 옮길 것이 없다.
         if first_run { let _ = std::fs::write(dir.join("antigravity_split_done"), "1"); }
         st
+    }
+
+    /// 이름이 키였던 때의 이력과 기억한 항목을 지금 키로 바꾼다. 두 번 해도 같다.
+    fn rename_items(&mut self) {
+        use um_core::item_names::current_id;
+        for id in &self.main.provider_order {
+            let service = um_core::accounts::service_of(id).unwrap_or(id);
+            if service != "grok" { continue; }
+            if let Some(db) = self.history.as_mut() {
+                for old in ["5h", "model:grok-4:5h", "model:grok-4:weekly", "model:grok-3:5h", "model:grok-3:weekly"] {
+                    if let Err(e) = db.rename_item(id, old, &current_id(service, old)) { tracing::warn!("{id} 이력의 이름을 바꾸지 못함: {e}"); }
+                }
+            }
+            for k in self.providers.get_mut(id).into_iter().flat_map(|p| &mut p.known_items) { k.id = current_id(service, &k.id); }
+        }
     }
 
     /// 첫 실행: Swift 버전 설정을 가져온다(계획서 7장). 원본은 건드리지 않는다.
@@ -469,7 +505,18 @@ impl AppState {
     pub fn apply_snapshot(&mut self, id: &str, mut snap: UsageSnapshot) {
         self.seeds.remove(id);
         if snap.status == um_core::model::UsageStatus::Ok {
+            let first = self.providers.get(id).is_none_or(|p| p.known_items.is_empty());
+            let had = self.names.clone();
             self.names.adopt(id, &mut snap);
+            // 새 모델을 저절로 보이지 않게 했으면 처음 나온 것을 꺼 둔다. 처음 연결한 AI의 항목은 새 모델이 아니다.
+            if !self.main.sub_item_auto_show && !first {
+                for i in snap.sub_items().iter().filter(|i| i.model_label.is_some() && !had.known(id, &i.id)) {
+                    let key = um_core::model::UsageSubItem::settings_key(id, &i.id);
+                    self.slime.detail_view.limits_off.push(key.clone());
+                    self.main.sub_item_menu_hidden.insert(key.clone());
+                    for s in self.displays.values_mut().chain([&mut self.main]) { s.sub_item_bar_hidden.insert(key.clone()); }
+                }
+            }
             if self.main.adopt_local(id) { for s in self.displays.values_mut() { s.adopt_local(id); } }
         }
         self.providers.entry(id.to_string()).or_default().apply(snap);
@@ -708,7 +755,7 @@ mod tests {
     fn agy_snap(label: &str) -> UsageSnapshot {
         let mut s = UsageSnapshot::failed("antigravity", UsageStatus::Ok, chrono::Utc::now());
         (s.remaining_ratio, s.five_hour_ratio, s.secondary_ratio, s.main_label) = (0.5, Some(0.9), Some(0.5), Some("Gemini".into()));
-        s.model_buckets = Some(vec![um_core::model::UsageModelBucket { key: Some("3p".into()), label: label.into(), remaining_ratio: 0.7, reset_at: None, is_five_hour: false }]);
+        s.model_buckets = Some(vec![um_core::model::UsageModelBucket { key: Some("3p".into()), label: label.into(), remaining_ratio: 0.7, reset_at: None, is_five_hour: false, window_secs: None }]);
         s
     }
 
@@ -848,6 +895,67 @@ mod tests {
         assert_eq!(std::fs::read_to_string(dir.join("known_items.json")).unwrap(), known);
         assert!(!dir.join("backup-before-3.4.0").exists());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn 쓰던_자료의_사본을_한_번_남기고_그록의_옛_이름을_바꾼다() {
+        let dir = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("target").join("parity-tests").join(crate::menu::new_id());
+        std::fs::create_dir_all(dir.join("displays")).unwrap();
+        let old = Settings { sub_item_menu_hidden: ["grok/5h", "claude/5h"].map(String::from).into(), ..Default::default() };
+        // 새 설정이 없던 때의 파일.
+        let mut set: serde_json::Value = serde_json::from_str(&old.to_json().unwrap()).unwrap();
+        for k in ["subItemTightModels", "subItemAutoShow"] { set.as_object_mut().unwrap().remove(k); }
+        let set = &set.to_string();
+        std::fs::write(dir.join("settings.json"), set).unwrap();
+        std::fs::write(dir.join("known_items.json"), r#"{"grok":[{"id":"5h","ratio":1.0},{"id":"model:grok-3:weekly","ratio":0.5}]}"#).unwrap();
+        let mut db = HistoryDb::open(dir.join("history.db")).unwrap();
+        let item = |v: f64| [("grok".to_string(), [("5h".to_string(), v), ("model:grok-3:weekly".to_string(), v)].into())].into();
+        let now = chrono::Utc::now().timestamp() as f64;
+        for t in [now - 2000.0, now - 1000.0] { db.record(t, &[("grok".to_string(), 0.5)].into(), &Default::default(), &item(0.5)).unwrap(); }
+        drop(db);
+        backup_37(&dir).unwrap();
+        // 되돌릴 사본은 처음 것이 남는다.
+        std::fs::write(dir.join("settings.json"), "{}").unwrap();
+        backup_37(&dir).unwrap();
+        let back = dir.join("backup-before-3.7.0");
+        assert_eq!(&std::fs::read_to_string(back.join("settings.json")).unwrap(), set);
+        std::fs::write(dir.join("settings.json"), set).unwrap();
+        let mut st = AppState::new(dir.clone());
+        st.read_files();
+        st.history = HistoryDb::open(dir.join("history.db")).ok();
+        for _ in 0..2 {
+            st.rename_items();
+            let db = st.history.as_ref().unwrap();
+            assert_eq!(db.item_ids("grok", 0.0).unwrap(), ["model:expert:weekly", "model:fast:weekly"]);
+            assert_eq!(db.item_series("grok", "model:fast:weekly", 0.0).unwrap().len(), HistoryDb::open(back.join("history.db")).unwrap().item_series("grok", "model:grok-3:weekly", 0.0).unwrap().len());
+            assert_eq!(st.providers["grok"].known_items.iter().map(|k| k.id.as_str()).collect::<Vec<_>>(), ["model:expert:weekly", "model:fast:weekly"]);
+        }
+        assert!(st.main.sub_item_menu_hidden.contains("grok/model:expert:weekly") && st.main.sub_item_menu_hidden.contains("claude/5h"));
+        assert!(!st.main.sub_item_tight_models && st.main.sub_item_auto_show);
+        drop(st);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn 새_모델을_저절로_보이지_않게_하면_처음_나온_것만_꺼_둔다() {
+        let mut st = AppState::new(PathBuf::new());
+        st.main.sub_item_auto_show = false;
+        let claude = |models: &[&str]| {
+            let mut s = UsageSnapshot::failed("claude", UsageStatus::Ok, chrono::Utc::now());
+            (s.five_hour_ratio, s.secondary_ratio) = (Some(0.5), Some(0.5));
+            s.model_buckets = Some(models.iter().map(|m| um_core::model::UsageModelBucket { key: None, label: m.to_string(), remaining_ratio: 0.5, reset_at: None, is_five_hour: false, window_secs: None }).collect());
+            s
+        };
+        st.apply_snapshot("claude", claude(&["Fable"]));
+        assert!(st.main.sub_item_menu_hidden.is_empty(), "처음 연결한 AI의 항목은 새 모델이 아니다");
+        st.apply_snapshot("claude", claude(&["Fable", "Saga"]));
+        let key = "claude/model:Saga:weekly".to_string();
+        assert!(st.main.sub_item_menu_hidden.contains(&key) && st.main.sub_item_bar_hidden.contains(&key) && st.slime.detail_view.limits_off.contains(&key));
+        assert!(!st.main.sub_item_analytics_hidden.contains(&key));
+        // 사람이 켠 것을 다시 끄지 않는다.
+        st.main.sub_item_menu_hidden.clear();
+        st.apply_snapshot("claude", claude(&["Fable", "Saga"]));
+        assert!(st.main.sub_item_menu_hidden.is_empty());
     }
 
     #[test]

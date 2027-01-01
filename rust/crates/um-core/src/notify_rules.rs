@@ -24,6 +24,13 @@ pub fn due_alerts(
         .collect()
 }
 
+/// 초기화 시각을 모르는 한도는 다시 넉넉해지면 보낸 표시를 지워, 다음에 또 알린다.
+pub fn forget_reset(provider_id: &str, remaining_ratio: f64, sent: &mut BTreeSet<String>) {
+    let used = ((1.0 - remaining_ratio) * 100.0).round() as i32;
+    let prefix = format!("{provider_id}|");
+    sent.retain(|k| k.strip_prefix(&prefix).and_then(|r| r.strip_suffix("|na")).and_then(|t| t.parse::<i32>().ok()).is_none_or(|t| used >= t));
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -35,5 +42,11 @@ mod tests {
         assert_eq!(a.iter().map(|x| x.0).collect::<Vec<_>>(), vec![75, 90]);
         sent.extend(a.into_iter().map(|x| x.1));
         assert!(due_alerts("claude", 0.08, None, &th, &sent).is_empty());
+        // 다시 넉넉해지면 다음에 또 알린다. 다른 계정의 표시는 그대로다.
+        sent.insert("claude-2|75|na".into());
+        forget_reset("claude", 0.2, &mut sent);
+        assert_eq!(sent.iter().map(String::as_str).collect::<Vec<_>>(), ["claude-2|75|na", "claude|75|na"]);
+        forget_reset("claude", 1.0, &mut sent);
+        assert_eq!(sent.len(), 1);
     }
 }

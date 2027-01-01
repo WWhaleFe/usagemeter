@@ -33,28 +33,20 @@ pub fn seed_from_history(
         snap.remaining_ratio = last.r;
         snap.main_label = names.main_label(id);
         let mut buckets = vec![];
-        for item in db.item_ids(id, since).unwrap_or_default() {
-            let Some(p) = db
-                .item_series(id, &item, since)
-                .ok()
-                .and_then(|v| v.last().copied())
-            else {
-                continue;
-            };
+        let items = db.last_items(id, since).unwrap_or_default();
+        for (item, r) in items {
+            let Some(si) = names.item(id, &item, r, None) else { continue };
             match item.as_str() {
-                "5h" => snap.five_hour_ratio = Some(p.r),
-                "weekly" => snap.secondary_ratio = Some(p.r),
-                _ => {
-                    if let Some(si) = names.item(id, &item, p.r, None) {
-                        buckets.push(UsageModelBucket {
-                            key: item.strip_prefix("model:").and_then(|r| r.rsplit_once(':')).map(|(k, _)| k.to_string()),
-                            label: si.model_label.unwrap_or_default(),
-                            remaining_ratio: p.r,
-                            reset_at: None,
-                            is_five_hour: si.is_five_hour,
-                        });
-                    }
-                }
+                "5h" => (snap.five_hour_ratio, snap.five_secs) = (Some(r), si.window_secs),
+                "weekly" => (snap.secondary_ratio, snap.secondary_secs) = (Some(r), si.window_secs),
+                _ => buckets.push(UsageModelBucket {
+                    key: item.strip_prefix("model:").and_then(|r| r.rsplit_once(':')).map(|(k, _)| k.to_string()),
+                    label: si.model_label.unwrap_or_default(),
+                    remaining_ratio: r,
+                    reset_at: None,
+                    is_five_hour: si.is_five_hour,
+                    window_secs: si.window_secs,
+                }),
             }
         }
         if !buckets.is_empty() {

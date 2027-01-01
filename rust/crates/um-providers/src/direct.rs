@@ -126,43 +126,50 @@ fn pick_window(x: Option<&Value>) -> Value {
     }
 }
 
-/// 2단계 응답 -> `raw`. limits 중 kind=weekly_scoped(모델 이름·percent 있는 것)를 model_buckets로.
+/// 2단계 응답 -> `raw`. limits 중 모델별 한도를 model_buckets로.
 pub fn claude_probe_from_usage(org: &ClaudeOrg, status: u16, body: Option<&Value>) -> Value {
     if status != 200 {
         return fail_status("usage_failed", status);
     }
     let null = Value::Null;
     let u = body.unwrap_or(&null);
-    let buckets: Vec<Value> = u
-        .get("limits")
-        .and_then(Value::as_array)
-        .map(|ls| {
-            ls.iter()
-                .filter(|l| l.get("kind").and_then(Value::as_str) == Some("weekly_scoped"))
-                .filter_map(|l| {
-                    let name = l.pointer("/scope/model/display_name").filter(|v| truthy(v))?;
-                    let pct = l.get("percent").filter(|p| p.is_number())?;
-                    let resets = or(l.get("resets_at"), None).cloned().unwrap_or(Value::Null);
-                    let mut b = json!({"label": name, "utilization": pct, "resets_at": resets});
-                    match l.pointer("/scope/model/id") {
-                        Some(Value::String(id)) if !id.is_empty() => b["id"] = id.as_str().into(),
-                        Some(Value::Number(id)) => b["id"] = id.to_string().into(),
-                        _ => {}
-                    }
-                    Some(b)
-                })
-                .collect()
-        })
-        .unwrap_or_default();
+    let (five, week) = (pick_window(u.get("five_hour")), pick_window(u.get("seven_day")));
+    let buckets: Vec<Value> = u.get("limits").and_then(Value::as_array).into_iter().flatten().filter_map(|l| claude_limit(l, [&five, &week])).collect();
+    // 칸은 있는데 값이 비었다. 칸 자체가 없어진 것과 다르다.
+    let idle = five.is_null() && !week.is_null() && u.get("five_hour").is_some_and(Value::is_null);
     json!({
         "ok": true,
         "plan": org.plan,
-        "five_hour": pick_window(u.get("five_hour")),
-        "seven_day": pick_window(u.get("seven_day")),
+        "five_hour": five,
+        "five_idle": idle,
+        "seven_day": week,
         "seven_day_opus": pick_window(u.get("seven_day_opus")),
         "seven_day_sonnet": pick_window(u.get("seven_day_sonnet")),
         "model_buckets": buckets,
     })
+}
+
+/// limits 한 줄 -> 버킷. 5시간·주간 전체 한도(`main`)와 같은 것은 뺀다. 모르는 종류는 버리지 않고 종류 이름을 번호로 쓴다.
+fn claude_limit(l: &Value, main: [&Value; 2]) -> Option<Value> {
+    let kind = str_of(l.get("kind"))?;
+    let pct = l.get("percent").filter(|p| p.is_number())?;
+    let resets = or(l.get("resets_at"), None).cloned().unwrap_or(Value::Null);
+    let model = str_of(l.pointer("/scope/model/display_name"));
+    if kind == "weekly_scoped" {
+        let mut b = json!({"label": model?, "utilization": pct, "resets_at": resets});
+        match l.pointer("/scope/model/id") {
+            Some(Value::String(id)) if !id.is_empty() => b["id"] = id.as_str().into(),
+            Some(Value::Number(id)) => b["id"] = id.to_string().into(),
+            _ => {}
+        }
+        return Some(b);
+    }
+    let used = pct.as_f64()?;
+    let same = |m: &Value| m["resets_at"] == resets && m["utilization"].as_f64().is_some_and(|u| (u - used).abs() < 1.0);
+    // 아직 쓰지 않은 모르는 한도까지 늘어놓지 않는다.
+    if ["session", "weekly_all"].contains(&kind) || model.is_none() && main.into_iter().any(same) || (used == 0.0 && resets.is_null()) { return None; }
+    let secs = if kind.contains("day") || kind.contains("daily") { 86400 } else if kind.contains("week") { 604800 } else if kind.contains("month") { 2_592_000 } else { 0 };
+    Some(json!({"id": kind, "label": model.map_or_else(|| pretty(kind), str::to_string), "utilization": pct, "resets_at": resets, "secs": secs}))
 }
 
 // ---------------------------------------------------------------- Codex
@@ -274,18 +281,11 @@ fn num_value(v: Option<&Value>) -> Option<&Value> {
     v.filter(|x| x.as_f64().is_some_and(f64::is_finite))
 }
 
-/// 한 창 -> `{utilization, resets_at}`. 사용률(used_percent|usage_percent|utilization)이 없으면 None.
-fn window(w: Option<&Value>, now: DateTime<Utc>) -> Option<(Value, Value)> {
+/// 한 창 -> `{utilization, resets_at, secs}`. 사용률(used_percent|usage_percent|utilization)이 없으면 None.
+fn window(w: Option<&Value>, now: DateTime<Utc>) -> Option<Value> {
     let w = w.filter(|v| truthy(v))?;
     let used = num_value(w.get("used_percent")).or(num_value(w.get("usage_percent"))).or(num_value(w.get("utilization")))?;
-    Some((used.clone(), reset_iso(w, now)))
-}
-
-fn window_json(v: &Option<(Value, Value)>) -> Value {
-    match v {
-        Some((u, r)) => json!({"utilization": u, "resets_at": r}),
-        None => Value::Null,
-    }
+    Some(json!({"utilization": used, "resets_at": reset_iso(w, now), "secs": window_secs(w).map(|s| s as i64)}))
 }
 
 /// 창 길이(초). limit_window_seconds 우선, 없으면 window_minutes*60.
@@ -320,14 +320,23 @@ fn pretty(x: &str) -> String {
 
 /// 세부 한도 하나(코드 리뷰·추가 한도)를 버킷으로 보탠다. primary=기본 5시간, secondary=기본 주간,
 /// 창 길이가 있으면 `FIVE_HOUR_MAX_SECS` 이하일 때 5시간.
-fn add_limit(out: &mut Vec<Value>, label: Option<&str>, r: Option<&Value>, now: DateTime<Utc>) {
+fn add_limit(out: &mut Vec<Value>, id: Option<&str>, label: Option<&str>, r: Option<&Value>, now: DateTime<Utc>) {
     let (Some(label), Some(r)) = (label, r.filter(|v| truthy(v))) else { return };
     let pairs = [(or(r.get("primary_window"), r.get("primary")), true), (or(r.get("secondary_window"), r.get("secondary")), false)];
     for (w, dflt_5h) in pairs {
-        let Some((used, resets)) = window(w, now) else { continue };
-        let five = window_secs(w.expect("window이 Some이면 w도 Some")).map_or(dflt_5h, |s| s <= FIVE_HOUR_MAX_SECS);
-        out.push(json!({"label": label, "utilization": used, "resets_at": resets, "five_hour": five}));
+        if let Some(w) = window(w, now) { out.push(bucket(w, id, label, dflt_5h)); }
     }
+}
+
+fn is_five(w: &Value, dflt_5h: bool) -> bool {
+    num(w.get("secs")).map_or(dflt_5h, |s| s <= FIVE_HOUR_MAX_SECS)
+}
+
+fn bucket(mut w: Value, id: Option<&str>, label: &str, dflt_5h: bool) -> Value {
+    w["five_hour"] = is_five(&w, dflt_5h).into();
+    w["label"] = label.into();
+    if let Some(id) = id { w["id"] = id.into(); }
+    w
 }
 
 /// 3단계 응답 -> `raw`. `now`는 상대 초 리셋의 기준(JS `Date.now()`).
@@ -341,27 +350,33 @@ pub fn codex_probe_from_usage(plan: Option<&str>, status: u16, body: Option<&Val
     let empty = Value::Null;
     let u = body.unwrap_or(&empty);
     let Some(rl) = or(u.get("rate_limit"), u.get("rate_limits")) else { return fail("no_data") };
-    let primary = window(or(rl.get("primary_window"), rl.get("primary")), now);
-    let secondary = window(or(rl.get("secondary_window"), rl.get("secondary")), now);
-    if primary.is_none() && secondary.is_none() {
+    let mut main: Vec<(Value, bool)> = [(or(rl.get("primary_window"), rl.get("primary")), true), (or(rl.get("secondary_window"), rl.get("secondary")), false)]
+        .into_iter().filter_map(|(w, five)| Some((window(w, now)?, five))).collect();
+    if main.is_empty() {
         return fail("no_data");
     }
-    let mut buckets = Vec::new();
-    add_limit(&mut buckets, Some("Code Review"), or(u.get("code_review_rate_limit"), u.get("code_review_rate_limits")), now);
+    // 기본 한도의 자리는 차례가 아니라 창 길이로 정한다. 긴 것이 둘이면 짧은 쪽이 주간 자리, 나머지는 따로 한 줄.
+    if let [(a, _), (b, _)] = &main[..] && num(a.get("secs")).zip(num(b.get("secs"))).is_some_and(|(a, b)| a > b) { main.swap(0, 1); }
+    let (mut five, mut week, mut buckets) = (Value::Null, Value::Null, Vec::new());
+    for (w, dflt) in main {
+        let place = if is_five(&w, dflt) { &mut five } else { &mut week };
+        if place.is_null() { *place = w; } else { buckets.push(bucket(w, Some("codex"), "Codex", dflt)); }
+    }
+    add_limit(&mut buckets, None, Some("Code Review"), or(u.get("code_review_rate_limit"), u.get("code_review_rate_limits")), now);
     let extra = or(u.get("additional_rate_limits"), u.get("additional_rate_limit"));
     for a in extra.and_then(Value::as_array).into_iter().flatten().filter(|a| truthy(a)) {
         let pretty_feature = str_of(a.get("metered_feature")).map(pretty);
         let name = str_of(a.get("limit_name")).map(str::to_string).or(pretty_feature).or(str_of(a.get("limit_id")).map(str::to_string));
         let r = or(or(a.get("rate_limit"), a.get("rate_limits")), Some(a));
-        add_limit(&mut buckets, name.as_deref(), r, now);
+        add_limit(&mut buckets, str_of(a.get("limit_id")).or(str_of(a.get("metered_feature"))), name.as_deref(), r, now);
     }
     // JS의 Object.keys(u). serde_json 기본은 키 순서를 보존하지 않아 사전순이다.
     let keys: Vec<&String> = u.as_object().map(|m: &Map<String, Value>| m.keys().collect()).unwrap_or_default();
     json!({
         "ok": true,
         "plan": plan,
-        "five_hour": window_json(&primary),
-        "seven_day": window_json(&secondary),
+        "five_hour": five,
+        "seven_day": week,
         "model_buckets": buckets,
         "keys": keys,
     })

@@ -263,18 +263,15 @@ fn text_image(st: &AppState, data: &um_render::slime::SlimeData, emphasis: &[(St
     let mut ais: Vec<TextAi> = vec![];
     for a in data.ais.iter().filter(|a| !border || !s.border_hidden_ids.contains(&a.id)) {
         let snap = st.snapshots.get(&a.id);
-        // `items`는 메뉴 칸에서 끄지 않은 한도를 같은 차례로 담는다.
-        let ids: Vec<String> = snap.map(|x| x.sub_items()).unwrap_or_default().into_iter().map(|i| i.id)
-            .filter(|i| !s.sub_item_menu_hidden.contains(&um_core::model::UsageSubItem::settings_key(&a.id, i))).collect();
         let lit = |item: Option<&String>| emphasis.iter().any(|e| e.0 == a.id && e.1.as_ref() == item);
-        let rows = a.items.iter().enumerate()
-            .filter(|(_, l)| match l.slot { 0 => five, 1 => week, _ => models })
-            .map(|(i, l)| TextRow {
+        let rows = a.items.iter()
+            .filter(|l| match l.slot { 0 => five, 1 => week, _ => models })
+            .map(|l| TextRow {
                 limit: l,
                 at: l.reset_at.filter(|_| reset).and_then(|t| chrono::DateTime::from_timestamp(t, 0)).map(clock).unwrap_or_default(),
                 // 점은 선에 그린 색과 맞춰 볼 때만 뜻이 있다.
                 dot: st.slime.line_on() && s.sub_item_split_ids.contains(&a.id),
-                lit: ids.get(i).is_some_and(|id| lit(Some(id))),
+                lit: lit(Some(&l.id)),
             }).collect();
         let pace = st.history.as_ref().filter(|_| pace).and_then(|db| db.pace(&a.id, now_s).ok().flatten()).map(|x| {
             let soon = snap.and_then(|x| x.reset_at).map(|r| x.depletion < r.timestamp_millis() as f64 / 1000.0);

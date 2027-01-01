@@ -395,11 +395,16 @@ fn fetch_one(app: &AppHandle, id: &str) -> Option<UsageSnapshot> {
 
 /// 결과 반영(Swift ProviderManager.apply). 첫 실시간 결과가 오면 그 AI의 이력 값은 버린다.
 fn apply(app: &AppHandle, id: &str, snap: UsageSnapshot) {
-    notifications::usage(app, id, &snap);
-    let st = shared(app);
-    let mut st = st.lock().unwrap();
-    st.apply_snapshot(id, snap);
-    st.save();
+    let ok = snap.status == um_core::model::UsageStatus::Ok;
+    let snap = {
+        let st = shared(app);
+        let mut st = st.lock().unwrap();
+        st.apply_snapshot(id, snap);
+        st.save();
+        st.providers.get(id).and_then(|p| p.snapshot.clone())
+    };
+    // 키와 쉬는 중을 가린 뒤의 값으로 알린다.
+    if ok && let Some(s) = snap { notifications::usage(app, id, &s); }
 }
 
 fn refresh_ids(app: &AppHandle, ids: &[String]) {

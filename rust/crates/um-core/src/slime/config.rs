@@ -470,6 +470,7 @@ impl SlimeConfig {
         self.close_by = CloseBy::Leave;
         if self.open_view == CardView::Text { self.open_view = CardView::Glance; }
         self.detail_view.cols = self.detail_view.cols.min(3);
+        for k in &mut self.detail_view.limits_off { *k = crate::item_names::current_key(k); }
         self.simple_view.cols = self.simple_view.cols.min(6);
         self.pos = self.pos.clamp(0.0, 100.0);
         self.hot_pos = self.hot_pos.clamp(0.0, 100.0);

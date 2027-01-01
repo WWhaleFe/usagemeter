@@ -184,6 +184,8 @@ impl Default for Settings {
             sub_item_menu_hidden: BTreeSet::new(),
             sub_item_chart_shown: BTreeSet::new(),
             sub_item_analytics_hidden: BTreeSet::new(),
+            sub_item_tight_models: false,
+            sub_item_auto_show: true,
         }
     }
 }

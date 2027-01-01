@@ -2,13 +2,13 @@
 //!
 //! `raw`는 usage JS가 돌려주는 모양이다. 직접 호출 경로(`direct`)도 같은 모양을 만들어 이 함수를 공유한다.
 //! `{ok, plan, five_hour:{utilization,resets_at}, seven_day, seven_day_opus, seven_day_sonnet,
-//!   model_buckets:[{label,utilization,resets_at,five_hour}], keys, reason, status, host, snippet}`
+//!   model_buckets:[{id,label,utilization,resets_at,five_hour,secs}], five_idle, keys, reason, status, host, snippet}`
 
 use chrono::{DateTime, Utc};
 use serde_json::Value;
 use um_core::model::{UsageModelBucket, UsageSnapshot, UsageStatus};
 
-/// 잔여율 = 1 - 사용률/100, 0~1로 자른다. 사용률이 없으면(구간 자체가 없어도) 1.0.
+/// 잔여율 = 1 - 사용률/100, 0~1로 자른다. 사용률이 없으면 1.0. 구간 자체가 없을 때는 부르지 않는다.
 /// (Swift WebSession.swift:392-395)
 pub fn remaining(bucket: Option<&Value>) -> f64 {
     match bucket.and_then(|b| b.get("utilization")).and_then(Value::as_f64) {
@@ -30,6 +30,11 @@ pub fn reset_date(bucket: Option<&Value>) -> Option<DateTime<Utc>> {
 /// 값이 JSON 객체일 때만 돌려준다(Swift `as? [String: Any]`). null·배열은 None.
 fn obj<'a>(raw: &'a Value, key: &str) -> Option<&'a Value> {
     raw.get(key).filter(|v| v.is_object())
+}
+
+/// 창 길이(초).
+fn secs(bucket: Option<&Value>) -> Option<i64> {
+    bucket.and_then(|b| b.get("secs")).and_then(Value::as_f64).map(|s| s as i64)
 }
 
 /// 실패 원인 문자열. 없으면 "unknown". (Swift WebSession.swift:338)
@@ -99,6 +104,7 @@ pub fn snapshot_from_probe(id: &str, raw: &Value, now: DateTime<Utc>) -> UsageSn
                         remaining_ratio: remaining(Some(b)),
                         reset_at: reset_date(Some(b)),
                         is_five_hour: b.get("five_hour").and_then(Value::as_bool).unwrap_or(false),
+                        window_secs: secs(Some(b)),
                     })
                 })
                 .collect()
@@ -118,15 +124,24 @@ pub fn snapshot_from_probe(id: &str, raw: &Value, now: DateTime<Utc>) -> UsageSn
             remaining_ratio: remaining(Some(b)),
             reset_at: reset_date(Some(b)),
             is_five_hour: false,
+            window_secs: None,
         });
     }
 
+    // 비어서 온 5시간 칸은 쉬는 중일 수 있다(주간 값이 있을 때만).
+    let idle = five.is_none() && week.is_some() && raw.get("five_idle").and_then(Value::as_bool) == Some(true);
+    let five_ratio = five.map(|f| remaining(Some(f))).or(idle.then_some(1.0));
+    // 대표 한도: 5시간, 없으면 주간, 그것도 없으면 가장 급한 모델. 하나도 없으면 답을 읽지 못한 것이다.
+    let tight = buckets.iter().map(|b| (b.remaining_ratio, b.reset_at)).min_by(|a, b| a.0.total_cmp(&b.0));
+    let Some((main, main_reset)) = five_ratio.map(|r| (r, reset_date(five))).or(week.map(|w| (remaining(Some(w)), reset_date(week)))).or(tight) else {
+        return UsageSnapshot::failed(id, UsageStatus::Unavailable("no_data".into()), now);
+    };
     UsageSnapshot {
         id: id.to_string(),
-        remaining_ratio: remaining(five),
+        remaining_ratio: main,
         secondary_ratio: week.map(|w| remaining(Some(w))),
         opus_ratio: opus.map(|o| remaining(Some(o))),
-        reset_at: reset_date(five),
+        reset_at: main_reset,
         secondary_reset_at: reset_date(week),
         opus_reset_at: reset_date(opus),
         status: UsageStatus::Ok,
@@ -134,8 +149,11 @@ pub fn snapshot_from_probe(id: &str, raw: &Value, now: DateTime<Utc>) -> UsageSn
         plan,
         main_label: None,
         model_buckets: if buckets.is_empty() { None } else { Some(buckets) },
-        five_hour_ratio: None,
-        five_hour_reset_at: None,
+        five_hour_ratio: five_ratio,
+        five_hour_reset_at: reset_date(five),
+        five_idle: idle,
+        five_secs: secs(five),
+        secondary_secs: secs(week),
         raw_buckets: None,
     }
 }

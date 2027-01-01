@@ -15,6 +15,7 @@ use um_render::{
 fn ai() -> AiData {
     let five = Limit {
         slot: 0,
+        id: "5h".into(),
         color: [0.1, 0.2, 0.9, 1.0],
         label: "5시간".into(),
         used: 38.0,
@@ -24,6 +25,7 @@ fn ai() -> AiData {
     };
     let weekly = Limit {
         slot: 1,
+        id: "weekly".into(),
         color: [0.1, 0.2, 0.9, 1.0],
         label: "주간".into(),
         used: 62.0,
@@ -33,6 +35,7 @@ fn ai() -> AiData {
     };
     let extra = Limit {
         slot: 2,
+        id: "model:x:weekly".into(),
         color: [0.1, 0.2, 0.9, 1.0],
         label: "추가 한도".into(),
         used: 24.0,

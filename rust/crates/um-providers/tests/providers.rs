@@ -107,7 +107,7 @@ fn opus_sonnet_append_rule() {
     let raw = json!({"ok": true, "model_buckets": [{"label": "", "utilization": 1}, {"utilization": 1}, {"label": 3}]});
     let s = snapshot_from_probe("claude", &raw, now());
     assert!(s.model_buckets.is_none());
-    assert!(close(s.remaining_ratio, 1.0), "five_hour가 없으면 대표 잔여율 1.0");
+    assert_eq!(s.status, UsageStatus::Unavailable("no_data".into()), "읽을 한도가 없으면 100%로 꾸미지 않는다");
     assert!(s.secondary_ratio.is_none() && s.plan.is_none());
 }
 

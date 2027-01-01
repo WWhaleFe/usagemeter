@@ -321,6 +321,23 @@ impl HistoryDb {
         Ok(n as usize)
     }
 
+    /// 항목 이력의 id를 바꾼다. 같은 시각에 새 id의 값이 이미 있으면 그 표본은 두 값 모두 그대로 둔다. 바꾼 수를 돌려준다.
+    pub fn rename_item(&mut self, provider: &str, old: &str, new: &str) -> Result<usize> {
+        let n = self.conn.execute("UPDATE OR IGNORE samples SET key = ?3 WHERE provider = ?1 AND kind = 2 AND key = ?2", [provider, old, new])?;
+        if n > 0 { self.reload_last()?; }
+        Ok(n)
+    }
+
+    /// 마지막 표본에 있던 세부 항목과 잔여율. 그때 이미 없어진 항목은 들어가지 않는다.
+    pub fn last_items(&self, provider: &str, since: f64) -> Result<Vec<(String, f64)>> {
+        let mut stmt = self.conn.prepare_cached(
+            "SELECT key, value FROM samples WHERE provider = ?1 AND kind = 2 AND t >= ?2
+               AND t = (SELECT MAX(t) FROM samples WHERE provider = ?1 AND kind = 0) ORDER BY key",
+        )?;
+        let rows = stmt.query_map(params![provider, since], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     /// 옮기지 않은 `agy` 표본("gemini"에 세부 버킷이 있는 것)이 있는가.
     pub fn has_agy(&self) -> Result<bool> {
         Ok(self.conn.query_row("SELECT EXISTS(SELECT 1 FROM samples WHERE provider = 'gemini' AND kind = 1)", [], |r| r.get(0))?)

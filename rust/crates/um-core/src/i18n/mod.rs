@@ -55,6 +55,22 @@ pub fn tn(key: &str, lang: AppLanguage, n: i64) -> String {
     tr(key, lang).replace("%d", &n.to_string())
 }
 
+/// 항목의 기간 문구. `five`·`weekly`는 그 자리에서 쓰는 문구 키("5시간 잔여"·"주간 잔여")이고, 다른 길이면 주간 문구에서 기간만 바꾼다.
+/// 길이를 모르면 빈 글.
+pub fn window(item: &crate::model::UsageSubItem, five: &str, weekly: &str, lang: AppLanguage) -> String {
+    const DAY: i64 = 86400;
+    let length = match item.window_secs {
+        None => return tr(if item.is_five_hour { five } else { weekly }, lang),
+        Some(18000) => return tr(five, lang),
+        Some(604_800) => return tr(weekly, lang),
+        Some(s) if s <= 0 => return String::new(),
+        Some(s) if (28 * DAY..=31 * DAY).contains(&s) => tr("window.month", lang),
+        Some(s) if s > DAY && s % DAY == 0 => tn("window.days", lang, s / DAY),
+        Some(s) => tn("window.hours", lang, ((s as f64 / 3600.0).round() as i64).max(1)),
+    };
+    tr(weekly, lang).replace(&tr("subItems.kindWeekly", lang), &length)
+}
+
 pub fn has(key: &str) -> bool {
     table().contains_key(key)
 }
@@ -80,6 +96,21 @@ mod tests {
 
     /// `strings.json`의 키 수. 키를 더하거나 빼면 함께 고친다.
     const SWIFT_KEYS: usize = 255;
+
+    #[test]
+    fn 기간은_실제_길이로_적고_모르면_적지_않는다() {
+        let it = |five, secs| crate::model::UsageSubItem { id: "x".into(), model_label: None, group_label: None, is_five_hour: five, window_secs: secs, remaining_ratio: 1.0, reset_at: None };
+        let ko = |five, secs| window(&it(five, secs), "slime.fiveHour", "slime.weekly", Korean);
+        assert_eq!([ko(true, None), ko(false, None), ko(false, Some(18000)), ko(true, Some(604_800))], ["5시간", "주간", "5시간", "주간"]);
+        assert_eq!([ko(true, Some(7200)), ko(false, Some(86400)), ko(false, Some(3 * 86400)), ko(false, Some(2_592_000)), ko(false, Some(0))], ["2시간", "24시간", "3일", "월간", ""]);
+        // 기간이 들어가는 모든 문구에서 기간만 바뀐다.
+        for lang in [Korean, English, Japanese] {
+            for key in ["menu.lineWeekly", "menu.lineWeeklyUsed", "subItems.kindWeekly", "slime.weekly"].into_iter().filter(|k| has(k)) {
+                let day = window(&it(false, Some(86400)), "slime.fiveHour", key, lang);
+                assert!(day.contains("24") && !day.contains(&tr("subItems.kindWeekly", lang)), "{key}: {day}");
+            }
+        }
+    }
 
     #[test]
     fn 사용량_표시_모드의_문구와_보조_값() {

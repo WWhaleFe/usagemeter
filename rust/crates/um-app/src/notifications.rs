@@ -9,7 +9,10 @@ pub fn usage(app: &AppHandle, id: &str, snap: &UsageSnapshot) {
     let mut st = st.lock().unwrap();
     if !st.main.notify_enabled || snap.status != UsageStatus::Ok { return; }
     let thresholds = st.main.notify_thresholds.iter().map(|t| *t as i32).collect();
-    for (threshold, key) in um_core::notify_rules::due_alerts(id, snap.remaining_ratio, snap.reset_at, &thresholds, &st.sent_notifications) {
+    // 대표가 다른 한도로 바뀌면 따로 센다.
+    let limit = snap.main_item().map_or_else(|| id.to_string(), |i| format!("{id}/{i}"));
+    um_core::notify_rules::forget_reset(&limit, snap.remaining_ratio, &mut st.sent_notifications);
+    for (threshold, key) in um_core::notify_rules::due_alerts(&limit, snap.remaining_ratio, snap.reset_at, &thresholds, &st.sent_notifications) {
         let name = st.main.account_name(id);
         let title = tr("notify.title", st.main.language);
         let body = tf("notify.body", st.main.language, &name).replace("%d", &threshold.to_string());

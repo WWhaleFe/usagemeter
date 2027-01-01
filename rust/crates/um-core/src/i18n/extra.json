@@ -1220,9 +1220,9 @@
     "オフにすると、このAIの線を枠に描画しません。メニューの使用量情報はそのまま表示されます。"
   ],
   "help.subItemOpts": [
-    "색: 항목의 색 · 테두리 선: 선에 그리기 · 메뉴: 글자로 보는 정보 카드에 보이기 · 분석: 분석 창에 보이기. 색과 테두리 선은 '항목별 색으로 겹쳐 그리기'를 켜야 쓰입니다.",
-    "Color: item color · Line: draw on the border line · Menu: show in the text info card · Analytics: show in Analytics. Color and Line apply only when \"Overlay items by color\" is on.",
-    "色: 項目の色 ・ 枠線: 線に描く ・ メニュー: 文字の情報カードに表示 ・ 分析: 分析ウィンドウに表示。色と枠線は「項目別の色で重ねる」をオンにしたときに使われます。"
+    "색: 항목의 색 · 테두리 선: 선에 그리기 · 상자와 메뉴: 상자의 간단히 보기와 메뉴의 정보 카드에 보이기 · 분석: 분석 창에 보이기. 색과 테두리 선은 '항목별 색으로 겹쳐 그리기'를 켜야 쓰입니다.",
+    "Color: item color · Line: draw on the border line · Box and menu: show in the box's simple view and the menu's info card · Analytics: show in Analytics. Color and Line apply only when \"Overlay items by color\" is on.",
+    "色: 項目の色 ・ 枠線: 線に描く ・ ボックス・メニュー: ボックスの簡単表示とメニューの情報カードに表示 ・ 分析: 分析ウィンドウに表示。色と枠線は「項目別の色で重ねる」をオンにしたときに使われます。"
   ],
   "help.partition": [
     "화면 안쪽에 가로 경계선을 두어 화면을 구역으로 나눕니다. 나눈 구역은 아래 배치에서 AI마다 감쌀 곳으로 고를 수 있습니다.",
@@ -5968,5 +5968,90 @@
     "화면 끝에 가깝고 출렁임 없이",
     "Near the edge, no bounce",
     "画面端に近く、揺れなし"
+  ],
+  "window.hours": [
+    "%d시간",
+    "%dh",
+    "%d時間"
+  ],
+  "window.days": [
+    "%d일",
+    "%d-day",
+    "%d日"
+  ],
+  "window.month": [
+    "월간",
+    "Monthly",
+    "月間"
+  ],
+  "subItems.models": [
+    "모델별 한도",
+    "Model limits",
+    "モデル別の上限"
+  ],
+  "subItems.modelsAll": [
+    "모두",
+    "All",
+    "すべて"
+  ],
+  "subItems.modelsTight": [
+    "빠듯한 것만",
+    "Tightest only",
+    "残りが少ないものだけ"
+  ],
+  "help.subItemModels": [
+    "상자와 메뉴에 보일 모델별 한도입니다. 빠듯한 것만 고르면 그 AI에서 가장 적게 남은 모델별 줄만 보입니다. 5시간과 주간 한도는 늘 보입니다.",
+    "Which model limits the box and menu show. With Tightest only, a model limit appears only while it is the one with the least left for that AI. The 5-hour and weekly limits always show.",
+    "ボックスとメニューに表示するモデル別の上限です。「残りが少ないものだけ」を選ぶと、そのAIで最も残りが少ないモデル別の行だけを表示します。5時間と週間の上限は常に表示します。"
+  ],
+  "subItems.autoShow": [
+    "새 모델이 나오면 저절로 보이기",
+    "Show new models automatically",
+    "新しいモデルを自動で表示"
+  ],
+  "help.subItemAutoShow": [
+    "꺼도 아래 목록에는 “새로 나옴”으로 표시되고, 분석에는 처음부터 기록됩니다.",
+    "When off, new models still appear in the list below marked New, and are recorded in Analytics from the start.",
+    "オフでも下の一覧には「新着」と表示され、分析には最初から記録されます。"
+  ],
+  "subItems.fresh": [
+    "새로 나옴",
+    "New",
+    "新着"
+  ],
+  "subItems.joinAskFmt": [
+    "“%@” 대신 “%@” 한도가 나왔습니다. 같은 한도인가요?",
+    "“%@” is gone and “%@” appeared. Is it the same limit?",
+    "「%@」の代わりに「%@」の上限が出ました。同じ上限ですか？"
+  ],
+  "help.subItemJoin": [
+    "이어 붙이면 지금까지의 색과 기록을 새 이름으로 이어 씁니다. 언제든 되돌릴 수 있습니다.",
+    "Joining keeps the color and history under the new name. You can undo it at any time.",
+    "つなげると、これまでの色と記録を新しい名前で引き継ぎます。いつでも元に戻せます。"
+  ],
+  "subItems.join": [
+    "이어 붙이기",
+    "Join",
+    "つなげる"
+  ],
+  "subItems.apart": [
+    "따로 두기",
+    "Keep separate",
+    "分けておく"
+  ],
+  "subItems.joinedFmt": [
+    "“%@”의 색과 기록을 “%@”에 이어 쓰는 중",
+    "Color and history of “%@” continue in “%@”",
+    "「%@」の色と記録を「%@」に引き継いでいます"
+  ],
+  "subItems.unjoin": [
+    "되돌리기",
+    "Undo",
+    "元に戻す"
+  ],
+  "acct.unread": [
+    "로그인됨 · 읽을 한도 없음",
+    "Logged in · no limits to read",
+    "ログイン済み・読み取れる上限なし"
   ]
 }

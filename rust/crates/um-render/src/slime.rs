@@ -38,6 +38,8 @@ pub struct AiData {
 pub struct Limit {
     /// 색 차례: 5시간 0, 주간 1, 그 밖의 한도 2부터.
     pub slot: usize,
+    /// 세부 항목 id("weekly", "model:Fable:weekly").
+    pub id: String,
     /// 세부 항목 화면에서 정한 색.
     pub color: Rgba,
     pub label: String,
@@ -1056,7 +1058,7 @@ fn ring_tile(c: &mut Canvas, item: &Item, ai: &AiData, data: &SlimeData, p: &Pai
                 &ellipsize(
                     &format!(
                         "{} {}",
-                        data.words.five,
+                        if five.window == 5.0 { &data.words.five } else { &five.label },
                         data.words.time_left(five.hours_left)
                     ),
                     item.w - tx,
@@ -1072,7 +1074,7 @@ fn ring_tile(c: &mut Canvas, item: &Item, ai: &AiData, data: &SlimeData, p: &Pai
         }
         if let Some(wk) = &ai.weekly {
             c.text(
-                &format!("{} {:.0}%", data.words.weekly, value(wk.used, p.fill)),
+                &format!("{} {:.0}%", if wk.window == 168.0 { &data.words.weekly } else { &wk.label }, value(wk.used, p.fill)),
                 tx,
                 item.h / 2.0 + 18.0,
                 12.0,

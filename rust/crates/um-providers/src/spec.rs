@@ -136,11 +136,23 @@ const CLAUDE_USAGE_JS: &str = r####"try {
   if (usageRes.status !== 200) return {ok:false, reason:'usage_failed', status: usageRes.status};
   const u = await usageRes.json();
   const pick = (x) => (x && typeof x.utilization === 'number') ? {utilization: x.utilization, resets_at: x.resets_at || null} : null;
-  // 모델별 주간 한도(weekly_scoped): 서버가 주는 display_name(예: "Fable") + percent(사용률).
-  const buckets = Array.isArray(u.limits) ? u.limits
-    .filter(l => l && l.kind === 'weekly_scoped' && l.scope && l.scope.model && l.scope.model.display_name && typeof l.percent === 'number')
-    .map(l => ({...(l.scope.model.id ? {id: String(l.scope.model.id)} : {}), label: l.scope.model.display_name, utilization: l.percent, resets_at: l.resets_at || null})) : [];
-  return {ok:true, plan: planLabel, five_hour: pick(u.five_hour), seven_day: pick(u.seven_day), seven_day_opus: pick(u.seven_day_opus), seven_day_sonnet: pick(u.seven_day_sonnet), model_buckets: buckets};
+  const five = pick(u.five_hour), week = pick(u.seven_day);
+  const pretty = (x) => String(x).replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+  // 모델별 한도(weekly_scoped): 서버가 주는 display_name(예: "Fable") + percent(사용률).
+  // 5시간·주간 전체 한도와 같은 것은 빼고, 모르는 종류는 버리지 않고 종류 이름을 번호로 쓴다.
+  const limit = (l) => {
+    if (!l || typeof l.kind !== 'string' || !l.kind || typeof l.percent !== 'number') return null;
+    const sm = l.scope && l.scope.model, model = (sm && typeof sm.display_name === 'string' && sm.display_name) || null, resets = l.resets_at || null;
+    if (l.kind === 'weekly_scoped') return model ? {...(sm.id ? {id: String(sm.id)} : {}), label: model, utilization: l.percent, resets_at: resets} : null;
+    const same = (m) => m && m.resets_at === resets && Math.abs(m.utilization - l.percent) < 1;
+    if (l.kind === 'session' || l.kind === 'weekly_all' || (!model && (same(five) || same(week))) || (l.percent === 0 && !resets)) return null;
+    const secs = /day|daily/.test(l.kind) ? 86400 : /week/.test(l.kind) ? 604800 : /month/.test(l.kind) ? 2592000 : 0;
+    return {id: l.kind, label: model || pretty(l.kind), utilization: l.percent, resets_at: resets, secs: secs};
+  };
+  const buckets = Array.isArray(u.limits) ? u.limits.map(limit).filter(x => x) : [];
+  // 칸은 있는데 값이 비었다. 칸 자체가 없어진 것과 다르다.
+  const idle = u.five_hour === null && !!week;
+  return {ok:true, plan: planLabel, five_hour: five, five_idle: idle, seven_day: week, seven_day_opus: pick(u.seven_day_opus), seven_day_sonnet: pick(u.seven_day_sonnet), model_buckets: buckets};
 } catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
 
 const GEMINI_USAGE_JS: &str = r####"try {
@@ -205,23 +217,21 @@ const GEMINI_USAGE_JS: &str = r####"try {
     if (cur != null && wk != null) break;
     await sleep(500);
   }
-  // 2) 셀렉터 실패 시: 사용/남은 관련 단어 근처의 %만 채택(임의의 % 오탐 방지).
-  //    강함(같은 잎에 키워드+%) 우선, 없으면 약함(부모 문맥에 키워드)으로 폴백.
+  // 2) 셀렉터 실패 시: 무엇의 %인지 분명한 것만 받는다(저장용량 같은 다른 %, "남음", 뒤바뀐 순서를 틀리게 읽지 않게).
   if (cur == null && wk == null) {
-    const KW = /(usage|used|limit|remaining|left|quota|사용|남은|한도|使用|残)/i;
-    const strong = [], weak = [];
-    const leaves = document.querySelectorAll('body *');
-    for (const n of leaves) {
-      if (n.children && n.children.length > 0) continue;      // 잎 노드만
-      const txt = (n.textContent || '').trim();
-      const m = txt.match(/(\d+(?:\.\d+)?)\s*%/);
-      if (!m) continue;
-      const val = parseFloat(m[1]);
-      if (KW.test(txt)) { strong.push(val); }
-      else { const ctx = (n.parentElement && n.parentElement.textContent) || ''; if (KW.test(ctx)) weak.push(val); }
+    // % 하나만 든 가장 큰 덩어리의 글을 보고 어느 기간인지, 사용인지 남음인지 분명할 때만 받는다.
+    const PCT = /(\d+(?:\.\d+)?)\s*%/g, CUR = /(current|5[- ]?hour|현재|5시간)/i, WK = /(weekly|주간|7일)/i, LEFT = /(remaining|left|남은|남음|残)/i, USED = /(used|사용)/i;
+    const c = [], w = [];
+    for (const n of document.querySelectorAll('body *')) {
+      if (n.children.length || !(n.textContent || '').match(PCT)) continue;
+      let e = n; while (e.parentElement && e.parentElement !== document.body && (e.parentElement.textContent.match(PCT) || []).length === 1) e = e.parentElement;
+      const t = e.textContent, isC = CUR.test(t), isW = WK.test(t), left = LEFT.test(t), used = USED.test(t);
+      if (isC === isW || left === used) continue;
+      const v = parseFloat(t.match(/(\d+(?:\.\d+)?)\s*%/)[1]);
+      (isC ? c : w).push([left ? 100 - v : v, e]);
     }
-    const cands = strong.length ? strong : weak;
-    if (cands.length) { cur = cands[0]; wk = cands.length > 1 ? cands[1] : null; }
+    if (c.length === 1) { cur = c[0][0]; curReset = resetIn(c[0][1]); }
+    if (w.length === 1) { wk = w[0][0]; wkReset = resetIn(w[0][1]); }
   }
   // 3) 그래도 못 찾으면 두 경우를 갈라야 한다.
   //    (a) 로그아웃: /usage가 서버 리다이렉트 없이 빈 셸을 주므로 호스트로는 못 가린다.
@@ -291,34 +301,39 @@ const CODEX_USAGE_JS: &str = r####"try {
     if (!w) return null;
     const used = num(w.used_percent) ?? num(w.usage_percent) ?? num(w.utilization);
     if (used == null) return null;
-    return {utilization: used, resets_at: iso(w)};
+    return {utilization: used, resets_at: iso(w), secs: winSecs(w)};
   };
-  const primary = win(rl.primary_window || rl.primary);
-  const secondary = win(rl.secondary_window || rl.secondary);
-  if (!primary && !secondary) return {ok:false, reason:'no_data'};
-  // 세부 한도(코드 리뷰·모델별 추가 한도). 창 길이(limit_window_seconds/window_minutes)로
-  // 5시간/주간을 가른다. 없으면 primary=5시간, secondary=주간으로 본다.
+  // 창 길이(limit_window_seconds/window_minutes)로 5시간/주간을 가른다. 없으면 primary=5시간, secondary=주간으로 본다.
   const winSecs = (w) => num(w.limit_window_seconds) ?? (num(w.window_minutes) != null ? w.window_minutes * 60 : null);
+  const isFive = (v, dflt5h) => v.secs != null ? v.secs <= 6 * 3600 : dflt5h;
+  const bucket = (v, id, label, dflt5h) => ({...v, five_hour: isFive(v, dflt5h), label: label, ...(id ? {id: id} : {})});
+  const main = [[win(rl.primary_window || rl.primary), true], [win(rl.secondary_window || rl.secondary), false]].filter(x => x[0]);
+  if (!main.length) return {ok:false, reason:'no_data'};
+  // 기본 한도의 자리는 차례가 아니라 창 길이로 정한다. 긴 것이 둘이면 짧은 쪽이 주간 자리, 나머지는 따로 한 줄.
+  if (main.length === 2 && main[0][0].secs != null && main[1][0].secs != null && main[0][0].secs > main[1][0].secs) main.reverse();
+  let five = null, week = null;
   const buckets = [];
-  const addLimit = (label, r) => {
+  main.forEach(([v, d]) => {
+    if (isFive(v, d)) { if (!five) five = v; else buckets.push(bucket(v, 'codex', 'Codex', d)); }
+    else { if (!week) week = v; else buckets.push(bucket(v, 'codex', 'Codex', d)); }
+  });
+  // 세부 한도(코드 리뷰·모델별 추가 한도).
+  const addLimit = (id, label, r) => {
     if (!label || !r) return;
     [[r.primary_window || r.primary, true], [r.secondary_window || r.secondary, false]].forEach(([w, dflt5h]) => {
       const v = win(w);
-      if (!v) return;
-      const secs = winSecs(w);
-      buckets.push({label: label, utilization: v.utilization, resets_at: v.resets_at,
-                    five_hour: secs != null ? secs <= 6 * 3600 : dflt5h});
+      if (v) buckets.push(bucket(v, id, label, dflt5h));
     });
   };
-  addLimit('Code Review', u.code_review_rate_limit || u.code_review_rate_limits);
+  addLimit(null, 'Code Review', u.code_review_rate_limit || u.code_review_rate_limits);
   const pretty = (x) => String(x).replace(/[_-]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
   const extra = u.additional_rate_limits || u.additional_rate_limit || [];
   (Array.isArray(extra) ? extra : []).forEach(a => {
     if (!a) return;
     const name = a.limit_name || (a.metered_feature ? pretty(a.metered_feature) : null) || a.limit_id;
-    addLimit(name, a.rate_limit || a.rate_limits || a);
+    addLimit(a.limit_id || a.metered_feature || null, name, a.rate_limit || a.rate_limits || a);
   });
-  return {ok:true, plan: plan, five_hour: primary, seven_day: secondary, model_buckets: buckets,
+  return {ok:true, plan: plan, five_hour: five, seven_day: week, model_buckets: buckets,
           keys: Object.keys(u)};
 } catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
 
@@ -349,32 +364,77 @@ const GROK_USAGE_JS: &str = r####"try {
     }
     return best;
   };
-  const MODELS = ['grok-4', 'grok-3'];
-  const wins = [];
-  let keys = null, lastStatus = 0;
-  for (const m of MODELS) {
+  // 쓸 수 있는 방식의 목록. 로그인하지 않아도 오므로 로그인 여부는 한도 조회로 가린다. 못 받으면 마지막 목록을 쓴다.
+  const SAVED = 'um.modes';
+  let modes = null;
+  try {
+    const r = await fetch('https://grok.com/rest/modes', {method:'POST', credentials:'include',
+      headers:{'Content-Type':'application/json', 'Accept':'application/json'}, body: JSON.stringify({locale: 'en'})});
+    const d = r.status === 200 ? await r.json() : null;
+    if (d && Array.isArray(d.modes)) {
+      modes = d.modes.filter(m => m && typeof m.id === 'string' && m.id && m.availability && 'available' in m.availability)
+        .map(m => ({id: m.id, title: (typeof m.title === 'string' && m.title) || m.id}));
+    }
+  } catch (e) {}
+  if (modes && modes.length) { try { localStorage.setItem(SAVED, JSON.stringify(modes)); } catch (e) {} }
+  else {
+    try { const old = JSON.parse(localStorage.getItem(SAVED)); if (Array.isArray(old) && old.length) modes = old; } catch (e) {}
+    if (!modes || !modes.length) modes = [{id: 'fast', title: 'Fast'}];
+  }
+  let keys = null, lastStatus = 0, auth = 0;
+  const read = async (m) => {
     let res;
-    try { res = await ask(m); } catch (e) { continue; }
+    try { res = await ask(m.id); } catch (e) { return null; }
     lastStatus = res.status;
-    if (res.status === 401 || res.status === 403) return {ok:false, reason:'not_logged_in', status: res.status};
-    if (res.status !== 200 || !res.body || typeof res.body !== 'object') continue;
+    if (res.status === 401 || res.status === 403) { auth = res.status; return null; }
+    if (res.status !== 200 || !res.body || typeof res.body !== 'object') return null;
     const b = res.body;
     if (!keys) keys = Object.keys(b);
     let u = util(b);
     // 하위 객체(노력 단계별 한도 등)가 있으면 가장 많이 쓴 값을 쓴다.
     for (const v of Object.values(b)) { const x = util(v); if (x != null && (u == null || x > u)) u = x; }
-    if (u == null) continue;
-    const wait = num(b.waitTimeSeconds);
-    wins.push({model: m, utilization: u,
-               resets_at: (wait != null && wait > 0) ? new Date(Date.now() + wait * 1000).toISOString() : null,
-               secs: num(b.windowSizeSeconds)});
-  }
-  if (!wins.length) return {ok:false, reason: lastStatus === 200 ? 'no_data' : 'usage_failed', status: lastStatus};
-  const head = wins[0];
-  const buckets = wins.slice(1).map(w => ({label: w.model, utilization: w.utilization, resets_at: w.resets_at,
-                                           five_hour: !(w.secs != null && w.secs > 6 * 3600)}));
-  return {ok:true, five_hour: {utilization: head.utilization, resets_at: head.resets_at}, seven_day: null,
-          model_buckets: buckets, keys: keys};
+    if (u == null) return null;
+    const wait = num(b.waitTimeSeconds), secs = num(b.windowSizeSeconds);
+    return {id: m.id, label: m.title, utilization: u, secs: secs, five_hour: !(secs != null && secs > 6 * 3600),
+            resets_at: (wait != null && wait > 0) ? new Date(Date.now() + wait * 1000).toISOString() : null};
+  };
+  // Grok Build의 7일 한도(gRPC-web). 설정(1) 안에서 사용률=1, 기간=8{종류=1(2가 주간), 시작=2, 끝=3}.
+  // 쓰지 않은 동안에는 사용률 칸을 빼고 보내므로, 지금이 그 기간 안일 때만 0%로 본다.
+  const build = async (m) => {
+    try {
+      const r = await fetch('https://grok.com/grok_api_v2.GrokBuildBilling/GetGrokCreditsConfig', {method:'POST', credentials:'include',
+        headers:{'Content-Type':'application/grpc-web+proto', 'x-grpc-web':'1'}, body: new Uint8Array([0, 0, 0, 0, 2, 8, 0])});
+      if (r.status !== 200) return null;
+      const b = new Uint8Array(await r.arrayBuffer());
+      if (b.length < 5 || b[0] !== 0) return null;
+      const fields = (d) => {
+        const out = []; let i = 0;
+        const int = () => { let n = 0, s = 1; for (;;) { if (i >= d.length) throw 0; const c = d[i++]; n += (c & 127) * s; s *= 128; if (c < 128) return n; } };
+        while (i < d.length) {
+          const k = int(), w = k % 8, n = (k - w) / 8;
+          if (w === 0) { out.push([n, w, int()]); continue; }
+          const len = w === 2 ? int() : w === 5 ? 4 : w === 1 ? 8 : -1;
+          if (len < 0 || i + len > d.length) throw 0;
+          out.push([n, w, d.slice(i, i + len)]); i += len;
+        }
+        return out;
+      };
+      const sub = (f, n) => { const x = f.find(x => x[0] === n && x[1] === 2); return x ? fields(x[2]) : []; };
+      const val = (f, n) => { const x = f.find(x => x[0] === n && x[1] === 0); return x ? x[2] : null; };
+      const conf = sub(fields(b.slice(5, 5 + new DataView(b.buffer).getUint32(1))), 1);
+      const period = sub(conf, 8), start = val(sub(period, 2), 1), end = val(sub(period, 3), 1), now = Date.now() / 1000;
+      if (start == null || end == null || !(start <= now && now < end)) return null;
+      const reals = conf.filter(x => x[1] === 5 || x[1] === 1);
+      if (reals.some(x => x[0] !== 1)) return null;
+      const d = reals.length ? new DataView(reals[0][2].buffer) : null;
+      const used = d ? (reals[0][1] === 5 ? d.getFloat32(0, true) : d.getFloat64(0, true)) : 0;
+      if (!(used >= 0)) return null;
+      return {id: m.id, label: m.title, utilization: Math.min(100, used), secs: end - start, five_hour: false, resets_at: new Date(end * 1000).toISOString()};
+    } catch (e) { return null; }
+  };
+  const buckets = (await Promise.all(modes.map(m => m.id === 'build' ? build(m) : read(m)))).filter(x => x);
+  if (!buckets.length) return auth ? {ok:false, reason:'not_logged_in', status: auth} : {ok:false, reason: lastStatus === 200 ? 'no_data' : 'usage_failed', status: lastStatus};
+  return {ok:true, five_hour: null, seven_day: null, model_buckets: buckets, keys: keys};
 } catch (e) { return {ok:false, reason:'exception', message: String(e)}; }"####;
 
 #[cfg(test)]

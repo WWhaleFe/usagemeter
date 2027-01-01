@@ -7,7 +7,11 @@ export type Snapshot = Record<string, any>;
 export interface Provider {
   service: string; extra: boolean; label: string; tags: string[];
   id: string; name: string; loggedIn: boolean; experimental: boolean; color: string;
-  items: { id: string; name: string; ratio: number; color: string; key: string }[];
+  items: { id: string; name: string; ratio: number; color: string; key: string; fresh: boolean }[];
+  /** 이어 붙일지 물을 것과 이어 붙인 것(새 키, 새 이름, 옛 이름). */
+  offers: { key: string; name: string; old: string }[]; joined: { key: string; name: string; old: string }[];
+  /** 로그인은 됐지만 답에 읽을 한도가 없다. */
+  unread: boolean;
   itemsLive: boolean;
   segOptions: Record<string, { on: boolean; available: boolean; toggleValid: boolean; toggleAllowed: boolean; usedByOther: boolean }>;
 }
@@ -152,7 +156,8 @@ export async function act(action: string, arg: Record<string, unknown> = {}) {
 export function t(key: string): string {
   return ui.s?.strings[key] ?? key;
 }
-export const tf = (key: string, arg: string | number) => t(key).replaceAll('%@', String(arg));
+/** '%@' 자리를 차례로 채운다. 값이 하나면 모든 자리에 쓴다. */
+export const tf = (key: string, ...args: (string | number)[]) => { let i = 0; return t(key).replaceAll('%@', () => String(args[Math.min(i++, args.length - 1)])); };
 export const tn = (key: string, n: number) => t(key).replaceAll('%d', String(n));
 
 /** sRGB [r,g,b,a](0~1) ↔ "#rrggbb" */

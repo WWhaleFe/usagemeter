@@ -1,13 +1,13 @@
 {
   "ok": true,
   "plan": "Plus",
-  "five_hour": {"utilization": 30, "resets_at": "2026-11-16T13:00:00.000Z"},
-  "seven_day": {"utilization": 10.5, "resets_at": "2026-11-18T11:06:40.000Z"},
+  "five_hour": {"utilization": 30, "resets_at": "2026-11-16T13:00:00.000Z", "secs": 18000},
+  "seven_day": {"utilization": 10.5, "resets_at": "2026-11-18T11:06:40.000Z", "secs": 604800},
   "model_buckets": [
-    {"label": "Code Review", "utilization": 5, "resets_at": "2026-11-16T12:01:00.000Z", "five_hour": true},
-    {"label": "Code Review", "utilization": 20, "resets_at": "2026-11-24T06:00:00.000Z", "five_hour": false},
-    {"label": "Codex Fake Model", "utilization": 50, "resets_at": "2026-11-17T00:00:00Z", "five_hour": true},
-    {"label": "Codex Fake Model", "utilization": 70, "resets_at": "2026-11-17T00:00:00Z", "five_hour": false}
+    {"label": "Code Review", "utilization": 5, "resets_at": "2026-11-16T12:01:00.000Z", "secs": 18000, "five_hour": true},
+    {"label": "Code Review", "utilization": 20, "resets_at": "2026-11-24T06:00:00.000Z", "secs": 604800, "five_hour": false},
+    {"id": "codex_fake_model", "label": "Codex Fake Model", "utilization": 50, "resets_at": "2026-11-17T00:00:00Z", "secs": 21600, "five_hour": true},
+    {"id": "codex_fake_model", "label": "Codex Fake Model", "utilization": 70, "resets_at": "2026-11-17T00:00:00Z", "secs": 21601, "five_hour": false}
   ],
   "keys": ["plan_type", "rate_limit", "code_review_rate_limit", "additional_rate_limits"]
 }

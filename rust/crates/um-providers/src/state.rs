@@ -9,6 +9,9 @@ use um_core::model::{UsageSnapshot, UsageStatus, UsageSubItem};
 pub const START_RETRY_ATTEMPTS: u32 = 4;
 pub const START_RETRY_INTERVAL_SECS: u64 = 2;
 
+/// 읽을 한도가 없다는 답이 와도 마지막 값을 보여 두는 시간.
+const NO_DATA_KEEP: chrono::TimeDelta = chrono::TimeDelta::minutes(30);
+
 /// 일시적인 실패만 재시도한다. 인증 만료는 로그인해야 해결된다.
 pub fn should_retry(latest: &UsageSnapshot) -> bool {
     !matches!(latest.status, UsageStatus::Ok | UsageStatus::AuthExpired)
@@ -45,6 +48,10 @@ pub fn apply(prev: Option<&UsageSnapshot>, new: UsageSnapshot) -> Outcome {
             Outcome { store: Some(new), logged_in: Some(true), remember: Some(items) }
         }
         UsageStatus::AuthExpired => Outcome { store: Some(new), logged_in: Some(false), remember: None },
+        // 서버는 답했는데 읽을 한도가 없다(무료 계정, 답의 형식이 바뀜). 잠깐의 일이 아니면 옛 값을 지금 값처럼 두지 않는다.
+        UsageStatus::Unavailable(ref r) if r == "no_data" && prev.is_none_or(|p| p.status != UsageStatus::Ok || new.last_updated - p.last_updated > NO_DATA_KEEP) => {
+            Outcome { store: Some(new), logged_in: Some(true), remember: None }
+        }
         UsageStatus::Stale | UsageStatus::Unavailable(_) => {
             if prev.is_some_and(|p| p.status == UsageStatus::Ok) {
                 Outcome { store: None, logged_in: None, remember: None }

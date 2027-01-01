@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use chrono::{DateTime, Local, Utc};
 use tauri::AppHandle;
 use um_core::i18n::{tf, tr};
-use um_core::model::{UsageSnapshot, UsageStatus};
+use um_core::model::{UsageSnapshot, UsageStatus, UsageSubItem};
 use um_core::types::AppLanguage;
 use um_render::border::{provider_color, sub_item_color};
 use um_core::analytics::{self, Series};
@@ -33,25 +33,36 @@ fn ai(st: &AppState, id: &str, s: &UsageSnapshot, now: DateTime<Utc>) -> AiData 
 fn ai_without(st: &AppState, id: &str, s: &UsageSnapshot, now: DateTime<Utc>, hidden: impl Fn(&String) -> bool) -> AiData {
     let lang = st.main.language;
     let (account, subs) = (id, s.sub_items());
-    let limit = |id: &str, slot, label: String, remaining: f64, at, five: bool| Limit {
-        slot, color: sub_item_color(&st.main, account, id, &subs), label, used: ((1.0 - remaining) * 100.0).clamp(0.0, 100.0), hours_left: hours_left(at, now), reset_at: at.map(|t| t.timestamp()), window: if five { 5.0 } else { 168.0 },
+    let limit = |i: &UsageSubItem, slot| Limit {
+        slot, id: i.id.clone(), color: sub_item_color(&st.main, account, &i.id, &subs), label: i.name(um_core::i18n::window(i, "slime.fiveHour", "slime.weekly", lang)),
+        used: ((1.0 - i.remaining_ratio) * 100.0).clamp(0.0, 100.0), hours_left: hours_left(i.reset_at, now), reset_at: i.reset_at.map(|t| t.timestamp()), window: i.window_hours(),
     };
     let (mut five, mut weekly, mut extra, mut items) = (None, None, vec![], vec![]);
     for i in &subs {
-        let kind = tr(if i.is_five_hour { "slime.fiveHour" } else { "slime.weekly" }, lang);
-        let label = i.name(kind);
         let slot = match i.id.as_str() { "5h" => 0, "weekly" => 1, _ => 2 + extra.len() };
-        let l = || limit(&i.id, slot, label.clone(), i.remaining_ratio, i.reset_at, i.is_five_hour);
-        match i.id.as_str() {
-            "5h" => five = Some(l()),
-            "weekly" => weekly = Some(l()),
-            _ => extra.push(l()),
+        match slot {
+            0 => five = Some(limit(i, slot)),
+            1 => weekly = Some(limit(i, slot)),
+            _ => extra.push(limit(i, slot)),
         }
-        if !hidden(&um_core::model::UsageSubItem::settings_key(id, &i.id)) { items.push(l()); }
+        if !hidden(&UsageSubItem::settings_key(id, &i.id)) { items.push(limit(i, slot)); }
+    }
+    if st.main.sub_item_tight_models { keep_tight(&mut items); }
+    // 기본 한도 없이 모델별 한도만 있으면(Grok) 가장 급한 것이 대표 자리에 온다. 테두리 선과 알림의 대표값과 같은 한도다.
+    if five.is_none() && weekly.is_none() && let Some(k) = (0..extra.len()).max_by(|a, b| extra[*a].used.total_cmp(&extra[*b].used).then(b.cmp(a))) {
+        five = Some(Limit { slot: 0, ..extra.remove(k) });
+        for (k, l) in extra.iter_mut().enumerate() { l.slot = 2 + k; }
     }
     let failed = s.status != UsageStatus::Ok;
     AiData { id: id.into(), name: st.main.account_name(id), plan: s.plan.clone().filter(|p| !p.is_empty()), color: provider_color(&st.main, id),
         failed, five, weekly, extra, items }
+}
+
+/// 모델별 한도는 보이는 것 가운데 가장 적게 남았을 때만 남긴다. 기본 한도가 없는 AI는 하나도 쓰지 않았어도 남긴다.
+fn keep_tight(items: &mut Vec<Limit>) {
+    let most = items.iter().map(|l| l.used).fold(0.0, f64::max);
+    let base = items.iter().any(|l| l.slot < 2);
+    items.retain(|l| l.slot < 2 || l.used >= most && (most > 0.0 || !base));
 }
 
 /// 가장 급한 AI(메인 한도를 가장 많이 쓴 곳).
@@ -209,7 +220,7 @@ fn gather(app: &AppHandle, st: &AppState, views: &HashMap<String, String>, all: 
     let simple = sv.pick(&ids).iter().filter_map(|id| ais.iter().find(|a| a.id == *id).cloned()).collect();
     let now_s = now.timestamp_millis() as f64 / 1000.0;
     let none = |label: (String, String)| TextTile { label, value: same("-".into()), note: same(t("slime.noData")) };
-    let five_name = |a: &AiData| (format!("{} {}", a.name, t("slime.fiveHour")), a.name.clone());
+    let five_name = |a: &AiData| (format!("{} {}", a.name, a.five.as_ref().or(a.weekly.as_ref()).filter(|l| l.window != 5.0).map_or_else(|| t("slime.fiveHour"), |l| l.label.clone())), a.name.clone());
 
     let reset_label = (t("slime.reset"), t("slime.resetShort"));
     let reset = ais.iter().map(|a| {
@@ -310,15 +321,21 @@ pub mod sample {
     }
 
     pub fn snapshots(now: DateTime<Utc>) -> Vec<UsageSnapshot> {
-        [("claude", 0.62, 134, 0.45, 78, Some(("Fable", 0.5))), ("gemini", 0.96, 280, 0.93, 122, None), ("codex", 0.22, 48, 0.54, 57, None), ("grok", 0.78, 65, 0.69, 97, None)]
+        [("claude", 0.62, 134, 0.45, 78, Some(("Fable", 0.5))), ("gemini", 0.96, 280, 0.93, 122, None), ("codex", 0.22, 48, 0.54, 57, None), ("grok", 0.0, 0, 0.0, 0, None)]
             .into_iter().map(|(id, five, m, week, h, model)| {
                 let mut s = UsageSnapshot::failed(id, UsageStatus::Ok, now);
-                s.remaining_ratio = five;
+                (s.remaining_ratio, s.five_hour_ratio) = (five, Some(five));
                 s.reset_at = Some(now + Duration::minutes(m) + Duration::seconds(30));
                 s.secondary_ratio = Some(week);
                 s.secondary_reset_at = Some(now + Duration::hours(h) + Duration::seconds(30));
                 s.plan = Some("Pro".into());
-                s.model_buckets = model.map(|(l, r)| vec![UsageModelBucket { key: None, label: l.to_string(), remaining_ratio: r, reset_at: s.secondary_reset_at, is_five_hour: false }]);
+                s.model_buckets = model.map(|(l, r)| vec![UsageModelBucket { key: None, label: l.to_string(), remaining_ratio: r, reset_at: s.secondary_reset_at, is_five_hour: false, window_secs: None }]);
+                if id == "grok" {
+                    (s.remaining_ratio, s.five_hour_ratio, s.reset_at, s.secondary_ratio, s.secondary_reset_at) = (0.69, None, Some(now + Duration::hours(97)), None, None);
+                    s.model_buckets = Some([("fast", "Fast", 0.78, 86400, None), ("build", "Build", 0.69, 604_800, s.reset_at)].map(|(k, l, r, secs, at)| UsageModelBucket {
+                        key: Some(k.into()), label: l.into(), remaining_ratio: r, reset_at: at, is_five_hour: false, window_secs: Some(secs),
+                    }).into());
+                }
                 s
             }).collect()
     }
@@ -327,6 +344,42 @@ pub mod sample {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use um_core::model::UsageModelBucket;
+
+    fn model(key: &str, left: f64, secs: Option<i64>) -> UsageModelBucket {
+        UsageModelBucket { key: Some(key.into()), label: key.into(), remaining_ratio: left, reset_at: None, is_five_hour: false, window_secs: secs }
+    }
+    fn shown(st: &AppState, s: &UsageSnapshot) -> (Vec<String>, Option<String>) {
+        let a = ai(st, &s.id, s, Utc::now());
+        (a.items.into_iter().map(|l| l.label).collect(), a.five.map(|l| l.id))
+    }
+
+    #[test]
+    fn 빠듯한_것만_고르면_가장_적게_남은_모델만_보인다() {
+        let mut st = AppState::unloaded();
+        st.main.language = AppLanguage::Korean;
+        let mut s = UsageSnapshot::failed("claude", UsageStatus::Ok, Utc::now());
+        (s.remaining_ratio, s.five_hour_ratio, s.secondary_ratio) = (0.6, Some(0.6), Some(0.5));
+        s.model_buckets = Some(vec![model("A", 0.4, None), model("B", 0.9, None)]);
+        assert_eq!(shown(&st, &s).0.len(), 4);
+        st.main.sub_item_tight_models = true;
+        assert_eq!(shown(&st, &s).0, ["5시간", "주간", "A 주간"]);
+        s.secondary_ratio = Some(0.1);
+        assert_eq!(shown(&st, &s).0, ["5시간", "주간"], "주간이 더 급하면 모델 줄은 숨는다");
+    }
+
+    #[test]
+    fn 모델별_한도만_있으면_가장_급한_것이_대표_자리에_온다() {
+        let mut st = AppState::unloaded();
+        st.main.language = AppLanguage::Korean;
+        let mut s = UsageSnapshot::failed("grok", UsageStatus::Ok, Utc::now());
+        s.model_buckets = Some(vec![model("fast", 0.8, Some(86400)), model("build", 0.3, Some(604_800))]);
+        s.remaining_ratio = 0.3;
+        assert_eq!(shown(&st, &s), (vec!["fast 24시간".into(), "build 주간".into()], Some("model:build:weekly".into())));
+        st.main.sub_item_tight_models = true;
+        assert_eq!(shown(&st, &s).0, ["build 주간"]);
+        assert_eq!(s.main_item().as_deref(), Some("model:build:weekly"));
+    }
 
     #[test]
     fn 남은_시간과_토큰_표기() {

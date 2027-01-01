@@ -272,9 +272,11 @@ impl AgyParser {
                     };
                     let window_name = b.get("name").and_then(Value::as_str).unwrap_or(&window).trim_end_matches(" Limit Remaining");
                     let label = if known_window { label } else { format!("{label} {window_name}") };
+                    // 새 창은 이름에 기간이 들어 있다.
+                    let window_secs = (!known_window).then_some(0);
                     let key = if known_window { family(bid) } else { bid };
                     let key = Some(key.to_string()).filter(|k| !k.is_empty());
-                    model_buckets.push(UsageModelBucket { key, label, remaining_ratio: ratio, reset_at: reset, is_five_hour: is_5h });
+                    model_buckets.push(UsageModelBucket { key, label, remaining_ratio: ratio, reset_at: reset, is_five_hour: is_5h, window_secs });
                     // Gemini 계열 버킷은 Gemini 대표 잔여율(가장 급한 비율) 후보에 포함.
                     if bid.to_lowercase().contains("gemini") || group_lc.contains("gemini") {
                         urgent.push((ratio, reset));
@@ -305,6 +307,9 @@ impl AgyParser {
             model_buckets: if model_buckets.is_empty() { None } else { Some(model_buckets) },
             five_hour_ratio: gemini_5h.map(|g| g.0),
             five_hour_reset_at: gemini_5h.and_then(|g| g.1),
+            five_idle: false,
+            five_secs: None,
+            secondary_secs: None,
             raw_buckets: if raw_buckets.is_empty() { None } else { Some(raw_buckets) },
         })
     }

@@ -402,13 +402,13 @@ struct PaceView: View {
             if let a = u.find(entry.ai) {
                 VStack(alignment: .leading, spacing: 0) {
                     Head(text: a.name, tint: a.tint, trailing: family == .systemSmall ? nil : L("소진 예상", "Pace", "消費ペース"))
-                    if let w = a.weekly, let r = w.reset, !a.failed {
+                    if let w = a.weekly ?? a.limits.first(where: { $0.window > 6 }), let r = w.reset, !a.failed {
                         let gone = min(max(1 - r.timeIntervalSince(entry.date) / 3600 / w.window, 0), 1) * 100
                         let gap = Int((gone - w.used).rounded())
-                        let five = a.limits.first { $0.kind == "five" }
+                        let five = a.limits.first { $0.kind == "five" && $0.window <= 6 }
                         Spacer(minLength: 0)
                         HStack(spacing: 24) {
-                            Figure(caption: L("주간 페이스", "Weekly pace", "週間ペース"),
+                            Figure(caption: w.window == 168 ? L("주간 페이스", "Weekly pace", "週間ペース") : L("\(w.label) 페이스", "\(w.label) pace", "\(w.label)ペース"),
                                    value: gap == 0 ? L("딱 맞음", "Right on pace", "ちょうど") : gap > 0 ? L("\(gap)% 여유", "\(gap)% to spare", "\(gap)%の余裕") : L("\(-gap)% 빠름", "\(-gap)% too fast", "\(-gap)%速い"),
                                    meter: u.shown(w.used), color: u.color(a, w.used), mark: u.shown(gone),
                                    note: family == .systemSmall ? five.flatMap { f in a.pace.map { L("\(f.label) 한도, \($0)", "\(f.label): \($0)", "\(f.label)、\($0)") } } ?? left(r, entry.date) : left(r, entry.date))

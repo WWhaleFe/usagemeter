@@ -10,7 +10,6 @@ use um_core::analytics::{
     self as a, AnalyticsRange, Point, Series, busiest_hour, bucket_sums, downsample, drops, heat_cells, hour_sums, kpi_days,
     merge_item_order, stats, total_consumed, total_limit_hits,
 };
-use um_core::i18n::tr;
 use um_core::model::UsageSubItem;
 use um_providers::spec;
 use um_render::border::{provider_color, sub_item_color};
@@ -47,9 +46,6 @@ pub(crate) struct S {
     pub(crate) window_rate: Option<Option<f64>>,
 }
 
-/// 주간 창 길이(초).
-const WEEK_SECS: f64 = 7.0 * 24.0 * 3600.0;
-
 impl S {
     /// 요약 통계. 주간 항목은 소진 속도를 이번 창 평균으로 바꾼다.
     pub(crate) fn stats(&self, now: f64) -> a::SeriesStats {
@@ -61,31 +57,42 @@ impl S {
     }
 }
 
+/// 한 항목의 이력. 이어 붙인 항목이면 새 키로 쌓인 것까지 시간순으로 합친다.
+fn item_points(st: &AppState, db: &um_core::history::HistoryDb, id: &str, item: &str, since: f64) -> Vec<Point> {
+    let mut pts: Vec<Point> = st.names.sources(id, item).iter().flat_map(|i| db.item_series(id, i, since).unwrap_or_default()).collect();
+    pts.sort_by(|a, b| a.t.total_cmp(&b.t));
+    pts
+}
+
 /// 한 AI의 세부 항목 계열. 순서 = 지금 항목 → 이력에만 있는 항목(설정 탭·테두리와 같은 기본 색).
 pub(crate) fn item_series(st: &AppState, id: &str, since: f64) -> Vec<S> {
     let Some(db) = st.history.as_ref() else { return vec![] };
     let lang = st.main.language;
     let (live, _) = st.sub_items(id);
     let live_ids: Vec<String> = live.iter().map(|i| i.id.clone()).collect();
-    let order = merge_item_order(&live_ids, &db.item_ids(id, since).unwrap_or_default());
+    // 이어 붙인 항목의 이력은 이어 쓰는 항목 하나로 합친다.
+    let past: Vec<String> = db.item_ids(id, since).unwrap_or_default().iter().map(|i| st.names.joined_id(id, i)).collect();
+    let order = merge_item_order(&live_ids, &past);
     let objs: Vec<UsageSubItem> = order
         .iter()
         .filter_map(|k| live.iter().find(|i| &i.id == k).cloned().or_else(|| st.names.item(id, k, 0.0, None)))
         .collect();
     objs.iter()
         .filter_map(|it| {
-            let pts = db.item_series(id, &it.id, since).ok()?;
+            let pts = item_points(st, db, id, &it.id, since);
             if pts.is_empty() {
                 return None;
             }
-            // 주간 항목: 분석 기간과 상관없이 이번 창 시작(리셋 7일 전)부터의 점으로 평균 속도를 잰다.
-            let window_rate = (!it.is_five_hour).then(|| {
+            // 긴 창(주간 등): 분석 기간과 상관없이 이번 창 시작부터의 점으로 평균 속도를 잰다.
+            let hours = if it.window_hours() > 0.0 { it.window_hours() } else { 168.0 };
+            let window_rate = (hours > 6.0).then(|| {
+                let span = hours * 3600.0;
                 let now = chrono::Utc::now().timestamp_millis() as f64 / 1000.0;
-                let start = it.reset_at.map(|d| d.timestamp() as f64 - WEEK_SECS);
-                let wpts = db.item_series(id, &it.id, start.unwrap_or(now - WEEK_SECS).min(since)).unwrap_or_default();
+                let start = it.reset_at.map(|d| d.timestamp() as f64 - span);
+                let wpts = item_points(st, db, id, &it.id, start.unwrap_or(now - span).min(since));
                 a::window_rate(&wpts, now, start)
             });
-            let kind = tr(if it.is_five_hour { "subItems.kind5h" } else { "subItems.kindWeekly" }, lang);
+            let kind = um_core::i18n::window(it, "subItems.kind5h", "subItems.kindWeekly", lang);
             let rgba = sub_item_color(&st.main, id, &it.id, &objs);
             Some(S {
                 provider: id.to_string(),
@@ -219,7 +226,7 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
     let prev = |s: &S| -> Option<f64> {
         let db = st.history.as_ref().filter(|_| covered)?;
         let ev = match &s.item {
-            Some(i) => drops(&db.item_series(&s.provider, i, before).ok()?),
+            Some(i) => drops(&item_points(&st, db, &s.provider, i, before)),
             None => db.consumption_events(&s.provider, before).ok()?,
         };
         Some(ev.iter().filter(|e| e.t < since).map(|e| e.amount).sum())
@@ -284,4 +291,34 @@ pub fn ui_analytics(app: AppHandle, range: String, scope: Option<String>, items:
         "heat": { "weekdays": heat.weekdays.to_vec(), "cells": heat.cells.iter().map(|c| [c.row as f64, c.hour as f64, c.amount]).collect::<Vec<_>>() },
         "detail": detail,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn 이어_붙인_항목은_두_이력을_한_줄로_읽는다() {
+        use um_core::model::{UsageModelBucket, UsageSnapshot, UsageStatus};
+        let now = chrono::Utc::now();
+        let mut st = AppState::unloaded();
+        let mut read = |key: &str| {
+            let mut s = UsageSnapshot::failed("claude", UsageStatus::Ok, now);
+            s.model_buckets = Some(vec![UsageModelBucket { key: Some(key.into()), label: key.into(), remaining_ratio: 0.5, reset_at: Some(now), is_five_hour: false, window_secs: None }]);
+            st.names.adopt("claude", &mut s);
+        };
+        read("a");
+        read("c");
+        st.names.join("claude", "c");
+        let dir = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("..").join("..").join("target").join("parity-tests").join(crate::menu::new_id());
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut db = um_core::history::HistoryDb::open(dir.join("history.db")).unwrap();
+        let t = now.timestamp() as f64;
+        for (at, key, v) in [(t - 3000.0, "a", 0.9), (t - 2000.0, "c", 0.8), (t - 1000.0, "a", 0.7)] {
+            db.record(at, &[("claude".to_string(), v)].into(), &Default::default(), &[("claude".to_string(), [(format!("model:{key}:weekly"), v)].into())].into()).unwrap();
+        }
+        assert_eq!(item_points(&st, &db, "claude", "model:a:weekly", 0.0).iter().map(|p| p.r).collect::<Vec<_>>(), [0.9, 0.8, 0.7]);
+        drop(db);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }

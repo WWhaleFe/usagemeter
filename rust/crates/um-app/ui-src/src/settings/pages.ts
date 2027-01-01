@@ -73,7 +73,7 @@ export function pagesForState(s: UiState): Page[] {
     linePart: ['part.dockLine', 'part.taskbarLine', 'part.dockWidth', 'part.dockBoundaryHeight'],
     lineCorner: ['corner.topLeft', 'corner.topRight', 'corner.bottomLeft', 'corner.bottomRight'],
     lineNotch: ['notch.outerLeft', 'notch.innerLeft', 'notch.innerRight', 'notch.outerRight'],
-    items: ['subItems.bar', 'subItems.menu', 'subItems.analytics'],
+    items: ['subItems.models', 'subItems.autoShow', 'subItems.bar', 'subItems.menu', 'subItems.analytics'],
     trayClick: ['tray.left', 'tray.right', 'tray.swap'],
     infoCard: [...info, 'tray.info', 'hover.view'],
     lineCard: [...info, 'hover.view'],

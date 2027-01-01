@@ -180,6 +180,12 @@ pub struct SettingsSnapshot {
     /// 분석 창에서 숨길 세부 항목(Rust 이식에서 추가). 내보내기에는 영향 없음.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub sub_item_analytics_hidden: Option<Vec<String>>,
+    /// 상자와 메뉴에 모델별 한도는 그 AI에서 가장 적게 남았을 때만 보인다(Rust 이식에서 추가).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_item_tight_models: Option<bool>,
+    /// 처음 나온 모델별 한도를 바로 보인다(Rust 이식에서 추가).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sub_item_auto_show: Option<bool>,
 }
 
 impl SettingsSnapshot {
